@@ -71,6 +71,14 @@ func newFixture(t *testing.T) *fixture {
 		n := f.next()
 		c.JSON(http.StatusCreated, gin.H{"id": n})
 	})
+	engine.POST("/finish-fail", func(c *gin.Context) {
+		if _, err := f.db.Exec(`CREATE TRIGGER fail_idempotency_finish BEFORE UPDATE ON idempotency_keys BEGIN SELECT RAISE(FAIL, 'finish failed'); END`); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		n := f.next()
+		c.JSON(http.StatusCreated, gin.H{"id": n})
+	})
 	f.server = httptest.NewServer(engine)
 	t.Cleanup(f.server.Close)
 	return f
@@ -172,6 +180,27 @@ func TestFailedRequestReleasesKey(t *testing.T) {
 	}
 }
 
+func TestFinishFailureDoesNotAcknowledgeSuccessOrAllowDuplicate(t *testing.T) {
+	f := newFixture(t)
+	first, firstBody := f.post(t, "/finish-fail", "key-1", `{}`)
+	if first.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("first status = %d: %s", first.StatusCode, firstBody)
+	}
+	if code := errorCode(t, firstBody); code != "idempotency_error" {
+		t.Fatalf("error code = %q", code)
+	}
+	second, secondBody := f.post(t, "/finish-fail", "key-1", `{}`)
+	if second.StatusCode != http.StatusConflict {
+		t.Fatalf("retry status = %d: %s", second.StatusCode, secondBody)
+	}
+	if code := errorCode(t, secondBody); code != "idempotency_in_progress" {
+		t.Fatalf("retry error code = %q", code)
+	}
+	if f.count() != 1 {
+		t.Fatalf("handler ran %d times, want 1", f.count())
+	}
+}
+
 func TestRequestsWithoutKeyAreNotDeduplicated(t *testing.T) {
 	f := newFixture(t)
 	if res, payload := f.post(t, "/things", "", `{"name":"first"}`); res.StatusCode != http.StatusCreated {
@@ -201,7 +230,7 @@ func TestInFlightKeyIsRejected(t *testing.T) {
 	}
 }
 
-func TestStaleInFlightKeyIsTakenOver(t *testing.T) {
+func TestLegacyOwnerlessStaleKeyIsTakenOver(t *testing.T) {
 	f := newFixture(t)
 	f.insertKey(t, "key-1", `{"name":"first"}`, time.Now().UTC().Add(-10*time.Minute))
 
@@ -211,6 +240,60 @@ func TestStaleInFlightKeyIsTakenOver(t *testing.T) {
 	}
 	if f.count() != 1 {
 		t.Fatalf("handler ran %d times, want 1", f.count())
+	}
+}
+
+func TestOwnedStaleKeyIsNotTakenOver(t *testing.T) {
+	f := newFixture(t)
+	body := `{"name":"first"}`
+	f.insertKey(t, "key-1", body, time.Now().UTC().Add(-10*time.Minute))
+	if _, err := f.db.Exec(`UPDATE idempotency_keys SET owner = 'old-owner' WHERE admin_user_id = ? AND key = ?`, f.adminID, "key-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	store := New(f.db)
+	claimed, replay, err := store.claim(context.Background(), f.adminID, "key-1", "new-owner", http.MethodPost, "/things", requestHash(http.MethodPost, "/things", []byte(body)), time.Now().UTC())
+	if err != nil || claimed || replay != nil {
+		t.Fatalf("owned stale claim = %v, %v, %v", claimed, replay, err)
+	}
+}
+
+func TestPreviousOwnerCannotFinishOrReleaseKey(t *testing.T) {
+	f := newFixture(t)
+	body := `{"name":"first"}`
+	f.insertKey(t, "key-1", body, time.Now().UTC())
+	if _, err := f.db.Exec(`UPDATE idempotency_keys SET owner = 'new-owner' WHERE admin_user_id = ? AND key = ?`, f.adminID, "key-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	store := New(f.db)
+	if err := store.release(context.Background(), f.adminID, "key-1", "old-owner"); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := store.load(context.Background(), f.adminID, "key-1"); err != nil || !found {
+		t.Fatalf("old owner deleted the new row: found=%v err=%v", found, err)
+	}
+
+	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	recorder := &responseRecorder{ResponseWriter: ginCtx.Writer}
+	recorder.status = http.StatusCreated
+	recorder.body.WriteString(`{"owner":"old"}`)
+	if err := store.finish(context.Background(), f.adminID, "key-1", "old-owner", recorder); err == nil {
+		t.Fatal("old owner was allowed to finish the taken-over key")
+	}
+	stored, found, err := store.load(context.Background(), f.adminID, "key-1")
+	if err != nil || !found || stored.completed {
+		t.Fatalf("old owner changed completion: %+v, found=%v err=%v", stored, found, err)
+	}
+
+	recorder.body.Reset()
+	recorder.body.WriteString(`{"owner":"new"}`)
+	if err := store.finish(context.Background(), f.adminID, "key-1", "new-owner", recorder); err != nil {
+		t.Fatalf("new owner finish: %v", err)
+	}
+	stored, found, err = store.load(context.Background(), f.adminID, "key-1")
+	if err != nil || !found || !stored.completed || string(stored.body) != `{"owner":"new"}` {
+		t.Fatalf("new owner response = %+v, found=%v err=%v", stored, found, err)
 	}
 }
 

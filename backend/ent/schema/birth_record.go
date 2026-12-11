@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"github.com/google/uuid"
 )
 
@@ -30,6 +31,12 @@ func (BirthRecord) Edges() []ent.Edge {
 		edge.From("breeding_record", BreedingRecord.Type).Ref("birth_record").Field("breeding_record_id").Unique().Required(),
 		edge.From("sheep", Sheep.Type).Ref("birth_records").Field("sheep_id").Unique().Required(),
 		edge.To("lambs", BirthLamb.Type),
+	}
+}
+
+func (BirthRecord) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("actual_birth_date", "created_at"),
 	}
 }
 

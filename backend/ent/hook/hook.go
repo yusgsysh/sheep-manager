@@ -117,6 +117,18 @@ func (f SheepFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SheepMutation", m)
 }
 
+// The SheepCodeSequenceFunc type is an adapter to allow the use of ordinary
+// function as SheepCodeSequence mutator.
+type SheepCodeSequenceFunc func(context.Context, *ent.SheepCodeSequenceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SheepCodeSequenceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SheepCodeSequenceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SheepCodeSequenceMutation", m)
+}
+
 // The SheepPhotoFunc type is an adapter to allow the use of ordinary
 // function as SheepPhoto mutator.
 type SheepPhotoFunc func(context.Context, *ent.SheepPhotoMutation) (ent.Value, error)

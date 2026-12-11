@@ -71,6 +71,8 @@ func (h *Handler) setup(c *gin.Context) {
 			httpx.ValidationError(c, validation.Fields)
 		case errors.Is(err, ErrAlreadyInitialized):
 			httpx.Error(c, http.StatusConflict, "already_initialized", "管理员账号已创建，请直接登录")
+		case errors.Is(err, ErrRateLimited):
+			httpx.Error(c, http.StatusTooManyRequests, "rate_limited", "初始化请求过于频繁，请稍后再试")
 		default:
 			httpx.Error(c, http.StatusInternalServerError, "internal_error", "初始化失败")
 		}
@@ -106,8 +108,8 @@ func (h *Handler) login(c *gin.Context) {
 		switch {
 		case errors.Is(err, ErrInvalidCredentials):
 			httpx.Error(c, http.StatusUnauthorized, "invalid_credentials", "用户名或密码错误")
-		case strings.Contains(err.Error(), "too many login attempts"):
-			httpx.Error(c, http.StatusTooManyRequests, "rate_limited", err.Error())
+		case errors.Is(err, ErrRateLimited):
+			httpx.Error(c, http.StatusTooManyRequests, "rate_limited", "登录尝试过于频繁，请稍后再试")
 		default:
 			httpx.Error(c, http.StatusInternalServerError, "internal_error", "登录失败")
 		}

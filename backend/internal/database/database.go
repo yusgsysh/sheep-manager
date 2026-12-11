@@ -4,6 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -17,6 +21,9 @@ import (
 // typed ent client. A single connection is used on purpose: SQLite allows only
 // one writer, and serialising access avoids upgrade deadlocks.
 func Open(ctx context.Context, cfg config.Config) (*ent.Client, *sql.DB, error) {
+	if err := ensureSQLiteParent(cfg.DatabaseDSN); err != nil {
+		return nil, nil, err
+	}
 	db, err := sql.Open("sqlite", cfg.DatabaseDSN)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open database: %w", err)
@@ -35,6 +42,32 @@ func Open(ctx context.Context, cfg config.Config) (*ent.Client, *sql.DB, error) 
 
 	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, db)))
 	return client, db, nil
+}
+
+// ensureSQLiteParent creates the parent directory for file-backed SQLite DSNs.
+// SQLite creates the database file itself, but not missing parent directories.
+func ensureSQLiteParent(dsn string) error {
+	path := strings.TrimPrefix(dsn, "file:")
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	if path == "" || path == ":memory:" || strings.HasPrefix(path, "file::memory:") {
+		return nil
+	}
+	if unescaped, err := url.PathUnescape(path); err == nil {
+		path = unescaped
+	}
+	if strings.HasPrefix(path, "//") {
+		return nil
+	}
+	dir := filepath.Dir(path)
+	if dir == "." {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return fmt.Errorf("create database directory: %w", err)
+	}
+	return nil
 }
 
 // WithTx runs fn inside an ent transaction and rolls back on error or panic.

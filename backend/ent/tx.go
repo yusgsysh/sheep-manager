@@ -30,6 +30,8 @@ type Tx struct {
 	DueDateHistory *DueDateHistoryClient
 	// Sheep is the client for interacting with the Sheep builders.
 	Sheep *SheepClient
+	// SheepCodeSequence is the client for interacting with the SheepCodeSequence builders.
+	SheepCodeSequence *SheepCodeSequenceClient
 	// SheepPhoto is the client for interacting with the SheepPhoto builders.
 	SheepPhoto *SheepPhotoClient
 	// SheepStatusHistory is the client for interacting with the SheepStatusHistory builders.
@@ -174,6 +176,7 @@ func (tx *Tx) init() {
 	tx.BreedingRecord = NewBreedingRecordClient(tx.config)
 	tx.DueDateHistory = NewDueDateHistoryClient(tx.config)
 	tx.Sheep = NewSheepClient(tx.config)
+	tx.SheepCodeSequence = NewSheepCodeSequenceClient(tx.config)
 	tx.SheepPhoto = NewSheepPhotoClient(tx.config)
 	tx.SheepStatusHistory = NewSheepStatusHistoryClient(tx.config)
 }

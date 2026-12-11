@@ -2,8 +2,14 @@ package auth
 
 import (
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"github.com/yusgsysh/sheep-manager/backend/ent"
+	"github.com/yusgsysh/sheep-manager/backend/ent/adminuser"
+	"github.com/yusgsysh/sheep-manager/backend/ent/authsession"
 )
 
 const (
@@ -15,8 +21,10 @@ const (
 	ContextClaims = "auth.claims"
 )
 
-// Require validates the Bearer access token on every protected request.
-func Require(secret string) gin.HandlerFunc {
+// Require validates the Bearer access token and its backing session on every
+// protected request. Checking the session makes logout and device revocation
+// effective immediately instead of waiting for the JWT to expire.
+func Require(secret string, client *ent.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
 		const prefix = "Bearer "
@@ -27,6 +35,26 @@ func Require(secret string) gin.HandlerFunc {
 		claims, err := ParseAccessToken(secret, strings.TrimSpace(strings.TrimPrefix(header, prefix)))
 		if err != nil {
 			c.AbortWithStatusJSON(401, gin.H{"error": gin.H{"code": "unauthorized", "message": "访问令牌无效或已过期"}})
+			return
+		}
+		adminID, err := uuid.Parse(claims.Subject)
+		if err != nil {
+			c.AbortWithStatusJSON(401, gin.H{"error": gin.H{"code": "unauthorized", "message": "访问令牌无效或已过期"}})
+			return
+		}
+		sessionID, err := uuid.Parse(claims.SessionID)
+		if err != nil {
+			c.AbortWithStatusJSON(401, gin.H{"error": gin.H{"code": "unauthorized", "message": "访问令牌无效或已过期"}})
+			return
+		}
+		active, err := client.AuthSession.Query().Where(
+			authsession.ID(sessionID),
+			authsession.RevokedAtIsNil(),
+			authsession.ExpiresAtGT(time.Now().UTC()),
+			authsession.HasOwnerWith(adminuser.ID(adminID)),
+		).Exist(c.Request.Context())
+		if err != nil || !active {
+			c.AbortWithStatusJSON(401, gin.H{"error": gin.H{"code": "unauthorized", "message": "登录状态已失效"}})
 			return
 		}
 		c.Set(ContextAdminID, claims.Subject)

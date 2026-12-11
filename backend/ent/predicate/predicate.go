@@ -33,6 +33,9 @@ type DueDateHistory func(*sql.Selector)
 // Sheep is the predicate function for sheep builders.
 type Sheep func(*sql.Selector)
 
+// SheepCodeSequence is the predicate function for sheepcodesequence builders.
+type SheepCodeSequence func(*sql.Selector)
+
 // SheepPhoto is the predicate function for sheepphoto builders.
 type SheepPhoto func(*sql.Selector)
 

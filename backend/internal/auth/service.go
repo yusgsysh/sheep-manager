@@ -24,6 +24,10 @@ var ErrInvalidCredentials = errors.New("invalid username or password")
 // ErrSessionInvalid is returned when a refresh token cannot be used.
 var ErrSessionInvalid = errors.New("session is invalid or expired")
 
+// ErrRateLimited is returned when an authentication endpoint receives too many
+// requests from the same client.
+var ErrRateLimited = errors.New("too many authentication attempts")
+
 // ErrAlreadyInitialized is returned when first-run setup runs after the
 // administrator account has already been created.
 var ErrAlreadyInitialized = errors.New("administrator account already exists")
@@ -141,6 +145,9 @@ func (s *Service) Setup(ctx context.Context, username, password, deviceName, use
 	} else if !required {
 		return Tokens{}, ErrAlreadyInitialized
 	}
+	if !s.limiter.allow("setup:" + ip) {
+		return Tokens{}, ErrRateLimited
+	}
 
 	hash, err := HashPassword(password)
 	if err != nil {
@@ -178,9 +185,11 @@ func (s *Service) Setup(ctx context.Context, username, password, deviceName, use
 
 // Login verifies credentials, opens a device session and issues tokens.
 func (s *Service) Login(ctx context.Context, username, password, deviceName, userAgent, ip string) (Tokens, error) {
-	key := "login:" + ip + ":" + username
+	// Rate-limit by client IP rather than IP+username. Otherwise an attacker
+	// can bypass the limit forever by rotating usernames.
+	key := "login:" + ip
 	if !s.limiter.allow(key) {
-		return Tokens{}, errors.New("too many login attempts, please wait and try again")
+		return Tokens{}, ErrRateLimited
 	}
 
 	user, err := s.client.AdminUser.Query().
@@ -251,8 +260,9 @@ func (s *Service) Refresh(ctx context.Context, raw string) (Tokens, error) {
 	stored := session.RefreshTokenHash
 	provided := HashRefreshToken(raw)
 	if subtle.ConstantTimeCompare([]byte(stored), []byte(provided)) != 1 {
-		// A previously rotated token was replayed: revoke the device session.
-		_, _ = s.client.AuthSession.UpdateOneID(session.ID).SetRevokedAt(now).Save(ctx)
+		// A concurrent refresh may already have rotated this token. Reject the
+		// stale token without revoking the session, otherwise the losing request
+		// would sign out the device that just refreshed successfully.
 		return Tokens{}, ErrSessionInvalid
 	}
 	owner, err := session.Edges.OwnerOrErr()
@@ -264,15 +274,29 @@ func (s *Service) Refresh(ctx context.Context, raw string) (Tokens, error) {
 	if err != nil {
 		return Tokens{}, err
 	}
-	updated, err := s.client.AuthSession.UpdateOneID(session.ID).
+	expiresAt := now.Add(s.cfg.RefreshTokenTTL)
+	rotated, err := s.client.AuthSession.Update().
+		Where(
+			authsession.ID(session.ID),
+			authsession.RefreshTokenHashEQ(provided),
+			authsession.RevokedAtIsNil(),
+			authsession.ExpiresAtGT(now),
+		).
 		SetRefreshTokenHash(newHash).
 		SetLastUsedAt(now).
-		SetExpiresAt(now.Add(s.cfg.RefreshTokenTTL)).
+		SetExpiresAt(expiresAt).
 		Save(ctx)
 	if err != nil {
 		return Tokens{}, fmt.Errorf("rotate session: %w", err)
 	}
-	return s.assemble(owner, updated, newRaw, now), nil
+	if rotated != 1 {
+		return Tokens{}, ErrSessionInvalid
+	}
+	updated := *session
+	updated.RefreshTokenHash = newHash
+	updated.LastUsedAt = now
+	updated.ExpiresAt = expiresAt
+	return s.assemble(owner, &updated, newRaw, now), nil
 }
 
 // Logout revokes the device session carried by the refresh token.

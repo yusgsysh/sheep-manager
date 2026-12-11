@@ -45,6 +45,7 @@ func (BreedingRecord) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("sheep_id", "mating_date"),
 		index.Fields("status", "due_date"),
+		index.Fields("created_at"),
 	}
 }
 

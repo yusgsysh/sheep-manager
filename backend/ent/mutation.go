@@ -22,6 +22,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/predicate"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
 )
@@ -44,6 +45,7 @@ const (
 	TypeBreedingRecord     = "BreedingRecord"
 	TypeDueDateHistory     = "DueDateHistory"
 	TypeSheep              = "Sheep"
+	TypeSheepCodeSequence  = "SheepCodeSequence"
 	TypeSheepPhoto         = "SheepPhoto"
 	TypeSheepStatusHistory = "SheepStatusHistory"
 )
@@ -7354,6 +7356,374 @@ func (m *SheepMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Sheep edge %s", name)
+}
+
+// SheepCodeSequenceMutation represents an operation that mutates the SheepCodeSequence nodes in the graph.
+type SheepCodeSequenceMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	next_value    *int64
+	addnext_value *int64
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*SheepCodeSequence, error)
+	predicates    []predicate.SheepCodeSequence
+}
+
+var _ ent.Mutation = (*SheepCodeSequenceMutation)(nil)
+
+// sheepcodesequenceOption allows management of the mutation configuration using functional options.
+type sheepcodesequenceOption func(*SheepCodeSequenceMutation)
+
+// newSheepCodeSequenceMutation creates new mutation for the SheepCodeSequence entity.
+func newSheepCodeSequenceMutation(c config, op Op, opts ...sheepcodesequenceOption) *SheepCodeSequenceMutation {
+	m := &SheepCodeSequenceMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSheepCodeSequence,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSheepCodeSequenceID sets the ID field of the mutation.
+func withSheepCodeSequenceID(id int) sheepcodesequenceOption {
+	return func(m *SheepCodeSequenceMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SheepCodeSequence
+		)
+		m.oldValue = func(ctx context.Context) (*SheepCodeSequence, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SheepCodeSequence.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSheepCodeSequence sets the old SheepCodeSequence of the mutation.
+func withSheepCodeSequence(node *SheepCodeSequence) sheepcodesequenceOption {
+	return func(m *SheepCodeSequenceMutation) {
+		m.oldValue = func(context.Context) (*SheepCodeSequence, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SheepCodeSequenceMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SheepCodeSequenceMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SheepCodeSequence entities.
+func (m *SheepCodeSequenceMutation) SetID(id int) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SheepCodeSequenceMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SheepCodeSequenceMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SheepCodeSequence.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetNextValue sets the "next_value" field.
+func (m *SheepCodeSequenceMutation) SetNextValue(i int64) {
+	m.next_value = &i
+	m.addnext_value = nil
+}
+
+// NextValue returns the value of the "next_value" field in the mutation.
+func (m *SheepCodeSequenceMutation) NextValue() (r int64, exists bool) {
+	v := m.next_value
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextValue returns the old "next_value" field's value of the SheepCodeSequence entity.
+// If the SheepCodeSequence object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepCodeSequenceMutation) OldNextValue(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextValue is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextValue requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextValue: %w", err)
+	}
+	return oldValue.NextValue, nil
+}
+
+// AddNextValue adds i to the "next_value" field.
+func (m *SheepCodeSequenceMutation) AddNextValue(i int64) {
+	if m.addnext_value != nil {
+		*m.addnext_value += i
+	} else {
+		m.addnext_value = &i
+	}
+}
+
+// AddedNextValue returns the value that was added to the "next_value" field in this mutation.
+func (m *SheepCodeSequenceMutation) AddedNextValue() (r int64, exists bool) {
+	v := m.addnext_value
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNextValue resets all changes to the "next_value" field.
+func (m *SheepCodeSequenceMutation) ResetNextValue() {
+	m.next_value = nil
+	m.addnext_value = nil
+}
+
+// Where appends a list predicates to the SheepCodeSequenceMutation builder.
+func (m *SheepCodeSequenceMutation) Where(ps ...predicate.SheepCodeSequence) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SheepCodeSequenceMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SheepCodeSequenceMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SheepCodeSequence, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SheepCodeSequenceMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SheepCodeSequenceMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SheepCodeSequence).
+func (m *SheepCodeSequenceMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SheepCodeSequenceMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.next_value != nil {
+		fields = append(fields, sheepcodesequence.FieldNextValue)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SheepCodeSequenceMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		return m.NextValue()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SheepCodeSequenceMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		return m.OldNextValue(ctx)
+	}
+	return nil, fmt.Errorf("unknown SheepCodeSequence field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SheepCodeSequenceMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextValue(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SheepCodeSequence field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SheepCodeSequenceMutation) AddedFields() []string {
+	var fields []string
+	if m.addnext_value != nil {
+		fields = append(fields, sheepcodesequence.FieldNextValue)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SheepCodeSequenceMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		return m.AddedNextValue()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SheepCodeSequenceMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNextValue(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SheepCodeSequence numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SheepCodeSequenceMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SheepCodeSequenceMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SheepCodeSequenceMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SheepCodeSequence nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SheepCodeSequenceMutation) ResetField(name string) error {
+	switch name {
+	case sheepcodesequence.FieldNextValue:
+		m.ResetNextValue()
+		return nil
+	}
+	return fmt.Errorf("unknown SheepCodeSequence field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SheepCodeSequenceMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SheepCodeSequenceMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SheepCodeSequenceMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SheepCodeSequenceMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SheepCodeSequenceMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SheepCodeSequenceMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SheepCodeSequenceMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SheepCodeSequence unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SheepCodeSequenceMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SheepCodeSequence edge %s", name)
 }
 
 // SheepPhotoMutation represents an operation that mutates the SheepPhoto nodes in the graph.

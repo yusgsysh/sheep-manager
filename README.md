@@ -70,7 +70,7 @@ docker run --rm -v sheep-manager_sheep-manager-data:/data -v "$PWD":/backup alpi
 docker compose start
 ```
 
-> 生产环境请通过反向代理启用 HTTPS，并设置 `AUTH_SECURE_COOKIES=true`。
+> 生产环境请通过反向代理启用 HTTPS，并设置 `AUTH_SECURE_COOKIES=true`。若通过反向代理访问，请将代理 IP 或 CIDR 配置到 `TRUSTED_PROXIES`，以便登录限流识别真实客户端 IP；直连部署时保持为空。
 > 若改用宿主机目录挂载（`./data:/data`），请先创建目录并让容器用户可写。
 
 ## Podman（Quadlet）
@@ -145,6 +145,7 @@ FRONTEND_DIR=../frontend/dist SERVER_MODE=all ./sheep-manager
 | `AUTH_TOKEN_SECRET` | 必填 | 至少 32 字符，`openssl rand -base64 48` |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 用户名 `admin` / 密码空 | 可选。设置密码时首次启动自动创建管理员；留空则通过初始化页面设置 |
 | `MAX_UPLOAD_BYTES` | 8 MiB | 照片大小上限（JPG/HEIC/PNG/WebP/GIF/BMP/TIFF） |
+| `TRUSTED_PROXIES` | 空 | 反向代理 IP/CIDR，逗号分隔；直连部署保持为空 |
 
 ## API
 
@@ -178,6 +179,8 @@ GET    /audit-logs
 
 除初始化、登录、刷新、健康检查外均需要 `Authorization: Bearer <access_token>`。
 
+`GET /dashboard/reminders` 的逾期提醒支持 `overdue_limit`（默认 100，最大 200）和 `overdue_offset` 分页；总数与分页信息通过 `X-Overdue-Total`、`X-Overdue-Limit`、`X-Overdue-Offset` 响应头返回。
+
 写接口（`POST` / `PUT` / `PATCH` / `DELETE`）支持 `Idempotency-Key` 请求头：同一管理员用相同键和相同请求体重试时，服务端直接重放第一次的成功响应（响应头 `Idempotent-Replayed: true`），不会重复写入。键只在 24 小时内保留，失败请求会立即释放；第一个请求仍在处理时，相同键的重试返回 `409 idempotency_in_progress`。前端会自动为相同写请求复用 5 分钟内的键，因此重复点击、超时重试或响应丢失都不会产生重复记录。相同键用于不同请求体时返回 `409 idempotency_key_reused`。
 
 ## 数据与业务规则
@@ -198,7 +201,7 @@ GET    /audit-logs
 cd backend && go test ./...
 ```
 
-覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、WebP 缩略图生成/透明背景/按需回填、HEIC 解码与照片上传、配种状态流转与预产期调整、生产登记事务与幂等、写接口幂等键（重放/键复用/并发/过期接管）、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试。
+覆盖：日期/预产期/提醒分类、数据库迁移幂等/外键/部分唯一索引/性能索引、JPEG 与 EXIF 旋转、WebP 缩略图生成/透明背景/按需回填、HEIC 解码与照片上传、照片删除持久队列与启动清理、羊只编号序号、配种状态流转与预产期调整、生产登记事务/日期边界/并发、写接口幂等键（重放/键复用/并发/所有者隔离/响应持久化失败）、Refresh 并发轮换、退出后访问令牌立即失效、登录限流、设置缓存一致性、首页统计与逾期分页。
 
 CI 执行 `gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。ent 生成代码已提交到仓库，CI 和 Docker 构建不再执行代码生成；修改 `backend/ent/schema` 后需在本地运行 `go generate ./ent` 并提交生成结果。
 

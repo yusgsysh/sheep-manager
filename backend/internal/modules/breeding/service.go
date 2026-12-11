@@ -120,7 +120,13 @@ func (s *Service) List(ctx context.Context, params ListParams) ([]api.BreedingSu
 
 // Get returns one breeding record with due-date history and its birth.
 func (s *Service) Get(ctx context.Context, id string) (api.BreedingDetail, error) {
-	record, err := s.load(ctx, id)
+	return s.get(ctx, s.client, id)
+}
+
+// get builds the complete response through client so write operations can use
+// the transaction-bound client before their transaction commits.
+func (s *Service) get(ctx context.Context, client *ent.Client, id string) (api.BreedingDetail, error) {
+	record, err := s.load(ctx, client, id)
 	if err != nil {
 		return api.BreedingDetail{}, err
 	}
@@ -133,7 +139,7 @@ func (s *Service) Get(ctx context.Context, id string) (api.BreedingDetail, error
 	if owner, err := record.Edges.SheepOrErr(); err == nil {
 		detail.Sheep = toSheepRef(owner)
 	}
-	history, err := s.client.DueDateHistory.Query().
+	history, err := client.DueDateHistory.Query().
 		Where(duedatehistory.HasBreedingRecordWith(breedingrecord.ID(record.ID))).
 		Order(ent.Desc(duedatehistory.FieldChangedAt)).
 		All(ctx)
@@ -148,14 +154,14 @@ func (s *Service) Get(ctx context.Context, id string) (api.BreedingDetail, error
 			ChangedAt:  change.ChangedAt.UTC(),
 		})
 	}
-	birth, err := s.client.BirthRecord.Query().
+	birth, err := client.BirthRecord.Query().
 		Where(birthrecord.HasBreedingRecordWith(breedingrecord.ID(record.ID))).
 		First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return api.BreedingDetail{}, fmt.Errorf("load birth: %w", err)
 	}
 	if err == nil {
-		item, err := s.birthSummary(ctx, birth)
+		item, err := s.birthSummary(ctx, client, birth)
 		if err != nil {
 			return api.BreedingDetail{}, err
 		}
@@ -192,7 +198,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		return api.BreedingDetail{}, nil, &ValidationError{Fields: map[string]string{"gestation_days": "无法计算预产期"}}
 	}
 
-	var id uuid.UUID
+	var detail api.BreedingDetail
 	warnings := []string{}
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		owner, err := tx.Sheep.Get(ctx, sheepID)
@@ -207,6 +213,9 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		}
 		if owner.Status != sheep.StatusActive {
 			return &ValidationError{Fields: map[string]string{"sheep_id": "只有正常在养的母羊可以创建配种记录"}}
+		}
+		if owner.BirthDate != "" && matingDate < owner.BirthDate {
+			return &ValidationError{Fields: map[string]string{"mating_date": "配种日期不能早于母羊出生日期"}}
 		}
 		existing, err := tx.BreedingRecord.Query().
 			Where(
@@ -232,20 +241,22 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		if err != nil {
 			return fmt.Errorf("create breeding record: %w", err)
 		}
-		id = row.ID
-		return audit.Record(ctx, tx, actorID, "breeding.create", "breeding_record", row.ID.String(), nil, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "breeding.create", "breeding_record", row.ID.String(), nil, map[string]any{
 			"sheep_id":            sheepID.String(),
 			"mating_date":         matingDate,
 			"gestation_days":      gestation,
 			"calculated_due_date": dueDate,
 			"status":              string(breedingrecord.StatusPendingConfirmation),
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), row.ID.String())
+		return err
 	})
 	if err != nil {
 		return api.BreedingDetail{}, nil, err
 	}
-	detail, err := s.Get(ctx, id.String())
-	return detail, warnings, err
+	return detail, warnings, nil
 }
 
 // Confirm marks a pending record as confirmed pregnant.
@@ -255,6 +266,7 @@ func (s *Service) Confirm(ctx context.Context, actorID, id string) (api.Breeding
 		return api.BreedingDetail{}, ErrNotFound
 	}
 	now := s.now().UTC()
+	var detail api.BreedingDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		record, err := tx.BreedingRecord.Get(ctx, recordID)
 		if err != nil {
@@ -264,7 +276,8 @@ func (s *Service) Confirm(ctx context.Context, actorID, id string) (api.Breeding
 			return err
 		}
 		if record.Status == breedingrecord.StatusConfirmed {
-			return nil
+			detail, err = s.get(ctx, tx.Client(), id)
+			return err
 		}
 		if record.Status != breedingrecord.StatusPendingConfirmation {
 			return ErrConflict
@@ -275,17 +288,21 @@ func (s *Service) Confirm(ctx context.Context, actorID, id string) (api.Breeding
 			Save(ctx); err != nil {
 			return fmt.Errorf("confirm breeding record: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, "breeding.confirm", "breeding_record", id, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "breeding.confirm", "breeding_record", id, map[string]any{
 			"status": string(record.Status),
 		}, map[string]any{
 			"status":       string(breedingrecord.StatusConfirmed),
 			"confirmed_at": now,
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), id)
+		return err
 	})
 	if err != nil {
 		return api.BreedingDetail{}, err
 	}
-	return s.Get(ctx, id)
+	return detail, nil
 }
 
 // MarkNotPregnant ends a record without a birth.
@@ -303,6 +320,7 @@ func (s *Service) finish(ctx context.Context, actorID, id string, target breedin
 	if err != nil {
 		return api.BreedingDetail{}, ErrNotFound
 	}
+	var detail api.BreedingDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		record, err := tx.BreedingRecord.Get(ctx, recordID)
 		if err != nil {
@@ -312,7 +330,8 @@ func (s *Service) finish(ctx context.Context, actorID, id string, target breedin
 			return err
 		}
 		if record.Status == target {
-			return nil
+			detail, err = s.get(ctx, tx.Client(), id)
+			return err
 		}
 		if record.Status != breedingrecord.StatusPendingConfirmation && record.Status != breedingrecord.StatusConfirmed {
 			return ErrConflict
@@ -320,14 +339,18 @@ func (s *Service) finish(ctx context.Context, actorID, id string, target breedin
 		if _, err := tx.BreedingRecord.UpdateOneID(recordID).SetStatus(target).Save(ctx); err != nil {
 			return fmt.Errorf("update breeding status: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, action, "breeding_record", id, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, action, "breeding_record", id, map[string]any{
 			"status": string(record.Status),
-		}, map[string]any{"status": string(target)})
+		}, map[string]any{"status": string(target)}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), id)
+		return err
 	})
 	if err != nil {
 		return api.BreedingDetail{}, err
 	}
-	return s.Get(ctx, id)
+	return detail, nil
 }
 
 // AdjustDueDate manually moves the due date and records why.
@@ -340,6 +363,7 @@ func (s *Service) AdjustDueDate(ctx context.Context, actorID, id string, in Adju
 	if _, err := domain.ParseDate(dueDate); err != nil {
 		return api.BreedingDetail{}, &ValidationError{Fields: map[string]string{"due_date": "日期格式必须为 YYYY-MM-DD"}}
 	}
+	var detail api.BreedingDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		record, err := tx.BreedingRecord.Get(ctx, recordID)
 		if err != nil {
@@ -353,6 +377,9 @@ func (s *Service) AdjustDueDate(ctx context.Context, actorID, id string, in Adju
 		}
 		if record.DueDate == dueDate {
 			return &ValidationError{Fields: map[string]string{"due_date": "新预产期与当前预产期相同"}}
+		}
+		if dueDate < record.MatingDate {
+			return &ValidationError{Fields: map[string]string{"due_date": "预产期不能早于配种日期"}}
 		}
 		if _, err := tx.BreedingRecord.UpdateOneID(recordID).
 			SetDueDate(dueDate).
@@ -369,25 +396,29 @@ func (s *Service) AdjustDueDate(ctx context.Context, actorID, id string, in Adju
 			Save(ctx); err != nil {
 			return fmt.Errorf("write due date history: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, "breeding.adjust_due_date", "breeding_record", id, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "breeding.adjust_due_date", "breeding_record", id, map[string]any{
 			"due_date": record.DueDate,
 		}, map[string]any{
 			"due_date": dueDate,
 			"reason":   strings.TrimSpace(in.Reason),
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), id)
+		return err
 	})
 	if err != nil {
 		return api.BreedingDetail{}, err
 	}
-	return s.Get(ctx, id)
+	return detail, nil
 }
 
-func (s *Service) load(ctx context.Context, id string) (*ent.BreedingRecord, error) {
+func (s *Service) load(ctx context.Context, client *ent.Client, id string) (*ent.BreedingRecord, error) {
 	recordID, err := uuid.Parse(id)
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	record, err := s.client.BreedingRecord.Query().
+	record, err := client.BreedingRecord.Query().
 		Where(breedingrecord.ID(recordID)).
 		WithSheep(withCurrentPhoto).
 		Only(ctx)
@@ -400,12 +431,12 @@ func (s *Service) load(ctx context.Context, id string) (*ent.BreedingRecord, err
 	return record, nil
 }
 
-func (s *Service) birthSummary(ctx context.Context, row *ent.BirthRecord) (api.BirthSummary, error) {
-	total, err := s.client.BirthLamb.Query().Where(birthlamb.HasBirthRecordWith(birthrecord.ID(row.ID))).Count(ctx)
+func (s *Service) birthSummary(ctx context.Context, client *ent.Client, row *ent.BirthRecord) (api.BirthSummary, error) {
+	total, err := client.BirthLamb.Query().Where(birthlamb.HasBirthRecordWith(birthrecord.ID(row.ID))).Count(ctx)
 	if err != nil {
 		return api.BirthSummary{}, fmt.Errorf("count lambs: %w", err)
 	}
-	live, err := s.client.BirthLamb.Query().
+	live, err := client.BirthLamb.Query().
 		Where(birthlamb.HasBirthRecordWith(birthrecord.ID(row.ID)), birthlamb.OutcomeEQ(birthlamb.OutcomeLive)).
 		Count(ctx)
 	if err != nil {

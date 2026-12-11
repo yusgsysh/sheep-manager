@@ -38,6 +38,8 @@ func (AuditLog) Edges() []ent.Edge {
 
 func (AuditLog) Indexes() []ent.Index {
 	return []ent.Index{
+		index.Fields("created_at"),
+		index.Fields("entity_id", "created_at"),
 		index.Fields("entity_type", "entity_id", "created_at"),
 	}
 }

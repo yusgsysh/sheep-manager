@@ -62,6 +62,16 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
+				Name:    "auditlog_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditLogsColumns[6]},
+			},
+			{
+				Name:    "auditlog_entity_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditLogsColumns[3], AuditLogsColumns[6]},
+			},
+			{
 				Name:    "auditlog_entity_type_entity_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{AuditLogsColumns[2], AuditLogsColumns[3], AuditLogsColumns[6]},
@@ -168,6 +178,13 @@ var (
 				OnDelete:   schema.NoAction,
 			},
 		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "birthrecord_actual_birth_date_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{BirthRecordsColumns[1], BirthRecordsColumns[3]},
+			},
+		},
 	}
 	// BreedingRecordsColumns holds the columns for the "breeding_records" table.
 	BreedingRecordsColumns = []*schema.Column{
@@ -207,6 +224,11 @@ var (
 				Name:    "breedingrecord_status_due_date",
 				Unique:  false,
 				Columns: []*schema.Column{BreedingRecordsColumns[7], BreedingRecordsColumns[4]},
+			},
+			{
+				Name:    "breedingrecord_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{BreedingRecordsColumns[9]},
 			},
 		},
 	}
@@ -268,7 +290,23 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{SheepColumns[4]},
 			},
+			{
+				Name:    "sheep_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SheepColumns[7]},
+			},
 		},
+	}
+	// SheepCodeSequencesColumns holds the columns for the "sheep_code_sequences" table.
+	SheepCodeSequencesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "next_value", Type: field.TypeInt64},
+	}
+	// SheepCodeSequencesTable holds the schema information for the "sheep_code_sequences" table.
+	SheepCodeSequencesTable = &schema.Table{
+		Name:       "sheep_code_sequences",
+		Columns:    SheepCodeSequencesColumns,
+		PrimaryKey: []*schema.Column{SheepCodeSequencesColumns[0]},
 	}
 	// SheepPhotosColumns holds the columns for the "sheep_photos" table.
 	SheepPhotosColumns = []*schema.Column{
@@ -349,6 +387,7 @@ var (
 		BreedingRecordsTable,
 		DueDateHistoryTable,
 		SheepTable,
+		SheepCodeSequencesTable,
 		SheepPhotosTable,
 		SheepStatusHistoryTable,
 	}
@@ -383,6 +422,9 @@ func init() {
 	}
 	SheepTable.Annotation = &entsql.Annotation{
 		Table: "sheep",
+	}
+	SheepCodeSequencesTable.Annotation = &entsql.Annotation{
+		Table: "sheep_code_sequences",
 	}
 	SheepPhotosTable.ForeignKeys[0].RefTable = SheepTable
 	SheepPhotosTable.Annotation = &entsql.Annotation{

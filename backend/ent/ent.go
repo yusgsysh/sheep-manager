@@ -21,6 +21,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
 )
@@ -92,6 +93,7 @@ func checkColumn(t, c string) error {
 			breedingrecord.Table:     breedingrecord.ValidColumn,
 			duedatehistory.Table:     duedatehistory.ValidColumn,
 			sheep.Table:              sheep.ValidColumn,
+			sheepcodesequence.Table:  sheepcodesequence.ValidColumn,
 			sheepphoto.Table:         sheepphoto.ValidColumn,
 			sheepstatushistory.Table: sheepstatushistory.ValidColumn,
 		})

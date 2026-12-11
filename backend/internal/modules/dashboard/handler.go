@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,10 +35,16 @@ func (h *Handler) summary(c *gin.Context) {
 }
 
 func (h *Handler) reminders(c *gin.Context) {
-	groups, err := h.service.Reminders(c.Request.Context())
+	limit := httpx.Limit(c.Query("overdue_limit"), defaultOverdueLimit, maxOverdueLimit)
+	offset := httpx.Offset(c.Query("overdue_offset"))
+	groups, total, err := h.service.RemindersPage(c.Request.Context(), limit, offset)
 	if err != nil {
 		httpx.Error(c, http.StatusInternalServerError, "internal_error", "读取预产提醒失败")
 		return
 	}
+	// Keep the response body unchanged while exposing overdue pagination metadata.
+	c.Header("X-Overdue-Total", strconv.Itoa(total))
+	c.Header("X-Overdue-Limit", strconv.Itoa(limit))
+	c.Header("X-Overdue-Offset", strconv.Itoa(offset))
 	c.JSON(http.StatusOK, groups)
 }

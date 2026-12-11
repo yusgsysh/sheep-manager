@@ -25,6 +25,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
 )
@@ -52,6 +53,8 @@ type Client struct {
 	DueDateHistory *DueDateHistoryClient
 	// Sheep is the client for interacting with the Sheep builders.
 	Sheep *SheepClient
+	// SheepCodeSequence is the client for interacting with the SheepCodeSequence builders.
+	SheepCodeSequence *SheepCodeSequenceClient
 	// SheepPhoto is the client for interacting with the SheepPhoto builders.
 	SheepPhoto *SheepPhotoClient
 	// SheepStatusHistory is the client for interacting with the SheepStatusHistory builders.
@@ -76,6 +79,7 @@ func (c *Client) init() {
 	c.BreedingRecord = NewBreedingRecordClient(c.config)
 	c.DueDateHistory = NewDueDateHistoryClient(c.config)
 	c.Sheep = NewSheepClient(c.config)
+	c.SheepCodeSequence = NewSheepCodeSequenceClient(c.config)
 	c.SheepPhoto = NewSheepPhotoClient(c.config)
 	c.SheepStatusHistory = NewSheepStatusHistoryClient(c.config)
 }
@@ -179,6 +183,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		BreedingRecord:     NewBreedingRecordClient(cfg),
 		DueDateHistory:     NewDueDateHistoryClient(cfg),
 		Sheep:              NewSheepClient(cfg),
+		SheepCodeSequence:  NewSheepCodeSequenceClient(cfg),
 		SheepPhoto:         NewSheepPhotoClient(cfg),
 		SheepStatusHistory: NewSheepStatusHistoryClient(cfg),
 	}, nil
@@ -209,6 +214,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		BreedingRecord:     NewBreedingRecordClient(cfg),
 		DueDateHistory:     NewDueDateHistoryClient(cfg),
 		Sheep:              NewSheepClient(cfg),
+		SheepCodeSequence:  NewSheepCodeSequenceClient(cfg),
 		SheepPhoto:         NewSheepPhotoClient(cfg),
 		SheepStatusHistory: NewSheepStatusHistoryClient(cfg),
 	}, nil
@@ -241,8 +247,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession, c.BirthLamb,
-		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep, c.SheepPhoto,
-		c.SheepStatusHistory,
+		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep,
+		c.SheepCodeSequence, c.SheepPhoto, c.SheepStatusHistory,
 	} {
 		n.Use(hooks...)
 	}
@@ -253,8 +259,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession, c.BirthLamb,
-		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep, c.SheepPhoto,
-		c.SheepStatusHistory,
+		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep,
+		c.SheepCodeSequence, c.SheepPhoto, c.SheepStatusHistory,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -281,6 +287,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DueDateHistory.mutate(ctx, m)
 	case *SheepMutation:
 		return c.Sheep.mutate(ctx, m)
+	case *SheepCodeSequenceMutation:
+		return c.SheepCodeSequence.mutate(ctx, m)
 	case *SheepPhotoMutation:
 		return c.SheepPhoto.mutate(ctx, m)
 	case *SheepStatusHistoryMutation:
@@ -1775,6 +1783,139 @@ func (c *SheepClient) mutate(ctx context.Context, m *SheepMutation) (Value, erro
 	}
 }
 
+// SheepCodeSequenceClient is a client for the SheepCodeSequence schema.
+type SheepCodeSequenceClient struct {
+	config
+}
+
+// NewSheepCodeSequenceClient returns a client for the SheepCodeSequence from the given config.
+func NewSheepCodeSequenceClient(c config) *SheepCodeSequenceClient {
+	return &SheepCodeSequenceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sheepcodesequence.Hooks(f(g(h())))`.
+func (c *SheepCodeSequenceClient) Use(hooks ...Hook) {
+	c.hooks.SheepCodeSequence = append(c.hooks.SheepCodeSequence, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sheepcodesequence.Intercept(f(g(h())))`.
+func (c *SheepCodeSequenceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SheepCodeSequence = append(c.inters.SheepCodeSequence, interceptors...)
+}
+
+// Create returns a builder for creating a SheepCodeSequence entity.
+func (c *SheepCodeSequenceClient) Create() *SheepCodeSequenceCreate {
+	mutation := newSheepCodeSequenceMutation(c.config, OpCreate)
+	return &SheepCodeSequenceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SheepCodeSequence entities.
+func (c *SheepCodeSequenceClient) CreateBulk(builders ...*SheepCodeSequenceCreate) *SheepCodeSequenceCreateBulk {
+	return &SheepCodeSequenceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SheepCodeSequenceClient) MapCreateBulk(slice any, setFunc func(*SheepCodeSequenceCreate, int)) *SheepCodeSequenceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SheepCodeSequenceCreateBulk{err: fmt.Errorf("calling to SheepCodeSequenceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SheepCodeSequenceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SheepCodeSequenceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SheepCodeSequence.
+func (c *SheepCodeSequenceClient) Update() *SheepCodeSequenceUpdate {
+	mutation := newSheepCodeSequenceMutation(c.config, OpUpdate)
+	return &SheepCodeSequenceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SheepCodeSequenceClient) UpdateOne(_m *SheepCodeSequence) *SheepCodeSequenceUpdateOne {
+	mutation := newSheepCodeSequenceMutation(c.config, OpUpdateOne, withSheepCodeSequence(_m))
+	return &SheepCodeSequenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SheepCodeSequenceClient) UpdateOneID(id int) *SheepCodeSequenceUpdateOne {
+	mutation := newSheepCodeSequenceMutation(c.config, OpUpdateOne, withSheepCodeSequenceID(id))
+	return &SheepCodeSequenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SheepCodeSequence.
+func (c *SheepCodeSequenceClient) Delete() *SheepCodeSequenceDelete {
+	mutation := newSheepCodeSequenceMutation(c.config, OpDelete)
+	return &SheepCodeSequenceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SheepCodeSequenceClient) DeleteOne(_m *SheepCodeSequence) *SheepCodeSequenceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SheepCodeSequenceClient) DeleteOneID(id int) *SheepCodeSequenceDeleteOne {
+	builder := c.Delete().Where(sheepcodesequence.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SheepCodeSequenceDeleteOne{builder}
+}
+
+// Query returns a query builder for SheepCodeSequence.
+func (c *SheepCodeSequenceClient) Query() *SheepCodeSequenceQuery {
+	return &SheepCodeSequenceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSheepCodeSequence},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SheepCodeSequence entity by its id.
+func (c *SheepCodeSequenceClient) Get(ctx context.Context, id int) (*SheepCodeSequence, error) {
+	return c.Query().Where(sheepcodesequence.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SheepCodeSequenceClient) GetX(ctx context.Context, id int) *SheepCodeSequence {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SheepCodeSequenceClient) Hooks() []Hook {
+	return c.hooks.SheepCodeSequence
+}
+
+// Interceptors returns the client interceptors.
+func (c *SheepCodeSequenceClient) Interceptors() []Interceptor {
+	return c.inters.SheepCodeSequence
+}
+
+func (c *SheepCodeSequenceClient) mutate(ctx context.Context, m *SheepCodeSequenceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SheepCodeSequenceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SheepCodeSequenceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SheepCodeSequenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SheepCodeSequenceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SheepCodeSequence mutation op: %q", m.Op())
+	}
+}
+
 // SheepPhotoClient is a client for the SheepPhoto schema.
 type SheepPhotoClient struct {
 	config
@@ -2077,12 +2218,12 @@ func (c *SheepStatusHistoryClient) mutate(ctx context.Context, m *SheepStatusHis
 type (
 	hooks struct {
 		AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb, BirthRecord,
-		BreedingRecord, DueDateHistory, Sheep, SheepPhoto,
+		BreedingRecord, DueDateHistory, Sheep, SheepCodeSequence, SheepPhoto,
 		SheepStatusHistory []ent.Hook
 	}
 	inters struct {
 		AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb, BirthRecord,
-		BreedingRecord, DueDateHistory, Sheep, SheepPhoto,
+		BreedingRecord, DueDateHistory, Sheep, SheepCodeSequence, SheepPhoto,
 		SheepStatusHistory []ent.Interceptor
 	}
 )

@@ -2,11 +2,26 @@ package database
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/yusgsysh/sheep-manager/backend/internal/config"
 )
+
+func TestOpenCreatesMissingDatabaseDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nested", "data", "sheep.db")
+	cfg := config.Config{DatabaseDSN: "file:" + path + "?_pragma=foreign_keys(1)"}
+	client, db, err := Open(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("Open with missing parent: %v", err)
+	}
+	defer client.Close()
+	defer db.Close()
+	if _, err := os.Stat(filepath.Dir(path)); err != nil {
+		t.Fatalf("database directory was not created: %v", err)
+	}
+}
 
 func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	ctx := context.Background()
@@ -59,7 +74,8 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	expected := []string{
 		"admin_users", "app_settings", "audit_logs", "auth_sessions",
 		"birth_lambs", "birth_records", "breeding_records", "due_date_history",
-		"idempotency_keys", "sheep", "sheep_photos", "sheep_status_history", "schema_migrations",
+		"idempotency_keys", "sheep", "sheep_code_sequences", "sheep_photos",
+		"sheep_status_history", "schema_migrations",
 	}
 	for _, name := range expected {
 		if !tables[name] {
@@ -91,6 +107,56 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 		if !found[name] {
 			t.Errorf("column %s is missing from sheep_photos", name)
 		}
+	}
+
+	// Performance and idempotency migrations must add their objects.
+	indexes, err := db2.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'index'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundIndexes := map[string]bool{}
+	for indexes.Next() {
+		var name string
+		if err := indexes.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		foundIndexes[name] = true
+	}
+	if err := indexes.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"birth_records_actual_birth_date_created_at",
+		"audit_logs_created_at",
+		"audit_logs_entity_id_created_at",
+		"sheep_created_at",
+		"breeding_records_created_at",
+	} {
+		if !foundIndexes[name] {
+			t.Errorf("index %s is missing", name)
+		}
+	}
+	ownerColumn, err := db2.QueryContext(ctx, `PRAGMA table_info(idempotency_keys)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundOwner := false
+	for ownerColumn.Next() {
+		var cid, notnull, pk int
+		var name, columnType string
+		var defaultValue any
+		if err := ownerColumn.Scan(&cid, &name, &columnType, &notnull, &defaultValue, &pk); err != nil {
+			t.Fatal(err)
+		}
+		if name == "owner" {
+			foundOwner = true
+		}
+	}
+	if err := ownerColumn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !foundOwner {
+		t.Error("idempotency_keys.owner column is missing")
 	}
 
 	// Foreign keys must be enforced.

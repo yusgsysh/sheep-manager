@@ -42,6 +42,7 @@ type Config struct {
 	Timezone       *time.Location
 	TimezoneName   string
 	CORSOrigins    []string
+	TrustedProxies []string
 	MaxUploadBytes int64
 
 	FrontendDir string
@@ -120,6 +121,13 @@ func Load() (Config, error) {
 		for origin := range strings.SplitSeq(v, ",") {
 			if origin = strings.TrimSpace(origin); origin != "" {
 				cfg.CORSOrigins = append(cfg.CORSOrigins, origin)
+			}
+		}
+	}
+	if v := os.Getenv("TRUSTED_PROXIES"); v != "" {
+		for proxy := range strings.SplitSeq(v, ",") {
+			if proxy = strings.TrimSpace(proxy); proxy != "" {
+				cfg.TrustedProxies = append(cfg.TrustedProxies, proxy)
 			}
 		}
 	}

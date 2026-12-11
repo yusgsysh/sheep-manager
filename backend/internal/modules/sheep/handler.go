@@ -190,19 +190,19 @@ func (h *Handler) photo(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	c.Header("Cache-Control", thumbnailCacheControl)
 	c.Header("Content-Disposition", "inline")
 	c.DataFromReader(http.StatusOK, photo.FileSize, photo.MimeType, file, nil)
 }
 
 func (h *Handler) thumbnail(c *gin.Context) {
-	file, mimeType, size, err := h.photos.OpenThumbnail(c.Request.Context(), c.Param("id"))
+	file, mimeType, size, cacheControl, err := h.photos.OpenThumbnailWithCache(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	defer file.Close()
-	c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	c.Header("Cache-Control", cacheControl)
 	c.Header("Content-Disposition", "inline")
 	c.DataFromReader(http.StatusOK, size, mimeType, file, nil)
 }

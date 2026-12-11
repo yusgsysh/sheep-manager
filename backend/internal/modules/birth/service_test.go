@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
@@ -92,6 +94,117 @@ func TestRegisterLitterAtomically(t *testing.T) {
 	})
 	if !errors.Is(err, birth.ErrConflict) {
 		t.Fatalf("duplicate birth = %v, want conflict", err)
+	}
+}
+
+func TestRejectsBirthBeforeMating(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService := testutil.Client(t)
+	service := birth.NewService(client, settingsService)
+	mother := testutil.Sheep(t, client, "SHEEP-001", "大花", sheep.SexFemale, sheep.StatusActive)
+	mating, err := domain.AddDays(settingsService.Today(), -20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := domain.DueDate(mating, 147)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := testutil.Breeding(t, client, mother.ID, mating, due, breedingrecord.StatusConfirmed)
+	beforeMating, err := domain.AddDays(mating, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = service.Create(ctx, "", birth.CreateInput{
+		BreedingRecordID: record.ID.String(),
+		ActualBirthDate:  beforeMating,
+		Lambs: []birth.LambInput{
+			{Sex: "female", Outcome: "live", CreateProfile: true},
+		},
+	})
+	var validation *birth.ValidationError
+	if !errors.As(err, &validation) || validation.Fields["actual_birth_date"] == "" {
+		t.Fatalf("birth before mating = %v, want actual_birth_date validation error", err)
+	}
+	birthCount, err := client.BirthRecord.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if birthCount != 0 {
+		t.Fatalf("failed validation persisted %d birth records", birthCount)
+	}
+	lambCount, err := client.BirthLamb.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lambCount != 0 {
+		t.Fatalf("failed validation persisted %d lambs", lambCount)
+	}
+	sheepCount, err := client.Sheep.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sheepCount != 1 {
+		t.Fatalf("failed validation persisted lamb profiles: sheep rows = %d", sheepCount)
+	}
+	persisted, err := client.BreedingRecord.Get(ctx, record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if persisted.Status != breedingrecord.StatusConfirmed {
+		t.Fatalf("failed validation changed breeding status to %s", persisted.Status)
+	}
+}
+
+func TestAllowsBirthOnMatingDate(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService := testutil.Client(t)
+	service := birth.NewService(client, settingsService)
+	mother := testutil.Sheep(t, client, "SHEEP-001", "大花", sheep.SexFemale, sheep.StatusActive)
+	mating, err := domain.AddDays(settingsService.Today(), -20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := domain.DueDate(mating, 147)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := testutil.Breeding(t, client, mother.ID, mating, due, breedingrecord.StatusConfirmed)
+
+	detail, err := service.Create(ctx, "", birth.CreateInput{
+		BreedingRecordID: record.ID.String(),
+		ActualBirthDate:  mating,
+		Lambs: []birth.LambInput{
+			{Sex: "male", Outcome: "live", CreateProfile: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if detail.ActualBirthDate != mating || detail.TotalLambs != 1 || detail.LiveLambs != 1 || len(detail.Lambs) != 1 {
+		t.Fatalf("birth detail = %+v", detail)
+	}
+	if detail.Lambs[0].LambSheep == nil {
+		t.Fatalf("lamb profile missing: %+v", detail.Lambs[0])
+	}
+	profileID, err := uuid.Parse(detail.Lambs[0].LambSheep.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := client.Sheep.Get(ctx, profileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profile.BirthDate != mating {
+		t.Fatalf("lamb birth date = %s, want %s", profile.BirthDate, mating)
+	}
+	persisted, err := client.BreedingRecord.Get(ctx, record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if persisted.Status != breedingrecord.StatusBirthed {
+		t.Fatalf("breeding status = %s, want birthed", persisted.Status)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/schema"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
 )
@@ -328,6 +329,16 @@ func init() {
 	sheepDescID := sheepFields[0].Descriptor()
 	// sheep.DefaultID holds the default value on creation for the id field.
 	sheep.DefaultID = sheepDescID.Default.(func() uuid.UUID)
+	sheepcodesequenceFields := schema.SheepCodeSequence{}.Fields()
+	_ = sheepcodesequenceFields
+	// sheepcodesequenceDescNextValue is the schema descriptor for next_value field.
+	sheepcodesequenceDescNextValue := sheepcodesequenceFields[1].Descriptor()
+	// sheepcodesequence.NextValueValidator is a validator for the "next_value" field. It is called by the builders before save.
+	sheepcodesequence.NextValueValidator = sheepcodesequenceDescNextValue.Validators[0].(func(int64) error)
+	// sheepcodesequenceDescID is the schema descriptor for id field.
+	sheepcodesequenceDescID := sheepcodesequenceFields[0].Descriptor()
+	// sheepcodesequence.DefaultID holds the default value on creation for the id field.
+	sheepcodesequence.DefaultID = sheepcodesequenceDescID.Default.(int)
 	sheepphotoFields := schema.SheepPhoto{}.Fields()
 	_ = sheepphotoFields
 	// sheepphotoDescStorageKey is the schema descriptor for storage_key field.

@@ -167,11 +167,17 @@ func (s *Service) List(ctx context.Context, params ListParams) ([]api.BirthSumma
 
 // Get returns one production record with all lambs.
 func (s *Service) Get(ctx context.Context, id string) (api.BirthDetail, error) {
+	return s.get(ctx, s.client, id)
+}
+
+// get builds the complete response through client so write operations can use
+// the transaction-bound client before their transaction commits.
+func (s *Service) get(ctx context.Context, client *ent.Client, id string) (api.BirthDetail, error) {
 	birthID, err := uuid.Parse(id)
 	if err != nil {
 		return api.BirthDetail{}, ErrNotFound
 	}
-	row, err := s.client.BirthRecord.Query().
+	row, err := client.BirthRecord.Query().
 		Where(birthrecord.ID(birthID)).
 		WithSheep().
 		Only(ctx)
@@ -181,7 +187,7 @@ func (s *Service) Get(ctx context.Context, id string) (api.BirthDetail, error) {
 		}
 		return api.BirthDetail{}, fmt.Errorf("load birth: %w", err)
 	}
-	lambs, err := s.client.BirthLamb.Query().
+	lambs, err := client.BirthLamb.Query().
 		Where(birthlamb.HasBirthRecordWith(birthrecord.ID(birthID))).
 		WithLambSheep().
 		Order(ent.Asc(birthlamb.FieldCreatedAt)).
@@ -260,7 +266,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		}
 	}
 
-	var birthID uuid.UUID
+	var detail api.BirthDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		record, err := tx.BreedingRecord.Query().
 			Where(breedingrecord.ID(breedingID)).
@@ -274,6 +280,9 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		}
 		if record.Status != breedingrecord.StatusPendingConfirmation && record.Status != breedingrecord.StatusConfirmed {
 			return ErrConflict
+		}
+		if birthDate < record.MatingDate {
+			return &ValidationError{Fields: map[string]string{"actual_birth_date": "实际生产日期不能早于配种日期"}}
 		}
 		exists, err := tx.BirthRecord.Query().
 			Where(birthrecord.HasBreedingRecordWith(breedingrecord.ID(breedingID))).
@@ -298,7 +307,6 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		if err != nil {
 			return fmt.Errorf("create birth record: %w", err)
 		}
-		birthID = birthRow.ID
 
 		for _, lamb := range in.Lambs {
 			builder := tx.BirthLamb.Create().
@@ -333,19 +341,23 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 			Save(ctx); err != nil {
 			return fmt.Errorf("complete breeding record: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, "birth.create", "birth_record", birthRow.ID.String(), map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "birth.create", "birth_record", birthRow.ID.String(), map[string]any{
 			"breeding_record_id": breedingID.String(),
 			"status":             string(record.Status),
 		}, map[string]any{
 			"actual_birth_date": birthDate,
 			"total_lambs":       len(in.Lambs),
 			"status":            string(breedingrecord.StatusBirthed),
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), birthRow.ID.String())
+		return err
 	})
 	if err != nil {
 		return api.BirthDetail{}, err
 	}
-	return s.Get(ctx, birthID.String())
+	return detail, nil
 }
 
 // CreateProfile adds a sheep profile for a live lamb that was saved without
@@ -359,6 +371,7 @@ func (s *Service) CreateProfile(ctx context.Context, actorID, birthID, lambID st
 	if err != nil {
 		return api.BirthDetail{}, ErrNotFound
 	}
+	var detail api.BirthDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		birthRow, err := tx.BirthRecord.Get(ctx, birthUUID)
 		if err != nil {
@@ -406,15 +419,19 @@ func (s *Service) CreateProfile(ctx context.Context, actorID, birthID, lambID st
 		if _, err := tx.BirthLamb.UpdateOneID(lambUUID).SetLambSheepID(profile.ID).Save(ctx); err != nil {
 			return fmt.Errorf("link lamb profile: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, "birth.lamb_profile", "birth_lamb", lambID, nil, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "birth.lamb_profile", "birth_lamb", lambID, nil, map[string]any{
 			"sheep_id": profile.ID.String(),
 			"code":     code,
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), birthID)
+		return err
 	})
 	if err != nil {
 		return api.BirthDetail{}, err
 	}
-	return s.Get(ctx, birthID)
+	return detail, nil
 }
 
 type litterCount struct {

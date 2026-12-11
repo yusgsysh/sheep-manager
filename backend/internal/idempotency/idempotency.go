@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/yusgsysh/sheep-manager/backend/internal/auth"
 	"github.com/yusgsysh/sheep-manager/backend/internal/httpx"
@@ -96,7 +98,8 @@ func (s *Store) Middleware() gin.HandlerFunc {
 
 		hash := requestHash(c.Request.Method, c.Request.URL.RequestURI(), body)
 		now := s.now().UTC()
-		owner, replay, err := s.claim(c.Request.Context(), adminID, key, c.Request.Method, c.Request.URL.RequestURI(), hash, now)
+		owner := uuid.NewString()
+		claimed, replay, err := s.claim(c.Request.Context(), adminID, key, owner, c.Request.Method, c.Request.URL.RequestURI(), hash, now)
 		switch {
 		case errors.Is(err, errKeyReused):
 			httpx.Error(c, http.StatusConflict, "idempotency_key_reused", "该幂等键已用于其他请求，请使用新的幂等键")
@@ -122,7 +125,7 @@ func (s *Store) Middleware() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		if !owner {
+		if !claimed {
 			c.Header("Retry-After", "1")
 			httpx.Error(c, http.StatusConflict, "idempotency_in_progress", "相同请求正在处理中，请稍后重试")
 			return
@@ -138,11 +141,21 @@ func (s *Store) Middleware() gin.HandlerFunc {
 		defer func() {
 			c.Writer = recorder.ResponseWriter
 			if p := recover(); p != nil {
-				s.release(finishCtx, adminID, key)
+				if err := s.release(finishCtx, adminID, key, owner); err != nil {
+					slog.Error("release idempotency key", "key", key, "error", err)
+				}
 				cancel()
 				panic(p)
 			}
-			s.finish(finishCtx, adminID, key, recorder)
+			if err := s.finish(finishCtx, adminID, key, owner, recorder); err != nil {
+				slog.Error("finish idempotency key", "key", key, "error", err)
+				cancel()
+				// Never acknowledge a successful business write unless its
+				// response is durable for replay. Keep the key in place so a
+				// retry cannot immediately execute the same write again.
+				httpx.Error(c, http.StatusInternalServerError, "idempotency_error", "无法保存幂等响应，请稍后重试")
+				return
+			}
 			cancel()
 			recorder.flush(c.Writer)
 		}()
@@ -161,7 +174,7 @@ type storedResponse struct {
 // claim tries to take ownership of a key. It returns (true, nil, nil) when the
 // request should run, (false, response, nil) when a stored response should be
 // replayed, and (false, nil, nil) when another request owns the key.
-func (s *Store) claim(ctx context.Context, adminID, key, method, path, hash string, now time.Time) (bool, *storedResponse, error) {
+func (s *Store) claim(ctx context.Context, adminID, key, owner, method, path, hash string, now time.Time) (bool, *storedResponse, error) {
 	// Expired keys are useless; drop them opportunistically before claiming.
 	if _, err := s.db.ExecContext(ctx,
 		`DELETE FROM idempotency_keys WHERE created_at < ?`,
@@ -171,9 +184,9 @@ func (s *Store) claim(ctx context.Context, adminID, key, method, path, hash stri
 	}
 
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO idempotency_keys (admin_user_id, key, method, path, request_hash, completed, created_at)
-		 VALUES (?, ?, ?, ?, ?, 0, ?)`,
-		adminID, key, method, path, hash, now.Unix(),
+		`INSERT INTO idempotency_keys (admin_user_id, key, owner, method, path, request_hash, completed, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+		adminID, key, owner, method, path, hash, now.Unix(),
 	)
 	if err == nil {
 		return true, nil, nil
@@ -186,9 +199,9 @@ func (s *Store) claim(ctx context.Context, adminID, key, method, path, hash stri
 	if !found {
 		// The conflict was resolved by a concurrent cleanup; retry the insert once.
 		if _, err := s.db.ExecContext(ctx,
-			`INSERT INTO idempotency_keys (admin_user_id, key, method, path, request_hash, completed, created_at)
-			 VALUES (?, ?, ?, ?, ?, 0, ?)`,
-			adminID, key, method, path, hash, now.Unix(),
+			`INSERT INTO idempotency_keys (admin_user_id, key, owner, method, path, request_hash, completed, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+			adminID, key, owner, method, path, hash, now.Unix(),
 		); err != nil {
 			return false, nil, err
 		}
@@ -202,13 +215,14 @@ func (s *Store) claim(ctx context.Context, adminID, key, method, path, hash stri
 		return false, &existing, nil
 	}
 
-	// The previous owner may have crashed mid-request. Only a row that has been
-	// in progress for longer than inFlightTTL can be taken over.
+	// Only legacy ownerless rows can be taken over. A row with a live owner
+	// may have committed its business write before a crash or response-storage
+	// failure, so executing it again would risk duplicate data.
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE idempotency_keys
-		    SET method = ?, path = ?, request_hash = ?, created_at = ?
-		  WHERE admin_user_id = ? AND key = ? AND completed = 0 AND created_at < ?`,
-		method, path, hash, now.Unix(), adminID, key, now.Add(-inFlightTTL).Unix(),
+		    SET owner = ?, method = ?, path = ?, request_hash = ?, created_at = ?
+		  WHERE admin_user_id = ? AND key = ? AND owner = '' AND completed = 0 AND created_at < ?`,
+		owner, method, path, hash, now.Unix(), adminID, key, now.Add(-inFlightTTL).Unix(),
 	)
 	if err != nil {
 		return false, nil, err
@@ -250,30 +264,42 @@ func (s *Store) load(ctx context.Context, adminID, key string) (storedResponse, 
 
 // finish stores a successful response for replay and releases the key after a
 // failed one, so the client may retry the same key.
-func (s *Store) finish(ctx context.Context, adminID, key string, recorder *responseRecorder) {
+func (s *Store) finish(ctx context.Context, adminID, key, owner string, recorder *responseRecorder) error {
 	status := recorder.Status()
-	if status < http.StatusOK || status >= http.StatusMultipleChoices || recorder.overflow {
-		s.release(ctx, adminID, key)
-		return
+	if status < http.StatusOK || status >= http.StatusMultipleChoices {
+		return s.release(ctx, adminID, key, owner)
+	}
+	if recorder.overflow {
+		return errors.New("idempotent response exceeds the replay size limit")
 	}
 	contentType := recorder.Header().Get("Content-Type")
-	if _, err := s.db.ExecContext(ctx,
+	result, err := s.db.ExecContext(ctx,
 		`UPDATE idempotency_keys
 		    SET completed = 1, response_code = ?, content_type = ?, response_body = ?, completed_at = ?
-		  WHERE admin_user_id = ? AND key = ? AND completed = 0`,
-		status, contentType, recorder.body.Bytes(), s.now().UTC().Unix(), adminID, key,
-	); err != nil {
-		slog.Error("store idempotent response", "key", key, "error", err)
+		  WHERE admin_user_id = ? AND key = ? AND owner = ? AND completed = 0`,
+		status, contentType, recorder.body.Bytes(), s.now().UTC().Unix(), adminID, key, owner,
+	)
+	if err != nil {
+		return fmt.Errorf("store idempotent response: %w", err)
 	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check idempotent response write: %w", err)
+	}
+	if rows != 1 {
+		return errors.New("idempotency key ownership changed before response was stored")
+	}
+	return nil
 }
 
-func (s *Store) release(ctx context.Context, adminID, key string) {
+func (s *Store) release(ctx context.Context, adminID, key, owner string) error {
 	if _, err := s.db.ExecContext(ctx,
-		`DELETE FROM idempotency_keys WHERE admin_user_id = ? AND key = ? AND completed = 0`,
-		adminID, key,
+		`DELETE FROM idempotency_keys WHERE admin_user_id = ? AND key = ? AND owner = ? AND completed = 0`,
+		adminID, key, owner,
 	); err != nil {
-		slog.Error("release idempotency key", "key", key, "error", err)
+		return fmt.Errorf("release idempotency key: %w", err)
 	}
+	return nil
 }
 
 // errKeyReused marks a key that was already used for another request.

@@ -72,8 +72,11 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	authService := auth.NewService(client, cfg)
 
 	engine := gin.New()
-	engine.Use(gin.Logger(), gin.Recovery(), securityHeaders(), cors(cfg.CORSOrigins))
-	_ = engine.SetTrustedProxies(nil)
+	engine.Use(gin.Logger(), gin.Recovery(), securityHeaders(), cors(cfg.CORSOrigins), limitRequestBody())
+	if err := engine.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("configure trusted proxies: %w", err)
+	}
 
 	a := &App{cfg: cfg, client: client, db: db, engine: engine}
 	a.routes(
@@ -178,6 +181,29 @@ func (a *App) Run(ctx context.Context) error {
 	}
 }
 
+const maxJSONBodyBytes = 1 << 20
+
+// limitRequestBody bounds every non-multipart request body before Gin or a
+// handler starts decoding it. Photo uploads use their own, larger limit.
+func limitRequestBody() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+			c.Next()
+			return
+		}
+		contentType := strings.ToLower(c.GetHeader("Content-Type"))
+		if strings.HasPrefix(contentType, "multipart/form-data") &&
+			c.Request.Method == http.MethodPost &&
+			strings.HasPrefix(c.Request.URL.Path, "/api/v1/sheep/") &&
+			strings.HasSuffix(c.Request.URL.Path, "/photos") {
+			c.Next()
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBodyBytes)
+		c.Next()
+	}
+}
+
 func securityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")
@@ -203,7 +229,7 @@ func cors(origins []string) gin.HandlerFunc {
 			c.Header("Access-Control-Allow-Credentials", "true")
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
-			c.Header("Access-Control-Expose-Headers", "Idempotent-Replayed, Retry-After")
+			c.Header("Access-Control-Expose-Headers", "Idempotent-Replayed, Retry-After, X-Overdue-Total, X-Overdue-Limit, X-Overdue-Offset")
 			c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 			if c.Request.Method == http.MethodOptions {
 				c.AbortWithStatus(http.StatusNoContent)

@@ -41,6 +41,7 @@ func (Sheep) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("status", "sex"),
 		index.Fields("birth_date"),
+		index.Fields("created_at"),
 	}
 }
 

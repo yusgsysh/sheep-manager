@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/yusgsysh/sheep-manager/backend/ent"
+	"github.com/yusgsysh/sheep-manager/backend/ent/appsetting"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/internal/api"
@@ -30,6 +31,12 @@ const (
 	// request so a disconnecting client does not cancel work shared through
 	// singleflight.
 	thumbnailFlowTimeout = 60 * time.Second
+	// deletionCleanupTimeout bounds startup recovery of the durable deletion
+	// queue. Failed keys remain queued for a later request or startup.
+	deletionCleanupTimeout = 10 * time.Second
+	photoDeleteKeyPrefix   = "system.photo_delete."
+	thumbnailCacheControl  = "private, max-age=31536000, immutable"
+	fallbackCacheControl   = "private, no-cache"
 )
 
 // ErrPhotoNotFound is returned when a photo does not exist for the sheep.
@@ -51,13 +58,25 @@ type PhotoService struct {
 
 // NewPhotoService builds the photo service.
 func NewPhotoService(client *ent.Client, store storage.Store, maxBytes int64) *PhotoService {
-	return &PhotoService{
+	s := &PhotoService{
 		client:     client,
 		store:      store,
 		maxBytes:   maxBytes,
 		now:        time.Now,
 		thumbSlots: make(chan struct{}, thumbnailWorkers),
 	}
+	// Recover file cleanup interrupted by a crash or a previous storage error.
+	// The queue is transactional with the photo row deletion, so startup never
+	// removes files belonging to a photo that still exists.
+	ctx, cancel := context.WithTimeout(context.Background(), deletionCleanupTimeout)
+	defer cancel()
+	if err := s.cleanupPendingDeletes(ctx); err != nil {
+		slog.Warn("recover pending photo deletions", "error", err)
+	}
+	if err := s.reconcileOrphanedFiles(ctx); err != nil {
+		slog.Warn("reconcile orphaned photo files", "error", err)
+	}
+	return s
 }
 
 // List returns every photo for a sheep, newest first.
@@ -91,16 +110,21 @@ func (s *PhotoService) Upload(ctx context.Context, actorID, sheepID, filename st
 	if int64(len(data)) == 0 || int64(len(data)) > s.maxBytes {
 		return api.Photo{}, ErrInvalidImage
 	}
-	thumb, err := imaging.Thumbnail(data, imaging.ThumbnailMaxEdge)
-	if err != nil {
-		return api.Photo{}, ErrInvalidImage
-	}
+	// Reject unknown sheep before spending CPU on a full image decode.
 	exists, err := s.client.Sheep.Query().Where(sheep.ID(id)).Exist(ctx)
 	if err != nil {
 		return api.Photo{}, fmt.Errorf("check sheep: %w", err)
 	}
 	if !exists {
 		return api.Photo{}, ErrNotFound
+	}
+	if err := s.acquireThumbnailSlot(ctx); err != nil {
+		return api.Photo{}, err
+	}
+	defer s.releaseThumbnailSlot()
+	thumb, err := imaging.Thumbnail(data, imaging.ThumbnailMaxEdge)
+	if err != nil {
+		return api.Photo{}, ErrInvalidImage
 	}
 
 	photoID := uuid.New()
@@ -110,12 +134,19 @@ func (s *PhotoService) Upload(ctx context.Context, actorID, sheepID, filename st
 		return api.Photo{}, err
 	}
 	if err := s.store.Save(thumbKey, bytes.NewReader(thumb.Data)); err != nil {
-		_ = s.store.Delete(key)
+		s.deleteFileBestEffort(key)
 		return api.Photo{}, err
 	}
 
 	var created *ent.SheepPhoto
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		exists, err := tx.Sheep.Query().Where(sheep.ID(id)).Exist(ctx)
+		if err != nil {
+			return fmt.Errorf("recheck sheep: %w", err)
+		}
+		if !exists {
+			return ErrNotFound
+		}
 		if _, err := tx.SheepPhoto.Update().
 			Where(sheepphoto.HasSheepWith(sheep.ID(id)), sheepphoto.IsCurrent(true)).
 			SetIsCurrent(false).
@@ -158,8 +189,8 @@ func (s *PhotoService) Upload(ctx context.Context, actorID, sheepID, filename st
 		})
 	})
 	if err != nil {
-		_ = s.store.Delete(key)
-		_ = s.store.Delete(thumbKey)
+		s.deleteFileBestEffort(key)
+		s.deleteFileBestEffort(thumbKey)
 		return api.Photo{}, err
 	}
 	return toPhoto(created), nil
@@ -201,8 +232,11 @@ func (s *PhotoService) SetCurrent(ctx context.Context, actorID, sheepID, photoID
 	})
 }
 
-// Delete removes a photo row and both stored files, promoting another photo if
-// the deleted one was current.
+// Delete removes a photo row and durably queues both stored files for deletion,
+// promoting another photo if the deleted one was current. The queue marker is
+// written in the same transaction as the row deletion. File failures therefore
+// leave a retryable marker rather than an untracked orphan, and the same DELETE
+// can be repeated safely after a transient storage error.
 func (s *PhotoService) Delete(ctx context.Context, actorID, sheepID, photoID string) error {
 	sheepUUID, err := uuid.Parse(sheepID)
 	if err != nil {
@@ -212,6 +246,21 @@ func (s *PhotoService) Delete(ctx context.Context, actorID, sheepID, photoID str
 	if err != nil {
 		return ErrPhotoNotFound
 	}
+	markerKey := photoDeleteKey(photoUUID)
+
+	// A previous attempt committed the row deletion but could not remove every
+	// file. Retrying the same request resumes that cleanup.
+	pending, err := s.client.AppSetting.Query().Where(appsetting.KeyEQ(markerKey)).Only(ctx)
+	if err == nil {
+		if pending.Value["sheep_id"] != sheepUUID.String() {
+			return ErrPhotoNotFound
+		}
+		return s.completePendingDelete(ctx, markerKey)
+	}
+	if !ent.IsNotFound(err) {
+		return fmt.Errorf("load pending photo deletion: %w", err)
+	}
+
 	var storageKey, thumbKey string
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		photo, err := tx.SheepPhoto.Get(ctx, photoUUID)
@@ -226,6 +275,16 @@ func (s *PhotoService) Delete(ctx context.Context, actorID, sheepID, photoID str
 		}
 		storageKey = photo.StorageKey
 		thumbKey = photo.ThumbnailKey
+		if _, err := tx.AppSetting.Create().
+			SetKey(markerKey).
+			SetValue(map[string]any{
+				"sheep_id":      sheepUUID.String(),
+				"storage_key":   storageKey,
+				"thumbnail_key": thumbKey,
+			}).
+			Save(ctx); err != nil {
+			return fmt.Errorf("queue photo deletion: %w", err)
+		}
 		if err := tx.SheepPhoto.DeleteOneID(photoUUID).Exec(ctx); err != nil {
 			return fmt.Errorf("delete photo: %w", err)
 		}
@@ -251,17 +310,98 @@ func (s *PhotoService) Delete(ctx context.Context, actorID, sheepID, photoID str
 	if err != nil {
 		return err
 	}
-	if storageKey != "" {
-		if err := s.store.Delete(storageKey); err != nil {
-			return err
+	return s.completePendingDelete(ctx, markerKey)
+}
+
+func (s *PhotoService) completePendingDelete(ctx context.Context, markerKey string) error {
+	marker, err := s.client.AppSetting.Query().Where(appsetting.KeyEQ(markerKey)).Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("load pending photo deletion: %w", err)
+	}
+	for _, field := range []string{"storage_key", "thumbnail_key"} {
+		key, _ := marker.Value[field].(string)
+		if key == "" {
+			continue
+		}
+		if err := s.store.Delete(key); err != nil {
+			return fmt.Errorf("delete queued photo file: %w", err)
 		}
 	}
-	if thumbKey != "" {
-		if err := s.store.Delete(thumbKey); err != nil {
-			return err
-		}
+	if err := s.client.AppSetting.DeleteOneID(marker.ID).Exec(ctx); err != nil && !ent.IsNotFound(err) {
+		return fmt.Errorf("finish photo deletion: %w", err)
 	}
 	return nil
+}
+
+func (s *PhotoService) cleanupPendingDeletes(ctx context.Context) error {
+	markers, err := s.client.AppSetting.Query().
+		Where(appsetting.KeyHasPrefix(photoDeleteKeyPrefix)).
+		All(ctx)
+	if err != nil {
+		return fmt.Errorf("list pending photo deletions: %w", err)
+	}
+	var errs []error
+	for _, marker := range markers {
+		if err := s.completePendingDelete(ctx, marker.Key); err != nil {
+			errs = append(errs, fmt.Errorf("recover %s: %w", marker.Key, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func photoDeleteKey(photoID uuid.UUID) string {
+	return photoDeleteKeyPrefix + photoID.String()
+}
+
+// reconcileOrphanedFiles removes objects that have no database reference. It
+// runs before the HTTP server starts, so no in-flight upload can be mistaken for
+// an orphan. Stores that cannot enumerate objects simply skip this recovery.
+func (s *PhotoService) reconcileOrphanedFiles(ctx context.Context) error {
+	lister, ok := s.store.(interface{ List() ([]string, error) })
+	if !ok {
+		return nil
+	}
+	rows, err := s.client.SheepPhoto.Query().
+		Select(sheepphoto.FieldStorageKey, sheepphoto.FieldThumbnailKey).
+		All(ctx)
+	if err != nil {
+		return fmt.Errorf("list referenced photo files: %w", err)
+	}
+	referenced := make(map[string]struct{}, len(rows)*2)
+	for _, row := range rows {
+		if row.StorageKey != "" {
+			referenced[row.StorageKey] = struct{}{}
+		}
+		if row.ThumbnailKey != "" {
+			referenced[row.ThumbnailKey] = struct{}{}
+		}
+	}
+	keys, err := lister.List()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, key := range keys {
+		if _, ok := referenced[key]; ok {
+			continue
+		}
+		if err := s.store.Delete(key); err != nil {
+			errs = append(errs, fmt.Errorf("delete orphan %s: %w", key, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *PhotoService) deleteFileBestEffort(key string) {
+	if key == "" {
+		return
+	}
+	if err := s.store.Delete(key); err != nil {
+		slog.Warn("cleanup photo file", "key", key, "error", err)
+	}
 }
 
 // Open returns the original stored file and its metadata.
@@ -284,20 +424,28 @@ func (s *PhotoService) Open(ctx context.Context, photoID string) (io.ReadCloser,
 // existed are generated lazily and written back to the row. If generation
 // fails, the original is served instead so the UI keeps working.
 func (s *PhotoService) OpenThumbnail(ctx context.Context, photoID string) (io.ReadCloser, string, int64, error) {
+	file, mimeType, size, _, err := s.OpenThumbnailWithCache(ctx, photoID)
+	return file, mimeType, size, err
+}
+
+// OpenThumbnailWithCache also reports the cache policy. A generated WebP is
+// immutable, but an original served as a fallback may be replaced by a real
+// thumbnail on the next request and must not be cached for a year.
+func (s *PhotoService) OpenThumbnailWithCache(ctx context.Context, photoID string) (io.ReadCloser, string, int64, string, error) {
 	id, err := uuid.Parse(photoID)
 	if err != nil {
-		return nil, "", 0, ErrPhotoNotFound
+		return nil, "", 0, "", ErrPhotoNotFound
 	}
 	photo, err := s.client.SheepPhoto.Get(ctx, id)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, "", 0, ErrPhotoNotFound
+			return nil, "", 0, "", ErrPhotoNotFound
 		}
-		return nil, "", 0, fmt.Errorf("load photo: %w", err)
+		return nil, "", 0, "", fmt.Errorf("load photo: %w", err)
 	}
 	if photo.ThumbnailKey != "" && photo.ThumbnailMimeType == "image/webp" {
 		if file, err := s.store.Open(photo.ThumbnailKey); err == nil {
-			return file, "image/webp", photo.ThumbnailFileSize, nil
+			return file, "image/webp", photo.ThumbnailFileSize, thumbnailCacheControl, nil
 		}
 	}
 
@@ -306,15 +454,28 @@ func (s *PhotoService) OpenThumbnail(ctx context.Context, photoID string) (io.Re
 		slog.Warn("thumbnail generation failed; serving original", "photo_id", photo.ID.String(), "error", err)
 		file, _, openErr := s.openOriginal(photo)
 		if openErr != nil {
-			return nil, "", 0, openErr
+			return nil, "", 0, "", openErr
 		}
-		return file, photo.MimeType, photo.FileSize, nil
+		return file, photo.MimeType, photo.FileSize, fallbackCacheControl, nil
 	}
 	file, err := s.store.Open(state.key)
 	if err != nil {
-		return nil, "", 0, fmt.Errorf("open thumbnail: %w", err)
+		return nil, "", 0, "", fmt.Errorf("open thumbnail: %w", err)
 	}
-	return file, state.mime, state.size, nil
+	return file, state.mime, state.size, thumbnailCacheControl, nil
+}
+
+func (s *PhotoService) acquireThumbnailSlot(ctx context.Context) error {
+	select {
+	case s.thumbSlots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *PhotoService) releaseThumbnailSlot() {
+	<-s.thumbSlots
 }
 
 type thumbnailState struct {
@@ -343,12 +504,10 @@ func (s *PhotoService) ensureThumbnail(ctx context.Context, photo *ent.SheepPhot
 			}
 		}
 
-		select {
-		case s.thumbSlots <- struct{}{}:
-		case <-flowCtx.Done():
-			return nil, flowCtx.Err()
+		if err := s.acquireThumbnailSlot(flowCtx); err != nil {
+			return nil, err
 		}
-		defer func() { <-s.thumbSlots }()
+		defer s.releaseThumbnailSlot()
 
 		original, err := s.store.Open(current.StorageKey)
 		if err != nil {
@@ -381,12 +540,12 @@ func (s *PhotoService) ensureThumbnail(ctx context.Context, photo *ent.SheepPhot
 			SetThumbnailWidth(result.Width).
 			SetThumbnailHeight(result.Height).
 			Save(flowCtx); err != nil {
-			_ = s.store.Delete(key)
+			s.deleteFileBestEffort(key)
 			return nil, fmt.Errorf("save thumbnail metadata: %w", err)
 		}
 		// Replace the previous thumbnail format (e.g. the old JPEG thumbs).
 		if oldKey != "" && oldKey != key {
-			_ = s.store.Delete(oldKey)
+			s.deleteFileBestEffort(oldKey)
 		}
 		return thumbnailState{key: key, mime: result.MimeType, size: int64(len(result.Data))}, nil
 	})

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yusgsysh/sheep-manager/backend/ent"
+	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
@@ -171,6 +172,13 @@ func (s *Service) List(ctx context.Context, params ListParams) ([]api.Sheep, int
 
 // Get returns the full profile with all related history.
 func (s *Service) Get(ctx context.Context, id string) (api.SheepDetail, error) {
+	return s.get(ctx, s.client, id)
+}
+
+// get also accepts a transaction-bound client so mutations can build their
+// complete response before committing. A post-commit read could fail after the
+// write succeeded, causing an idempotent retry to repeat that write.
+func (s *Service) get(ctx context.Context, client *ent.Client, id string) (api.SheepDetail, error) {
 	sheepID, err := uuid.Parse(id)
 	if err != nil {
 		return api.SheepDetail{}, ErrNotFound
@@ -178,7 +186,7 @@ func (s *Service) Get(ctx context.Context, id string) (api.SheepDetail, error) {
 	snap := s.settings.Current()
 	today := s.settings.Today()
 
-	row, err := s.client.Sheep.Query().
+	row, err := client.Sheep.Query().
 		Where(sheep.ID(sheepID)).
 		WithPhotos(func(q *ent.SheepPhotoQuery) {
 			q.Order(ent.Desc(sheepphoto.FieldUploadedAt))
@@ -191,21 +199,25 @@ func (s *Service) Get(ctx context.Context, id string) (api.SheepDetail, error) {
 		return api.SheepDetail{}, fmt.Errorf("load sheep: %w", err)
 	}
 
-	breeding, err := s.client.BreedingRecord.Query().
+	breeding, err := client.BreedingRecord.Query().
 		Where(breedingrecord.HasSheepWith(sheep.ID(sheepID))).
 		Order(ent.Desc(breedingrecord.FieldMatingDate)).
 		All(ctx)
 	if err != nil {
 		return api.SheepDetail{}, fmt.Errorf("load breeding history: %w", err)
 	}
-	births, err := s.client.BirthRecord.Query().
+	births, err := client.BirthRecord.Query().
 		Where(birthrecord.HasSheepWith(sheep.ID(sheepID))).
 		Order(ent.Desc(birthrecord.FieldActualBirthDate)).
 		All(ctx)
 	if err != nil {
 		return api.SheepDetail{}, fmt.Errorf("load birth history: %w", err)
 	}
-	history, err := s.client.SheepStatusHistory.Query().
+	counts, err := birthCounts(ctx, client, births)
+	if err != nil {
+		return api.SheepDetail{}, err
+	}
+	history, err := client.SheepStatusHistory.Query().
 		Where(sheepstatushistory.HasSheepWith(sheep.ID(sheepID))).
 		Order(ent.Desc(sheepstatushistory.FieldChangedAt)).
 		All(ctx)
@@ -233,7 +245,7 @@ func (s *Service) Get(ctx context.Context, id string) (api.SheepDetail, error) {
 		detail.BreedingRecords = append(detail.BreedingRecords, item)
 	}
 	for _, record := range births {
-		detail.BirthRecords = append(detail.BirthRecords, toBirth(record))
+		detail.BirthRecords = append(detail.BirthRecords, toBirth(record, counts[record.ID]))
 	}
 	for _, change := range history {
 		detail.StatusHistory = append(detail.StatusHistory, api.StatusChange{
@@ -251,7 +263,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 	if err := s.validateCreate(in); err != nil {
 		return api.SheepDetail{}, err
 	}
-	var id uuid.UUID
+	var detail api.SheepDetail
 	err := database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		code, err := sheepcode.Next(ctx, tx)
 		if err != nil {
@@ -271,16 +283,19 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		if err != nil {
 			return fmt.Errorf("create sheep: %w", err)
 		}
-		id = row.ID
-		return audit.Record(ctx, tx, actorID, "sheep.create", "sheep", row.ID.String(), nil, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "sheep.create", "sheep", row.ID.String(), nil, map[string]any{
 			"sheep_code": row.SheepCode,
 			"sex":        string(row.Sex),
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), row.ID.String())
+		return err
 	})
 	if err != nil {
 		return api.SheepDetail{}, err
 	}
-	return s.Get(ctx, id.String())
+	return detail, nil
 }
 
 // Update edits the mutable profile fields.
@@ -292,12 +307,16 @@ func (s *Service) Update(ctx context.Context, actorID, id string, in UpdateInput
 	if in.Sex != nil && !validSex(*in.Sex) {
 		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"sex": "性别必须是 male、female 或 unknown"}}
 	}
+	if in.Name.Set && in.Name.Value != nil && len(strings.TrimSpace(*in.Name.Value)) > 100 {
+		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"name": "名称不能超过 100 个字符"}}
+	}
 	if in.BirthDate.Set && in.BirthDate.Value != nil {
 		if err := s.validateDate(*in.BirthDate.Value); err != nil {
 			return api.SheepDetail{}, err
 		}
 	}
 	var oldValues map[string]any
+	var detail api.SheepDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		current, err := tx.Sheep.Get(ctx, sheepID)
 		if err != nil {
@@ -341,17 +360,21 @@ func (s *Service) Update(ctx context.Context, actorID, id string, in UpdateInput
 		if err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, actorID, "sheep.update", "sheep", id, oldValues, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "sheep.update", "sheep", id, oldValues, map[string]any{
 			"name":       updated.Name,
 			"sex":        string(updated.Sex),
 			"birth_date": updated.BirthDate,
 			"notes":      updated.Notes,
-		})
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), id)
+		return err
 	})
 	if err != nil {
 		return api.SheepDetail{}, err
 	}
-	return s.Get(ctx, id)
+	return detail, nil
 }
 
 // ChangeStatus moves an active sheep to sold/deceased/culled.
@@ -374,6 +397,7 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 	changedAt, _ := domain.ParseDate(changedDate)
 
 	var blocking []api.BreedingSummary
+	var detail api.SheepDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		current, err := tx.Sheep.Get(ctx, sheepID)
 		if err != nil {
@@ -395,12 +419,34 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 		if err != nil {
 			return fmt.Errorf("check active breeding records: %w", err)
 		}
-		if len(active) > 0 && !in.Force {
-			today := s.settings.Today()
-			for _, record := range active {
-				blocking = append(blocking, toBreeding(record, today, s.settings.Current().Settings.ReminderDaysBefore))
+		cancelledIDs := make([]string, 0, len(active))
+		if len(active) > 0 {
+			if !in.Force {
+				today := s.settings.Today()
+				for _, record := range active {
+					blocking = append(blocking, toBreeding(record, today, s.settings.Current().Settings.ReminderDaysBefore))
+				}
+				return &ActiveBreedingError{Records: blocking}
 			}
-			return &ActiveBreedingError{Records: blocking}
+			for _, record := range active {
+				if _, err := tx.BreedingRecord.UpdateOneID(record.ID).
+					SetStatus(breedingrecord.StatusCancelled).
+					Save(ctx); err != nil {
+					return fmt.Errorf("cancel active breeding record: %w", err)
+				}
+				cancelledIDs = append(cancelledIDs, record.ID.String())
+				if err := audit.Record(ctx, tx, actorID, "breeding.cancel", "breeding_record", record.ID.String(), map[string]any{
+					"status": string(record.Status),
+				}, map[string]any{
+					"status":       string(breedingrecord.StatusCancelled),
+					"reason":       "forced_sheep_status_change",
+					"sheep_id":     sheepID.String(),
+					"sheep_status": string(target),
+					"changed_date": changedDate,
+				}); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Sheep.UpdateOneID(sheepID).SetStatus(target).Save(ctx); err != nil {
 			return err
@@ -414,22 +460,30 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 			Save(ctx); err != nil {
 			return fmt.Errorf("write status history: %w", err)
 		}
-		return audit.Record(ctx, tx, actorID, "sheep.status_change", "sheep", id, map[string]any{
+		if err := audit.Record(ctx, tx, actorID, "sheep.status_change", "sheep", id, map[string]any{
 			"status": string(current.Status),
 		}, map[string]any{
-			"status":       string(target),
-			"changed_date": changedDate,
-			"notes":        strings.TrimSpace(in.Notes),
-		})
+			"status":                        string(target),
+			"changed_date":                  changedDate,
+			"notes":                         strings.TrimSpace(in.Notes),
+			"cancelled_breeding_record_ids": cancelledIDs,
+		}); err != nil {
+			return err
+		}
+		detail, err = s.get(ctx, tx.Client(), id)
+		return err
 	})
 	if err != nil {
 		return api.SheepDetail{}, err
 	}
-	return s.Get(ctx, id)
+	return detail, nil
 }
 
 func (s *Service) validateCreate(in CreateInput) error {
 	fields := map[string]string{}
+	if len(strings.TrimSpace(in.Name)) > 100 {
+		fields["name"] = "名称不能超过 100 个字符"
+	}
 	if !validSex(in.Sex) {
 		fields["sex"] = "性别必须是 male、female 或 unknown"
 	}
@@ -579,12 +633,49 @@ func toPhoto(row *ent.SheepPhoto) api.Photo {
 	}
 }
 
-func toBirth(row *ent.BirthRecord) api.BirthSummary {
+type birthCount struct {
+	total int
+	live  int
+}
+
+// birthCounts loads all lamb outcomes for the page in one query instead of
+// issuing two aggregate queries per birth record.
+func birthCounts(ctx context.Context, client *ent.Client, births []*ent.BirthRecord) (map[uuid.UUID]birthCount, error) {
+	counts := make(map[uuid.UUID]birthCount, len(births))
+	if len(births) == 0 {
+		return counts, nil
+	}
+	ids := make([]uuid.UUID, 0, len(births))
+	for _, row := range births {
+		ids = append(ids, row.ID)
+	}
+	lambs, err := client.BirthLamb.Query().
+		Where(birthlamb.BirthRecordIDIn(ids...)).
+		Select(birthlamb.FieldBirthRecordID, birthlamb.FieldOutcome).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load birth lamb counts: %w", err)
+	}
+	for _, lamb := range lambs {
+		count := counts[lamb.BirthRecordID]
+		count.total++
+		if lamb.Outcome == birthlamb.OutcomeLive {
+			count.live++
+		}
+		counts[lamb.BirthRecordID] = count
+	}
+	return counts, nil
+}
+
+func toBirth(row *ent.BirthRecord, count birthCount) api.BirthSummary {
 	return api.BirthSummary{
 		ID:               row.ID.String(),
 		BreedingRecordID: row.BreedingRecordID.String(),
 		SheepID:          row.SheepID.String(),
 		ActualBirthDate:  row.ActualBirthDate,
+		TotalLambs:       count.total,
+		LiveLambs:        count.live,
+		DeadLambs:        count.total - count.live,
 		Notes:            row.Notes,
 		CreatedAt:        row.CreatedAt.UTC(),
 		UpdatedAt:        row.UpdatedAt.UTC(),

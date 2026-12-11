@@ -88,6 +88,21 @@ func TestFirstRunSetup(t *testing.T) {
 		t.Fatal("failed setup must not initialize the account")
 	}
 
+	// Public JSON endpoints reject oversized bodies before decoding them.
+	resp = postSetup(`{"username":"` + strings.Repeat("x", (1<<20)+1) + `","password":"correct horse battery"}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("oversized setup body = %d, want 400", resp.StatusCode)
+	}
+	resp, err = http.Post(server.URL+"/api/v1/auth/setup", "multipart/form-data; boundary=review", strings.NewReader(`{"username":"`+strings.Repeat("x", (1<<20)+1)+`"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("oversized setup body with multipart content type = %d, want 400", resp.StatusCode)
+	}
+
 	// Valid input creates the administrator and signs it in.
 	resp = postSetup(`{"username":"owner","password":"correct horse battery"}`)
 	if resp.StatusCode != http.StatusCreated {
@@ -139,6 +154,75 @@ func TestFirstRunSetup(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("login with setup credentials = %d", resp.StatusCode)
+	}
+}
+
+func TestLogoutRevokesAccessTokenImmediately(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Config{
+		Env:             "test",
+		Mode:            config.ModeAPI,
+		DatabaseDSN:     "file:" + filepath.Join(dir, "logout.db") + "?_pragma=foreign_keys(1)",
+		StoragePath:     filepath.Join(dir, "uploads"),
+		AccessTokenTTL:  15 * time.Minute,
+		RefreshTokenTTL: 24 * time.Hour,
+		TokenSecret:     "test-logout-secret-test-logout-secret",
+		AdminUsername:   "admin",
+		AdminPassword:   "logout-password",
+		Timezone:        time.UTC,
+		TimezoneName:    "UTC",
+		MaxUploadBytes:  8 << 20,
+	}
+	application, err := app.New(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Engine())
+	defer server.Close()
+
+	loginBody := bytes.NewBufferString(`{"username":"admin","password":"logout-password"}`)
+	resp, err := http.Post(server.URL+"/api/v1/auth/login", "application/json", loginBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tokens struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&tokens); err != nil {
+		t.Fatal(err)
+	}
+	var refreshCookie *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "sm_refresh" {
+			refreshCookie = cookie
+		}
+	}
+	resp.Body.Close()
+	if tokens.AccessToken == "" || refreshCookie == nil {
+		t.Fatal("login did not return tokens")
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/api/v1/auth/logout", nil)
+	req.AddCookie(refreshCookie)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout = %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/v1/auth/me", nil)
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("access token after logout = %d, want 401", resp.StatusCode)
 	}
 }
 

@@ -34,7 +34,7 @@ func (s *Service) List(ctx context.Context, entityType, entityID string, limit, 
 		return nil, 0, fmt.Errorf("count audit logs: %w", err)
 	}
 	rows, err := query.
-		Order(ent.Desc(auditlog.FieldCreatedAt)).
+		Order(ent.Desc(auditlog.FieldCreatedAt), ent.Desc(auditlog.FieldID)).
 		Limit(limit).
 		Offset(offset).
 		All(ctx)

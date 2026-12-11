@@ -52,9 +52,13 @@ func TestCreateConfirmAdjustAndClose(t *testing.T) {
 	if confirmed.Status != string(breedingrecord.StatusConfirmed) || confirmed.ConfirmedAt == nil {
 		t.Fatalf("confirmed = %+v", confirmed)
 	}
-	// Confirming twice must be safe.
-	if _, err := service.Confirm(ctx, "", detail.ID); err != nil {
+	// Confirming twice must be safe and still return the complete record.
+	reconfirmed, err := service.Confirm(ctx, "", detail.ID)
+	if err != nil {
 		t.Fatalf("idempotent Confirm: %v", err)
+	}
+	if reconfirmed.ID != detail.ID || reconfirmed.Status != string(breedingrecord.StatusConfirmed) || reconfirmed.DueDateHistory == nil {
+		t.Fatalf("idempotent Confirm response = %+v", reconfirmed)
 	}
 
 	adjusted, err := domain.AddDays(wantDue, 3)
@@ -106,6 +110,132 @@ func TestRejectsMalesAndFutureMating(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("future mating date should fail")
+	}
+}
+
+func TestRejectsMatingBeforeMotherBirth(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService := testutil.Client(t)
+	service := breeding.NewService(client, settingsService)
+	mother := testutil.Sheep(t, client, "SHEEP-001", "大花", sheep.SexFemale, sheep.StatusActive)
+	birthDate, err := domain.AddDays(settingsService.Today(), -100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Sheep.UpdateOneID(mother.ID).SetBirthDate(birthDate).Save(ctx); err != nil {
+		t.Fatal(err)
+	}
+	beforeBirth, err := domain.AddDays(birthDate, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = service.Create(ctx, "", breeding.CreateInput{
+		SheepID:    mother.ID.String(),
+		MatingDate: beforeBirth,
+	})
+	var validation *breeding.ValidationError
+	if !errors.As(err, &validation) || validation.Fields["mating_date"] == "" {
+		t.Fatalf("mating before birth = %v, want mating_date validation error", err)
+	}
+	count, err := client.BreedingRecord.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("failed validation persisted %d breeding records", count)
+	}
+
+	// The mother's birth date itself is a valid boundary.
+	detail, _, err := service.Create(ctx, "", breeding.CreateInput{
+		SheepID:    mother.ID.String(),
+		MatingDate: birthDate,
+	})
+	if err != nil {
+		t.Fatalf("mating on birth date: %v", err)
+	}
+	if detail.MatingDate != birthDate {
+		t.Fatalf("mating date = %s, want %s", detail.MatingDate, birthDate)
+	}
+}
+
+func TestAdjustDueDateRejectsDateBeforeMating(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService := testutil.Client(t)
+	service := breeding.NewService(client, settingsService)
+	mother := testutil.Sheep(t, client, "SHEEP-001", "大花", sheep.SexFemale, sheep.StatusActive)
+	mating, err := domain.AddDays(settingsService.Today(), -20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := domain.DueDate(mating, 147)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := testutil.Breeding(t, client, mother.ID, mating, due, breedingrecord.StatusConfirmed)
+	beforeMating, err := domain.AddDays(mating, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = service.AdjustDueDate(ctx, "", record.ID.String(), breeding.AdjustInput{DueDate: beforeMating})
+	var validation *breeding.ValidationError
+	if !errors.As(err, &validation) || validation.Fields["due_date"] == "" {
+		t.Fatalf("due date before mating = %v, want due_date validation error", err)
+	}
+	persisted, err := client.BreedingRecord.Get(ctx, record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if persisted.DueDate != due {
+		t.Fatalf("rejected adjustment changed due date to %s", persisted.DueDate)
+	}
+	historyCount, err := client.DueDateHistory.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if historyCount != 0 {
+		t.Fatalf("rejected adjustment wrote %d history rows", historyCount)
+	}
+}
+
+func TestAdjustDueDateAllowsDateOnMatingDate(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService := testutil.Client(t)
+	service := breeding.NewService(client, settingsService)
+	mother := testutil.Sheep(t, client, "SHEEP-001", "大花", sheep.SexFemale, sheep.StatusActive)
+	mating, err := domain.AddDays(settingsService.Today(), -20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := domain.DueDate(mating, 147)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := testutil.Breeding(t, client, mother.ID, mating, due, breedingrecord.StatusConfirmed)
+
+	moved, err := service.AdjustDueDate(ctx, "", record.ID.String(), breeding.AdjustInput{DueDate: mating, Reason: "校正预产期"})
+	if err != nil {
+		t.Fatalf("AdjustDueDate: %v", err)
+	}
+	if moved.DueDate != mating || !moved.DueDateAdjusted || moved.CalculatedDueDate != due {
+		t.Fatalf("adjusted record = %+v", moved)
+	}
+	if len(moved.DueDateHistory) != 1 || moved.DueDateHistory[0].OldDueDate != due || moved.DueDateHistory[0].NewDueDate != mating {
+		t.Fatalf("due date history = %+v", moved.DueDateHistory)
+	}
+
+	_, err = service.AdjustDueDate(ctx, "", record.ID.String(), breeding.AdjustInput{DueDate: mating})
+	var validation *breeding.ValidationError
+	if !errors.As(err, &validation) || validation.Fields["due_date"] == "" {
+		t.Fatalf("unchanged due date = %v, want due_date validation error", err)
+	}
+	historyCount, err := client.DueDateHistory.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if historyCount != 1 {
+		t.Fatalf("due date history rows = %d, want 1", historyCount)
 	}
 }
 
