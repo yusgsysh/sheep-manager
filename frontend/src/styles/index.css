@@ -81,6 +81,38 @@ input[type="number"] {
   color-scheme: light;
 }
 
+/* iOS Safari renders date fields as an inline flex box that ignores
+ * width: 100% and puts its padding outside the box, so the field pokes out of
+ * the card it sits in. A block box honours the width, and resetting the vendor
+ * datetime-edit padding keeps the text vertically centred like other inputs. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="week"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+::-webkit-datetime-edit,
+::-webkit-datetime-edit-fields-wrapper,
+::-webkit-datetime-edit-text,
+::-webkit-datetime-edit-month-field,
+::-webkit-datetime-edit-day-field,
+::-webkit-datetime-edit-year-field,
+::-webkit-datetime-edit-hour-field,
+::-webkit-datetime-edit-minute-field,
+::-webkit-datetime-edit-meridiem-field {
+  padding: 0;
+}
+
+input::-webkit-inner-spin-button {
+  height: auto;
+}
+
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.55;
   cursor: pointer;
