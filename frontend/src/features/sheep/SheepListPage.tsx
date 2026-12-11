@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import * as api from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, EmptyState, ErrorNotice, ErrorState, Input, LinkButton, PageHeader, Select, Skeleton } from "../../components/ui";
 import { SheepCard } from "../../components/SheepCard";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
-
-const archivedStatuses = ["sold", "deceased", "culled"];
 
 const sexOptions: Array<{ value: Sex | ""; label: string }> = [
   { value: "", label: "性别" },
@@ -24,7 +22,6 @@ export function SheepListPage() {
   const [search, setSearch] = useState(q);
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const skipNextSearchSync = useRef(false);
-  const archivedStatus = params.get("status") ?? "";
 
   useEffect(() => {
     if (skipNextSearchSync.current) {
@@ -69,12 +66,6 @@ export function SheepListPage() {
       },
       { replace: true },
     );
-  }
-
-  // The flock page lists the animals still in the flock. Links to a sold,
-  // deceased or culled status belong to the archive, where they can be browsed.
-  if (archivedStatuses.includes(archivedStatus)) {
-    return <Navigate to={`/archive?status=${archivedStatus}`} replace />;
   }
 
   const items = data?.pages.flatMap((page) => page.items) ?? [];
