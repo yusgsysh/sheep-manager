@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gen2brain/h265/heic"
 	"github.com/google/uuid"
 
 	entSheep "github.com/yusgsysh/sheep-manager/backend/ent/sheep"
@@ -135,6 +136,45 @@ func TestPhotoLifecycle(t *testing.T) {
 	other := testutil.Sheep(t, client, "SHEEP-011", "", entSheep.SexMale, entSheep.StatusActive)
 	if err := photos.Delete(ctx, "", other.ID.String(), second.ID); !errors.Is(err, sheep.ErrPhotoNotFound) {
 		t.Fatalf("cross-sheep delete = %v", err)
+	}
+}
+
+func TestUploadHEICPhoto(t *testing.T) {
+	ctx := context.Background()
+	client, _, photos := newService(t)
+	row := testutil.Sheep(t, client, "SHEEP-012", "苹果照片", entSheep.SexFemale, entSheep.StatusActive)
+
+	img := image.NewRGBA(image.Rect(0, 0, 64, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 64; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
+		}
+	}
+	var data bytes.Buffer
+	if err := heic.Encode(&data, img, heic.EncodeOptions{Quality: 90}); err != nil {
+		t.Fatalf("encode HEIC: %v", err)
+	}
+	photo, err := photos.Upload(ctx, "", row.ID.String(), "IMG_0001.HEIC", data.Bytes())
+	if err != nil {
+		t.Fatalf("upload HEIC: %v", err)
+	}
+	if photo.MimeType != "image/heic" || !photo.IsCurrent {
+		t.Fatalf("photo = %+v", photo)
+	}
+	if photo.ThumbnailWidth != 32 || photo.ThumbnailHeight != 16 {
+		t.Fatalf("thumbnail dimensions = %dx%d, want 32x16", photo.ThumbnailWidth, photo.ThumbnailHeight)
+	}
+	original, _, err := photos.Open(ctx, photo.ID)
+	if err != nil {
+		t.Fatalf("open original: %v", err)
+	}
+	stored, err := io.ReadAll(original)
+	original.Close()
+	if err != nil {
+		t.Fatalf("read original: %v", err)
+	}
+	if !bytes.Equal(stored, data.Bytes()) {
+		t.Fatal("stored HEIC original differs from uploaded bytes")
 	}
 }
 

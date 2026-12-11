@@ -145,7 +145,7 @@ FRONTEND_DIR=../frontend/dist SERVER_MODE=all ./sheep-manager
 | `STORAGE_LOCAL_PATH` | `./data/uploads` | 照片目录 |
 | `AUTH_TOKEN_SECRET` | 必填 | 至少 32 字符，`openssl rand -base64 48` |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 用户名 `admin` / 密码空 | 可选。设置密码时首次启动自动创建管理员；留空则通过初始化页面设置 |
-| `MAX_UPLOAD_BYTES` | 8 MiB | 照片大小上限（JPG/PNG/WebP/GIF/BMP/TIFF） |
+| `MAX_UPLOAD_BYTES` | 8 MiB | 照片大小上限（JPG/HEIC/PNG/WebP/GIF/BMP/TIFF） |
 
 ## API
 
@@ -191,7 +191,7 @@ GET    /audit-logs
 - 同一配种记录最多一条生产记录（数据库唯一约束 + 事务内检查）。
 - 出售/死亡/淘汰不删除任何历史；存在未完成配种记录时 API 返回 409，需显式 `force`。
 - 照片文件与数据库分离，数据库只保存随机存储键；照片访问需要认证。
-- 上传支持 JPG、PNG、WebP、GIF、BMP、TIFF；原图保留原格式，缩略图统一生成 WebP。
+- 上传支持 JPG、HEIC、PNG、WebP、GIF、BMP、TIFF；原图保留原格式，缩略图统一生成 WebP。HEIC 使用纯 Go 解码，无需 CGO 或系统图像库，并应用照片中的旋转方向。
 
 ## 测试
 
@@ -199,7 +199,7 @@ GET    /audit-logs
 cd backend && go test ./...
 ```
 
-覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、WebP 缩略图生成/透明背景/按需回填、配种状态流转与预产期调整、生产登记事务与幂等、写接口幂等键（重放/键复用/并发/过期接管）、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试。
+覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、WebP 缩略图生成/透明背景/按需回填、HEIC 解码与照片上传、配种状态流转与预产期调整、生产登记事务与幂等、写接口幂等键（重放/键复用/并发/过期接管）、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试。
 
 CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。
 

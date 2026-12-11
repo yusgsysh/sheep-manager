@@ -68,9 +68,9 @@ export function SheepNewPage() {
             <div className="flex-1">
               <label className="inline-flex cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 拍照或选择照片
-                <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff" className="hidden" onChange={pickFile} />
+                <input type="file" accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/heic,image/heif,image/png,image/webp,image/gif,image/bmp,image/tiff" className="hidden" onChange={pickFile} />
               </label>
-              <p className="mt-1 text-xs text-slate-500">可选。支持 JPG、PNG、WebP、GIF、BMP、TIFF，最大 8 MB。</p>
+              <p className="mt-1 text-xs text-slate-500">可选。支持 JPG、HEIC、PNG、WebP、GIF、BMP、TIFF，最大 8 MB。</p>
               {file && (
                 <button type="button" className="mt-1 text-xs text-rose-600" onClick={() => { setFile(null); setPreview(null); }}>
                   移除照片

@@ -159,7 +159,7 @@ export function SheepDetailPage() {
           <input
             ref={fileInput}
             type="file"
-            accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff"
+            accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/heic,image/heif,image/png,image/webp,image/gif,image/bmp,image/tiff"
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];

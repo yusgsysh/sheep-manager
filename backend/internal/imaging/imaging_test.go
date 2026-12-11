@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/gen2brain/h265/heic"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 	"golang.org/x/image/webp"
@@ -88,6 +89,39 @@ func solidPNG(t *testing.T, width, height int, c color.Color, transparent bool) 
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+func TestInspectAndThumbnailSupportHEIC(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 64, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 64; x++ {
+			src.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := heic.Encode(&buf, src, heic.EncodeOptions{Quality: 90}); err != nil {
+		t.Fatalf("encode HEIC: %v", err)
+	}
+	info, err := Inspect(buf.Bytes())
+	if err != nil {
+		t.Fatalf("Inspect HEIC: %v", err)
+	}
+	if info.Format != "heic" || info.MimeType != "image/heic" || info.Ext != "heic" {
+		t.Fatalf("info = %+v, want heic/image/heic/heic", info)
+	}
+	if info.Width != 64 || info.Height != 32 {
+		t.Fatalf("source dimensions = %dx%d, want 64x32", info.Width, info.Height)
+	}
+	result, err := Thumbnail(buf.Bytes(), 32)
+	if err != nil {
+		t.Fatalf("Thumbnail HEIC: %v", err)
+	}
+	if result.Source.MimeType != "image/heic" || result.MimeType != "image/webp" {
+		t.Fatalf("thumbnail mime = %q / %q", result.Source.MimeType, result.MimeType)
+	}
+	if result.Width != 32 || result.Height != 16 {
+		t.Fatalf("thumbnail size = %dx%d, want 32x16", result.Width, result.Height)
+	}
 }
 
 func TestInspectAndThumbnailSupportMultipleFormats(t *testing.T) {

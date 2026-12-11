@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gen2brain/h265/heic"
+
 	"github.com/yusgsysh/sheep-manager/backend/internal/app"
 	"github.com/yusgsysh/sheep-manager/backend/internal/config"
 )
@@ -409,6 +411,67 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	}
 	if http.DetectContentType(thumbBody.Bytes()) != "image/webp" || thumbBody.Len() == 0 {
 		t.Fatalf("thumbnail body is not a WebP image (%d bytes)", thumbBody.Len())
+	}
+
+	// iPhone HEIC uploads are decoded server-side and keep their original bytes.
+	heicImage := image.NewRGBA(image.Rect(0, 0, 64, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 64; x++ {
+			heicImage.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
+		}
+	}
+	var heicBytes bytes.Buffer
+	if err := heic.Encode(&heicBytes, heicImage, heic.EncodeOptions{Quality: 90}); err != nil {
+		t.Fatalf("encode HEIC: %v", err)
+	}
+	form.Reset()
+	writer = multipart.NewWriter(&form)
+	part, err = writer.CreateFormFile("photo", "IMG_0001.HEIC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(heicBytes.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/sheep/"+createdSheep.ID+"/photos", &form)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("upload HEIC photo = %d", res.StatusCode)
+	}
+	var heicPhoto struct {
+		URL            string `json:"url"`
+		MimeType       string `json:"mime_type"`
+		ThumbnailWidth int    `json:"thumbnail_width"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&heicPhoto); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if heicPhoto.MimeType != "image/heic" || heicPhoto.ThumbnailWidth != 32 || heicPhoto.URL == "" {
+		t.Fatalf("HEIC photo = %+v", heicPhoto)
+	}
+	req, _ = http.NewRequest(http.MethodGet, server.URL+heicPhoto.URL, nil)
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalBody := new(bytes.Buffer)
+	_, _ = originalBody.ReadFrom(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/heic" {
+		t.Fatalf("HEIC original = %d %q", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	if !bytes.Equal(originalBody.Bytes(), heicBytes.Bytes()) {
+		t.Fatal("HEIC original response differs from uploaded bytes")
 	}
 
 	// Refresh rotates the token and returns a new access token.

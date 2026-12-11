@@ -13,6 +13,7 @@ import (
 	_ "image/png"
 	"math"
 
+	"github.com/gen2brain/h265/heic"
 	"github.com/gen2brain/webp"
 	_ "golang.org/x/image/bmp"
 	xdraw "golang.org/x/image/draw"
@@ -28,8 +29,9 @@ const (
 	// ThumbnailMethod trades encode time for size (0=fastest, 6=smallest).
 	ThumbnailMethod = 0
 	// MaxSourcePixels bounds a single decode so a crafted header cannot make
-	// the process allocate an enormous image.
-	MaxSourcePixels = 40_000_000
+	// the process allocate an enormous image. It accommodates 48 MP iPhone
+	// photos while still rejecting unreasonable dimensions.
+	MaxSourcePixels = 64_000_000
 	// MaxSourceEdge bounds either source dimension.
 	MaxSourceEdge = 12000
 )
@@ -88,6 +90,8 @@ func formatInfo(format string) (mimeType, ext string, ok bool) {
 	switch format {
 	case "jpeg":
 		return "image/jpeg", "jpg", true
+	case "heic":
+		return "image/heic", "heic", true
 	case "png":
 		return "image/png", "png", true
 	case "webp":
@@ -108,6 +112,20 @@ func Decode(data []byte) (image.Image, Info, error) {
 	info, err := Inspect(data)
 	if err != nil {
 		return nil, Info{}, err
+	}
+	if info.Format == "heic" {
+		src, err := heic.Decode(bytes.NewReader(data), heic.Options{
+			AutoRotate:      true,
+			FrameSizeLimit: MaxSourcePixels,
+			Threads:         1,
+		})
+		if err != nil {
+			return nil, Info{}, ErrInvalidImage
+		}
+		// HEIC stores orientation separately from its pixel dimensions.
+		info.Width = src.Bounds().Dx()
+		info.Height = src.Bounds().Dy()
+		return src, info, nil
 	}
 	src, format, err := image.Decode(bytes.NewReader(data))
 	if err != nil || format != info.Format {
