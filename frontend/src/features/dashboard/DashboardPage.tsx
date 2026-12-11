@@ -18,16 +18,13 @@ import {
 import { useState } from "react";
 import * as api from "../../lib/api/client";
 import type { Reminder } from "../../lib/api/types";
-import { useAuth } from "../../lib/auth";
 import { Badge, Button, Card, CardTitle, EmptyState, PageLoading } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { SheepMark } from "../../components/Brand";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
-import { formatDate, weekdayLabel } from "../../lib/format";
+import { formatDate } from "../../lib/format";
 
 export function DashboardPage() {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
   const { data, isLoading, isFetching, error, refetch } = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboardSummary });
@@ -74,53 +71,17 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-[26px] bg-brand-800 px-5 pb-5 pt-6 text-white shadow-float sm:px-7 sm:pb-6 sm:pt-7">
-        <div className="soft-grid absolute inset-0 opacity-70" aria-hidden="true" />
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand-300/15 blur-3xl" aria-hidden="true" />
-        <SheepMark className="absolute -bottom-12 -right-5 h-52 w-52 rotate-[-8deg] text-white/[0.045] sm:h-64 sm:w-64" />
-
-        <div className="relative">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-semibold tracking-[0.22em] text-brand-200/80">TODAY ON THE FARM</p>
-              <h1 className="mt-2 text-[25px] font-bold tracking-tight sm:text-[28px]">你好，{user?.username ?? "管理员"}</h1>
-              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-brand-100/65">
-                <span>{formatDate(data.today)}</span>
-                <span className="h-1 w-1 rounded-full bg-brand-200/40" />
-                <span>{weekdayLabel(data.today)}</span>
-                <span className="h-1 w-1 rounded-full bg-brand-200/40" />
-                <span>{data.settings.timezone}</span>
-              </p>
-            </div>
-            <Link
-              to="/sheep/new"
-              className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-3.5 text-sm font-semibold text-brand-800 shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-50"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">添加羊只</span>
-              <span className="sm:hidden">添加</span>
-            </Link>
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.065] py-3.5 ring-1 ring-inset ring-white/10 backdrop-blur-sm">
-            <HeroStat label="在养羊只" value={counts.active} />
-            <HeroStat label="待确认" value={counts.pending_breeding} accent="text-amber-200" />
-            <HeroStat label="近期预产" value={totalDue} accent="text-rose-200" />
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <HeroAction to="/sheep/new" label="羊只建档" />
-            <HeroAction to="/breeding/new" label="登记配种" />
-            <HeroAction to="/birth/new" label="登记生产" />
-          </div>
-        </div>
-      </section>
-
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="在养羊只" value={counts.active} to="/sheep?status=active" icon={Users} tone="brand" />
         <StatCard label="在养母羊" value={counts.female} to="/sheep?status=active&sex=female" icon={Heart} tone="rose" />
         <StatCard label="待确认配种" value={counts.pending_breeding} to="/breeding?status=pending_confirmation" icon={ClipboardList} tone="amber" />
         <StatCard label="怀孕中" value={counts.confirmed_pregnant} to="/breeding?status=confirmed" icon={CalendarClock} tone="sky" />
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <QuickAction to="/sheep/new" label="羊只建档" icon={Plus} />
+        <QuickAction to="/breeding/new" label="登记配种" icon={Heart} />
+        <QuickAction to="/birth/new" label="登记生产" icon={Baby} />
       </div>
 
       <div className="flex items-center justify-between px-1">
@@ -227,23 +188,16 @@ export function DashboardPage() {
   );
 }
 
-function HeroStat({ label, value, accent = "text-white" }: { label: string; value: number; accent?: string }) {
-  return (
-    <div className="px-3 text-center first:pl-0 last:pr-0 sm:px-5">
-      <p className={`text-2xl font-bold tabular-nums ${accent}`}>{value}</p>
-      <p className="mt-1 text-[10px] text-brand-100/55 sm:text-[11px]">{label}</p>
-    </div>
-  );
-}
-
-function HeroAction({ to, label }: { to: string; label: string }) {
+function QuickAction({ to, label, icon: Icon }: { to: string; label: string; icon: typeof Users }) {
   return (
     <Link
       to={to}
-      className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-2 py-2.5 text-xs font-medium text-white/85 ring-1 ring-inset ring-white/10 transition hover:bg-white/[0.14] hover:text-white"
+      className="group flex flex-col items-center gap-1.5 rounded-2xl border border-stone-200/85 bg-white px-2 py-3 text-xs font-semibold text-stone-700 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-800 hover:shadow-float"
     >
+      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 transition group-hover:bg-brand-100">
+        <Icon className="h-4 w-4" />
+      </span>
       {label}
-      <ArrowRight className="h-3 w-3 opacity-60" />
     </Link>
   );
 }
