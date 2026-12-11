@@ -28,7 +28,7 @@ jobs:
         with:
           go-version: "1.27"
           cache: true
-          cache-dependency-path: backend/go.mod
+          cache-dependency-path: backend/go.sum
       - name: Resolve modules
         run: go mod tidy
       - name: Formatting
@@ -63,14 +63,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/package.json') }}
+          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-bun-
       - name: Install dependencies
-        run: bun install
-      - name: Type check
-        run: bun run check
-      - name: Build
+        run: bun install --frozen-lockfile
+      - name: Type check and build
         run: bun run build
 
   docker:
@@ -90,8 +88,12 @@ jobs:
           context: .
           load: true
           tags: sheep-manager:ci
-          cache-from: type=gha,scope=sheep-manager
-          cache-to: type=gha,scope=sheep-manager,mode=max
+          cache-from: |
+            type=gha,scope=sheep-manager-web
+            type=gha,scope=sheep-manager-api
+          cache-to: |
+            type=gha,scope=sheep-manager-web,mode=max
+            type=gha,scope=sheep-manager-api,mode=max
       - name: Boot the image and check API + web UI
         run: |
           set -euo pipefail

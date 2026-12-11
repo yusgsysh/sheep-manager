@@ -108,7 +108,7 @@ journalctl --user -u sheep-manager -f
 ```bash
 # 后端
 cd backend
-go mod tidy
+go mod download
 
 set -a; source ../.env; set +a
 export DATABASE_DSN="file:./data/sheep-manager.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"
@@ -201,6 +201,8 @@ cd backend && go test ./...
 覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、WebP 缩略图生成/透明背景/按需回填、HEIC 解码与照片上传、配种状态流转与预产期调整、生产登记事务与幂等、写接口幂等键（重放/键复用/并发/过期接管）、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试。
 
 CI 执行 `gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。ent 生成代码已提交到仓库，CI 和 Docker 构建不再执行代码生成；修改 `backend/ent/schema` 后需在本地运行 `go generate ./ent` 并提交生成结果。
+
+Go 与 Bun 依赖分别锁定在 `backend/go.sum` 和 `frontend/bun.lock`。前端安装使用 `--frozen-lockfile`，Docker 构建缓存 Go 模块、Go 编译结果和 Bun 下载缓存。
 
 当前 CI 状态：[github.com/yusgsysh/sheep-manager/actions](https://github.com/yusgsysh/sheep-manager/actions)。
 

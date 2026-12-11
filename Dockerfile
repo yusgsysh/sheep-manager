@@ -1,8 +1,8 @@
 # Build the frontend.
 FROM oven/bun:1 AS web
 WORKDIR /app
-COPY frontend/package.json ./
-RUN bun install
+COPY frontend/package.json frontend/bun.lock ./
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bun run build
 
@@ -10,7 +10,10 @@ RUN bun run build
 FROM golang:1.27-alpine AS api
 WORKDIR /src
 COPY backend/ ./
-RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
 
 FROM alpine:3.20
 RUN apk add --no-cache tzdata \
