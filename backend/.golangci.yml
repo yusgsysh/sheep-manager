@@ -1,0 +1,6 @@
+version: "2"
+
+linters:
+  disable:
+    # Close 等返回值的检查噪音过大，本项目不启用 errcheck。
+    - errcheck
