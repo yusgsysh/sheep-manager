@@ -99,11 +99,7 @@ func (s *Service) List(ctx context.Context, params ListParams) ([]api.BreedingSu
 		order = ent.Asc(breedingrecord.FieldDueDate)
 	}
 	rows, err := query.
-		WithSheep(func(q *ent.SheepQuery) {
-			q.WithPhotos(func(pq *ent.SheepPhotoQuery) {
-				pq.Where(sheepphoto.IsCurrent(true))
-			})
-		}).
+		WithSheep(withCurrentPhoto).
 		Order(order).
 		Limit(params.Limit).
 		Offset(params.Offset).
@@ -115,21 +111,7 @@ func (s *Service) List(ctx context.Context, params ListParams) ([]api.BreedingSu
 	for _, row := range rows {
 		item := toSummary(row, today, reminderDays)
 		if owner, err := row.Edges.SheepOrErr(); err == nil {
-			var photoID *string
-			for _, photo := range owner.Edges.Photos {
-				if photo.IsCurrent {
-					id := photo.ID.String()
-					photoID = &id
-				}
-			}
-			item.Sheep = &api.SheepRef{
-				ID:        owner.ID.String(),
-				SheepCode: owner.SheepCode,
-				Name:      owner.Name,
-				Sex:       string(owner.Sex),
-				Status:    string(owner.Status),
-				PhotoID:   photoID,
-			}
+			item.Sheep = toSheepRef(owner)
 		}
 		out = append(out, item)
 	}
@@ -149,13 +131,7 @@ func (s *Service) Get(ctx context.Context, id string) (api.BreedingDetail, error
 		DueDateHistory:  []api.DueDateChange{},
 	}
 	if owner, err := record.Edges.SheepOrErr(); err == nil {
-		detail.Sheep = &api.SheepRef{
-			ID:        owner.ID.String(),
-			SheepCode: owner.SheepCode,
-			Name:      owner.Name,
-			Sex:       string(owner.Sex),
-			Status:    string(owner.Status),
-		}
+		detail.Sheep = toSheepRef(owner)
 	}
 	history, err := s.client.DueDateHistory.Query().
 		Where(duedatehistory.HasBreedingRecordWith(breedingrecord.ID(record.ID))).
@@ -413,7 +389,7 @@ func (s *Service) load(ctx context.Context, id string) (*ent.BreedingRecord, err
 	}
 	record, err := s.client.BreedingRecord.Query().
 		Where(breedingrecord.ID(recordID)).
-		WithSheep().
+		WithSheep(withCurrentPhoto).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -447,6 +423,30 @@ func (s *Service) birthSummary(ctx context.Context, row *ent.BirthRecord) (api.B
 		CreatedAt:        row.CreatedAt.UTC(),
 		UpdatedAt:        row.UpdatedAt.UTC(),
 	}, nil
+}
+
+func withCurrentPhoto(q *ent.SheepQuery) {
+	q.WithPhotos(func(pq *ent.SheepPhotoQuery) {
+		pq.Where(sheepphoto.IsCurrent(true))
+	})
+}
+
+func toSheepRef(owner *ent.Sheep) *api.SheepRef {
+	ref := &api.SheepRef{
+		ID:        owner.ID.String(),
+		SheepCode: owner.SheepCode,
+		Name:      owner.Name,
+		Sex:       string(owner.Sex),
+		Status:    string(owner.Status),
+	}
+	for _, photo := range owner.Edges.Photos {
+		if photo.IsCurrent {
+			id := photo.ID.String()
+			ref.PhotoID = &id
+			break
+		}
+	}
+	return ref
 }
 
 func toSummary(record *ent.BreedingRecord, today string, reminderDays int) api.BreedingSummary {
