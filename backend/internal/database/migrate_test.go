@@ -35,8 +35,12 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	if err := db2.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	if applied != 2 {
-		t.Fatalf("schema_migrations rows = %d, want 2", applied)
+	files, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied != len(files) {
+		t.Fatalf("schema_migrations rows = %d, want %d", applied, len(files))
 	}
 
 	rows, err := db2.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`)
@@ -55,7 +59,7 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	expected := []string{
 		"admin_users", "app_settings", "audit_logs", "auth_sessions",
 		"birth_lambs", "birth_records", "breeding_records", "due_date_history",
-		"sheep", "sheep_photos", "sheep_status_history", "schema_migrations",
+		"idempotency_keys", "sheep", "sheep_photos", "sheep_status_history", "schema_migrations",
 	}
 	for _, name := range expected {
 		if !tables[name] {
