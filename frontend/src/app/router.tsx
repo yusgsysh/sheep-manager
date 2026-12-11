@@ -18,10 +18,11 @@ import { BirthDetailPage } from "../features/birth/BirthDetailPage";
 import { CalendarPage } from "../features/calendar/CalendarPage";
 import { ArchivePage } from "../features/archive/ArchivePage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { SetupPage } from "../features/setup/SetupPage";
 import { MorePage } from "../features/more/MorePage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, setupRequired } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -30,12 +31,13 @@ function RequireAuth({ children }: { children: ReactNode }) {
       </div>
     );
   }
+  if (setupRequired) return <Navigate to="/setup" replace />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <>{children}</>;
 }
 
 export function AppRouter() {
-  const { user, loading } = useAuth();
+  const { user, loading, setupRequired } = useAuth();
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-emerald-700">
@@ -43,8 +45,17 @@ export function AppRouter() {
       </div>
     );
   }
+  if (setupRequired) {
+    return (
+      <Routes>
+        <Route path="/setup" element={<SetupPage />} />
+        <Route path="*" element={<Navigate to="/setup" replace />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
+      <Route path="/setup" element={<Navigate to={user ? "/" : "/login"} replace />} />
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route
         element={

@@ -25,12 +25,59 @@ func NewHandler(service *Service, cfg config.Config) *Handler {
 
 // Register mounts the public and protected auth routes.
 func (h *Handler) Register(public, protected *gin.RouterGroup) {
+	public.GET("/auth/setup", h.setupStatus)
+	public.POST("/auth/setup", h.setup)
 	public.POST("/auth/login", h.login)
 	public.POST("/auth/refresh", h.refresh)
 	public.POST("/auth/logout", h.logout)
 	protected.GET("/auth/me", h.me)
 	protected.GET("/auth/sessions", h.sessions)
 	protected.DELETE("/auth/sessions/:id", h.revokeSession)
+}
+
+type setupRequest struct {
+	Username   string `json:"username"`
+	Password   string `json:"password"`
+	DeviceName string `json:"device_name"`
+}
+
+func (h *Handler) setupStatus(c *gin.Context) {
+	required, err := h.service.SetupStatus(c.Request.Context())
+	if err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "internal_error", "读取初始化状态失败")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"required": required})
+}
+
+func (h *Handler) setup(c *gin.Context) {
+	var req setupRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
+		return
+	}
+	tokens, err := h.service.Setup(
+		c.Request.Context(),
+		req.Username,
+		req.Password,
+		req.DeviceName,
+		c.Request.UserAgent(),
+		c.ClientIP(),
+	)
+	if err != nil {
+		var validation *SetupValidationError
+		switch {
+		case errors.As(err, &validation):
+			httpx.ValidationError(c, validation.Fields)
+		case errors.Is(err, ErrAlreadyInitialized):
+			httpx.Error(c, http.StatusConflict, "already_initialized", "管理员账号已创建，请直接登录")
+		default:
+			httpx.Error(c, http.StatusInternalServerError, "internal_error", "初始化失败")
+		}
+		return
+	}
+	h.setRefreshCookie(c, tokens.RefreshToken)
+	c.JSON(http.StatusCreated, h.toResponse(tokens))
 }
 
 type loginRequest struct {

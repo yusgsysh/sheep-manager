@@ -201,6 +201,29 @@ export async function login(username: string, password: string): Promise<AuthRes
   return body;
 }
 
+export interface SetupStatus {
+  required: boolean;
+}
+
+/** Reports whether the first-run administrator still needs to be created. */
+export function setupStatus(): Promise<SetupStatus> {
+  return request<SetupStatus>("/auth/setup", {}, false);
+}
+
+/** Creates the first administrator and signs it in. */
+export async function setup(username: string, password: string): Promise<AuthResponse> {
+  const body = await request<AuthResponse>(
+    "/auth/setup",
+    {
+      method: "POST",
+      ...jsonBody({ username, password, device_name: navigator.userAgent }),
+    },
+    false,
+  );
+  accessToken = body.access_token;
+  return body;
+}
+
 export async function logout(): Promise<void> {
   try {
     await request<void>("/auth/logout", { method: "POST" }, false);

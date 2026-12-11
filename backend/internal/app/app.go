@@ -52,6 +52,8 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 			_ = db.Close()
 			return nil, err
 		}
+	} else if count, err := client.AdminUser.Query().Count(ctx); err == nil && count == 0 {
+		slog.Warn("administrator account is not initialized; open the app to create it")
 	}
 
 	settingsService, err := settingsmodule.New(ctx, client, cfg)

@@ -1,0 +1,66 @@
+# Podman Quadlet unit for Sheep Manager.
+#
+# Easiest: ./deploy/install.sh (rootless) or sudo ./deploy/install.sh --root,
+# which generates the .env and installs this file for you.
+#
+# Rootless (recommended), as the user that will run the service:
+#   cp deploy/sheep-manager.container ~/.config/containers/systemd/
+#   cp .env.example ~/sheep-manager/.env    # adjust EnvironmentFile= below
+#   systemctl --user daemon-reload
+#   systemctl --user start sheep-manager
+#   systemctl --user enable --now podman-auto-update.timer   # optional
+#
+# System-wide (rootful):
+#   cp deploy/sheep-manager.container /etc/containers/systemd/
+#   cp .env.example /etc/sheep-manager/.env
+#   # then change EnvironmentFile= to /etc/sheep-manager/.env
+#   systemctl daemon-reload
+#   systemctl start sheep-manager
+#
+# Logs: journalctl --user -u sheep-manager -f
+
+[Unit]
+Description=Sheep Manager (self-hosted flock management)
+Documentation=https://github.com/yusgsysh/sheep-manager
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/yusgsysh/sheep-manager:latest
+ContainerName=sheep-manager
+AutoUpdate=registry
+
+# Secrets and instance settings (AUTH_TOKEN_SECRET, optional ADMIN_PASSWORD, ...).
+# Adjust the path to wherever you keep the .env file.
+EnvironmentFile=%h/sheep-manager/.env
+
+Environment=APP_ENV=production
+Environment=SERVER_MODE=all
+Environment=FRONTEND_DIR=/app/web
+Environment=DATABASE_DRIVER=sqlite
+Environment=DATABASE_DSN=file:/data/sheep-manager.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate
+Environment=STORAGE_DRIVER=local
+Environment=STORAGE_LOCAL_PATH=/data/uploads
+
+PublishPort=8080:8080
+
+# Named volume so the image's /data ownership is preserved.
+# Host directory instead: Volume=%h/sheep-manager/data:/data:Z
+Volume=sheep-manager-data:/data
+
+HealthCmd=wget -qO- http://127.0.0.1:8080/healthz
+HealthInterval=30s
+HealthTimeout=3s
+HealthStartPeriod=10s
+HealthRetries=3
+
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+TimeoutStartSec=90
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

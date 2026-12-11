@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -22,6 +23,17 @@ var ErrInvalidCredentials = errors.New("invalid username or password")
 
 // ErrSessionInvalid is returned when a refresh token cannot be used.
 var ErrSessionInvalid = errors.New("session is invalid or expired")
+
+// ErrAlreadyInitialized is returned when first-run setup runs after the
+// administrator account has already been created.
+var ErrAlreadyInitialized = errors.New("administrator account already exists")
+
+// SetupValidationError reports which setup fields are invalid.
+type SetupValidationError struct {
+	Fields map[string]string
+}
+
+func (e *SetupValidationError) Error() string { return "invalid setup input" }
 
 // User is the authenticated administrator as exposed by the API.
 type User struct {
@@ -93,6 +105,77 @@ func EnsureAdmin(ctx context.Context, client *ent.Client, username, password str
 	return nil
 }
 
+// SetupStatus reports whether the first-run administrator still needs to be
+// created.
+func (s *Service) SetupStatus(ctx context.Context) (bool, error) {
+	count, err := s.client.AdminUser.Query().Count(ctx)
+	if err != nil {
+		return false, fmt.Errorf("count administrators: %w", err)
+	}
+	return count == 0, nil
+}
+
+// Setup creates the first administrator account and signs it in on the current
+// device. It only succeeds while no administrator exists.
+func (s *Service) Setup(ctx context.Context, username, password, deviceName, userAgent, ip string) (Tokens, error) {
+	username = strings.TrimSpace(username)
+
+	fields := map[string]string{}
+	if username == "" {
+		fields["username"] = "请输入用户名"
+	} else if utf8.RuneCountInString(username) > 100 {
+		fields["username"] = "用户名不能超过 100 个字符"
+	}
+	if len(password) < 8 {
+		fields["password"] = "密码至少需要 8 个字符"
+	} else if len(password) > 72 {
+		fields["password"] = "密码不能超过 72 个字节"
+	}
+	if len(fields) > 0 {
+		return Tokens{}, &SetupValidationError{Fields: fields}
+	}
+	// Cheap check before the expensive bcrypt hash; the transaction below
+	// re-checks to close the race between concurrent setup requests.
+	if required, err := s.SetupStatus(ctx); err != nil {
+		return Tokens{}, err
+	} else if !required {
+		return Tokens{}, ErrAlreadyInitialized
+	}
+
+	hash, err := HashPassword(password)
+	if err != nil {
+		return Tokens{}, err
+	}
+
+	tx, err := s.client.Tx(ctx)
+	if err != nil {
+		return Tokens{}, fmt.Errorf("begin setup transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	count, err := tx.AdminUser.Query().Count(ctx)
+	if err != nil {
+		return Tokens{}, fmt.Errorf("count administrators: %w", err)
+	}
+	if count > 0 {
+		return Tokens{}, ErrAlreadyInitialized
+	}
+	user, err := tx.AdminUser.Create().
+		SetUsername(username).
+		SetPasswordHash(hash).
+		Save(ctx)
+	if err != nil {
+		if ent.IsConstraintError(err) {
+			return Tokens{}, ErrAlreadyInitialized
+		}
+		return Tokens{}, fmt.Errorf("create administrator: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Tokens{}, fmt.Errorf("commit setup: %w", err)
+	}
+	return s.openSession(ctx, user, deviceName, userAgent, ip)
+}
+
 // Login verifies credentials, opens a device session and issues tokens.
 func (s *Service) Login(ctx context.Context, username, password, deviceName, userAgent, ip string) (Tokens, error) {
 	key := "login:" + ip + ":" + username
@@ -113,7 +196,11 @@ func (s *Service) Login(ctx context.Context, username, password, deviceName, use
 		return Tokens{}, ErrInvalidCredentials
 	}
 	s.limiter.reset(key)
+	return s.openSession(ctx, user, deviceName, userAgent, ip)
+}
 
+// openSession records a new device session and returns freshly signed tokens.
+func (s *Service) openSession(ctx context.Context, user *ent.AdminUser, deviceName, userAgent, ip string) (Tokens, error) {
 	now := s.now().UTC()
 	sessionID := uuid.New()
 	raw, hash, err := NewRefreshToken(sessionID.String())

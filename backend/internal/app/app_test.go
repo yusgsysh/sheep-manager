@@ -19,6 +19,127 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/internal/config"
 )
 
+func TestFirstRunSetup(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Config{
+		Env:             "test",
+		Mode:            config.ModeAPI,
+		Host:            "127.0.0.1",
+		Port:            "0",
+		DatabaseDSN:     "file:" + filepath.Join(dir, "setup.db") + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)",
+		StoragePath:     filepath.Join(dir, "uploads"),
+		AccessTokenTTL:  15 * time.Minute,
+		RefreshTokenTTL: 24 * time.Hour,
+		TokenSecret:     "test-setup-zpfrnn-rmqc-uzpmab-embr-kzgksa",
+		AdminUsername:   "admin",
+		Timezone:        time.UTC,
+		TimezoneName:    "UTC",
+		MaxUploadBytes:  8 << 20,
+	}
+	application, err := app.New(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("app.New: %v", err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Engine())
+	defer server.Close()
+
+	setupStatus := func() bool {
+		t.Helper()
+		resp, err := http.Get(server.URL + "/api/v1/auth/setup")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("setup status = %d", resp.StatusCode)
+		}
+		var status struct {
+			Required bool `json:"required"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
+			t.Fatal(err)
+		}
+		return status.Required
+	}
+
+	if !setupStatus() {
+		t.Fatal("fresh database should require setup")
+	}
+
+	postSetup := func(payload string) *http.Response {
+		t.Helper()
+		resp, err := http.Post(server.URL+"/api/v1/auth/setup", "application/json", strings.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	// A password shorter than eight characters is rejected.
+	resp := postSetup(`{"username":"owner","password":"short"}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("short password setup = %d, want 422", resp.StatusCode)
+	}
+	if !setupStatus() {
+		t.Fatal("failed setup must not initialize the account")
+	}
+
+	// Valid input creates the administrator and signs it in.
+	resp = postSetup(`{"username":"owner","password":"correct horse battery"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("setup = %d", resp.StatusCode)
+	}
+	var tokens struct {
+		AccessToken string `json:"access_token"`
+		User        struct {
+			Username string `json:"username"`
+		} `json:"user"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&tokens); err != nil {
+		t.Fatal(err)
+	}
+	var refreshCookie *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "sm_refresh" {
+			refreshCookie = cookie
+		}
+	}
+	resp.Body.Close()
+	if tokens.AccessToken == "" || tokens.User.Username != "owner" {
+		t.Fatalf("setup tokens = %+v", tokens)
+	}
+	if refreshCookie == nil || !refreshCookie.HttpOnly {
+		t.Fatal("setup did not set an HttpOnly refresh cookie")
+	}
+
+	if setupStatus() {
+		t.Fatal("setup should no longer be required after initialization")
+	}
+
+	// Setup cannot run twice.
+	resp = postSetup(`{"username":"intruder","password":"another password"}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("second setup = %d, want 409", resp.StatusCode)
+	}
+
+	// The new credentials work on the normal login endpoint.
+	resp, err = http.Post(
+		server.URL+"/api/v1/auth/login",
+		"application/json",
+		strings.NewReader(`{"username":"owner","password":"correct horse battery"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login with setup credentials = %d", resp.StatusCode)
+	}
+}
+
 func TestLoginAndProtectedRoutes(t *testing.T) {
 	dir := t.TempDir()
 	cfg := config.Config{

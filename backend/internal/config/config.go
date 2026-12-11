@@ -48,7 +48,9 @@ type Config struct {
 }
 
 // Load reads configuration from the environment and validates the values the
-// service cannot safely guess (token secret, bootstrap password, timezone).
+// service cannot safely guess (token secret, timezone). The bootstrap
+// administrator password is optional; when empty, the first-run setup page
+// creates the account.
 func Load() (Config, error) {
 	cfg := Config{
 		Env:            env("APP_ENV", "development"),
@@ -106,9 +108,6 @@ func Load() (Config, error) {
 	}
 	if len(cfg.TokenSecret) < 32 {
 		return Config{}, errors.New("AUTH_TOKEN_SECRET must be at least 32 characters")
-	}
-	if cfg.AdminPassword == "" && cfg.Env != "test" {
-		return Config{}, errors.New("ADMIN_PASSWORD is required to bootstrap the administrator account")
 	}
 
 	loc, err := time.LoadLocation(cfg.TimezoneName)
