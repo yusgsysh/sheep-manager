@@ -1,6 +1,6 @@
 import { Badge } from "./ui";
-import type { BreedingStatus, SheepStatus } from "../lib/api/types";
-import { breedingStatusLabels, sheepStatusLabels, dueLabel } from "../lib/format";
+import type { Bucket, BreedingStatus, SheepStatus } from "../lib/api/types";
+import { breedingStatusLabels, dueLabel, sheepStatusLabels } from "../lib/format";
 
 export function BreedingBadge({ status }: { status: BreedingStatus }) {
   const tone =
@@ -9,21 +9,25 @@ export function BreedingBadge({ status }: { status: BreedingStatus }) {
       : status === "confirmed"
         ? "sky"
         : status === "birthed"
-          ? "emerald"
+          ? "brand"
           : "slate";
-  return <Badge tone={tone}>{breedingStatusLabels[status]}</Badge>;
+  return <Badge tone={tone} dot>{breedingStatusLabels[status]}</Badge>;
 }
 
 export function SheepStatusBadge({ status }: { status: SheepStatus }) {
-  return <Badge tone={status === "active" ? "emerald" : "slate"}>{sheepStatusLabels[status]}</Badge>;
+  return (
+    <Badge tone={status === "active" ? "brand" : "slate"} dot>
+      {sheepStatusLabels[status]}
+    </Badge>
+  );
 }
 
-export function DueBadge({ bucket, daysUntil }: { bucket: string; daysUntil: number }) {
+export function DueBadge({ bucket, daysUntil }: { bucket: Bucket; daysUntil: number }) {
   const tone = bucket === "overdue" ? "rose" : bucket === "today" ? "amber" : bucket === "upcoming" ? "sky" : "slate";
-  return <Badge tone={tone}>{dueLabel(daysUntil)}</Badge>;
+  return <Badge tone={tone} dot>{dueLabel(daysUntil)}</Badge>;
 }
 
 export function SexDot({ sex }: { sex: string }) {
-  const color = sex === "female" ? "bg-rose-400" : sex === "male" ? "bg-sky-400" : "bg-slate-300";
-  return <span className={`inline-block h-2 w-2 rounded-full ${color}`} aria-hidden />;
+  const color = sex === "female" ? "bg-rose-400" : sex === "male" ? "bg-sky-400" : "bg-stone-300";
+  return <span className={`inline-block h-1.5 w-1.5 rounded-full ${color}`} aria-hidden="true" />;
 }

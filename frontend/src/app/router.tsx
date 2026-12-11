@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "../lib/auth";
 import { Layout } from "../components/Layout";
 import { Spinner } from "../components/ui";
+import { Brand } from "../components/Brand";
 import { LoginPage } from "../features/login/LoginPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { SheepListPage } from "../features/sheep/SheepListPage";
@@ -26,13 +27,14 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center text-emerald-700">
-        <Spinner className="h-8 w-8" />
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 text-brand-700">
+        <Brand />
+        <Spinner className="h-6 w-6" />
       </div>
     );
   }
   if (setupRequired) return <Navigate to="/setup" replace />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />;
   return <>{children}</>;
 }
 
@@ -40,8 +42,10 @@ export function AppRouter() {
   const { user, loading, setupRequired } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-emerald-700">
-        <Spinner className="h-8 w-8" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas text-brand-700">
+        <Brand />
+        <Spinner className="h-6 w-6" />
+        <p className="text-xs text-stone-400">正在准备你的牧场工作台…</p>
       </div>
     );
   }

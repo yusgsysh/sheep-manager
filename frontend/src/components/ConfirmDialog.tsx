@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, Modal } from "./ui";
+import { Button, ErrorNotice, Modal } from "./ui";
 
 export function ConfirmDialog({
   open,
@@ -8,6 +8,7 @@ export function ConfirmDialog({
   confirmText = "确认",
   destructive = false,
   loading = false,
+  error,
   onConfirm,
   onClose,
 }: {
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   confirmText?: string;
   destructive?: boolean;
   loading?: boolean;
+  error?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -25,6 +27,7 @@ export function ConfirmDialog({
       open={open}
       title={title}
       onClose={onClose}
+      dismissible={!loading}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
@@ -36,7 +39,10 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="text-sm leading-6 text-slate-700">{children}</div>
+      <div className="space-y-3 text-sm leading-6 text-stone-600">
+        {children}
+        <ErrorNotice message={error} />
+      </div>
     </Modal>
   );
 }

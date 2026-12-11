@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
-import { useState } from "react";
 import * as api from "../../lib/api/client";
-import { Button, EmptyState, Input, PageHeader, Select, Spinner } from "../../components/ui";
+import type { Sex, SheepStatus } from "../../lib/api/types";
+import { Button, EmptyState, ErrorNotice, ErrorState, Input, LinkButton, PageHeader, Select, Skeleton, cn } from "../../components/ui";
 import { SheepCard } from "../../components/SheepCard";
-import { cn } from "../../components/ui";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
-const statusTabs = [
+const statusTabs: Array<{ value: SheepStatus | ""; label: string }> = [
   { value: "", label: "全部" },
   { value: "active", label: "在养" },
   { value: "sold", label: "已出售" },
@@ -15,48 +16,92 @@ const statusTabs = [
   { value: "culled", label: "已淘汰" },
 ];
 
+const sexOptions: Array<{ value: Sex | ""; label: string }> = [
+  { value: "", label: "性别" },
+  { value: "female", label: "母羊" },
+  { value: "male", label: "公羊" },
+  { value: "unknown", label: "未知" },
+];
+
 export function SheepListPage() {
   const [params, setParams] = useSearchParams();
-  const status = params.get("status") ?? "";
-  const sex = params.get("sex") ?? "";
+  const status = (statusTabs.find((tab) => tab.value === params.get("status"))?.value ?? "") as SheepStatus | "";
+  const sex = (sexOptions.find((option) => option.value === params.get("sex"))?.value ?? "") as Sex | "";
   const q = params.get("q") ?? "";
   const [search, setSearch] = useState(q);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const skipNextSearchSync = useRef(false);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["sheep", { status, sex, q }],
-    queryFn: () => api.listSheep({ status, sex, q, limit: 200 }),
-  });
+  useEffect(() => {
+    if (skipNextSearchSync.current) {
+      skipNextSearchSync.current = false;
+      return;
+    }
+    setSearch(q);
+  }, [q]);
+
+  useEffect(() => {
+    if (debouncedSearch === q) return;
+    skipNextSearchSync.current = true;
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (debouncedSearch) next.set("q", debouncedSearch);
+        else next.delete("q");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [debouncedSearch, setParams]);
+
+  const { data, isLoading, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
+    useInfiniteQuery({
+      queryKey: ["sheep", { status, sex, q }],
+      queryFn: ({ pageParam }) => api.listSheep({ status, sex, q, limit: 20, offset: pageParam }),
+      initialPageParam: 0,
+      getNextPageParam: (lastPage) => {
+        const next = lastPage.offset + lastPage.items.length;
+        return next < lastPage.total ? next : undefined;
+      },
+    });
 
   function update(key: string, value: string) {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
   }
+
+  const items = data?.pages.flatMap((page) => page.items) ?? [];
+  const total = data?.pages[0]?.total ?? 0;
+  const hasFilters = Boolean(status || sex || q);
 
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="FLOCK ARCHIVE"
         title="羊群档案"
-        subtitle={data ? `共 ${data.total} 只` : undefined}
-        action={
-          <Link to="/sheep/new">
-            <Button size="sm">
-              <Plus className="h-4 w-4" /> 新增
-            </Button>
-          </Link>
-        }
+        subtitle={data ? `共 ${total} 只羊${hasFilters ? "符合当前筛选" : ""}` : "管理羊只资料与状态"}
+        action={<LinkButton to="/sheep/new" size="sm"><Plus className="h-4 w-4" /> 新增</LinkButton>}
       />
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
         {statusTabs.map((tab) => (
           <button
             key={tab.value}
             type="button"
             onClick={() => update("status", tab.value)}
+            aria-pressed={status === tab.value}
             className={cn(
-              "shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
-              status === tab.value ? "bg-emerald-700 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200",
+              "shrink-0 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all",
+              status === tab.value
+                ? "bg-brand-700 text-white shadow-sm"
+                : "bg-white text-stone-500 ring-1 ring-stone-200 hover:text-stone-900",
             )}
           >
             {tab.label}
@@ -71,43 +116,51 @@ export function SheepListPage() {
             event.preventDefault();
             update("q", search.trim());
           }}
+          role="search"
         >
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input
-            className="pl-9"
+            type="search"
+            className="pl-10"
             placeholder="搜索编号或名称"
+            aria-label="搜索羊只"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </form>
-        <Select className="w-28" value={sex} onChange={(event) => update("sex", event.target.value)}>
-          <option value="">性别</option>
-          <option value="female">母羊</option>
-          <option value="male">公羊</option>
-          <option value="unknown">未知</option>
+        <Select className="w-28" value={sex} onChange={(event) => update("sex", event.target.value)} aria-label="按性别筛选">
+          {sexOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select>
       </div>
 
       {isLoading ? (
-        <div className="flex justify-center py-12 text-emerald-700">
-          <Spinner className="h-7 w-7" />
+        <div className="space-y-2.5" role="status" aria-label="正在加载羊群">
+          {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-[104px] rounded-2xl" />)}
         </div>
-      ) : !data || data.items.length === 0 ? (
+      ) : isError && !data ? (
+        <ErrorState description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
+      ) : items.length === 0 ? (
         <EmptyState
-          title="还没有符合条件的羊只"
-          description="调整筛选条件，或先添加一只羊。"
-          action={
-            <Link to="/sheep/new">
-              <Button size="sm">添加羊只</Button>
-            </Link>
-          }
+          title={hasFilters ? "没有找到符合条件的羊只" : "羊群档案还是空的"}
+          description={hasFilters ? "试试调整状态、性别或搜索关键词。" : "添加第一只羊，开始记录它的成长与繁殖。"}
+          action={hasFilters ? <Button variant="secondary" onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>清除筛选</Button> : <LinkButton to="/sheep/new" size="sm"><Plus className="h-4 w-4" /> 添加羊只</LinkButton>}
         />
       ) : (
-        <div className="space-y-2">
-          {data.items.map((sheep) => (
-            <SheepCard key={sheep.id} sheep={sheep} />
-          ))}
-        </div>
+        <>
+          <div className="space-y-2.5">
+            {items.map((sheep) => <SheepCard key={sheep.id} sheep={sheep} />)}
+          </div>
+          {isFetchNextPageError && <ErrorNotice message="更多记录加载失败，请重试。" />}
+          <div className="flex justify-center pt-2">
+            {hasNextPage ? (
+              <Button variant="secondary" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+                {isFetchingNextPage ? "正在加载…" : "加载更多"}
+              </Button>
+            ) : (
+              <p className="text-xs text-stone-400">已显示全部 {total} 只羊</p>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

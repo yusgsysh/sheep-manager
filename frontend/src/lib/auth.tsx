@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "./api/client";
+import { UNAUTHORIZED_EVENT } from "./api/client";
 import type { User } from "./api/types";
 
 interface AuthContextValue {
@@ -45,6 +46,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    function handleUnauthorized() {
+      setUser(null);
+      setSetupRequired(false);
+      queryClient.clear();
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [queryClient]);
+
   const signIn = useCallback(
     async (username: string, password: string) => {
       const response = await api.login(username, password);
@@ -74,9 +85,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await api.logout();
-    setUser(null);
-    queryClient.clear();
+    try {
+      await api.logout();
+    } finally {
+      setUser(null);
+      setSetupRequired(false);
+      queryClient.clear();
+    }
   }, [queryClient]);
 
   const refreshUser = useCallback(async () => {

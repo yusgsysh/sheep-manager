@@ -1,6 +1,10 @@
 import type {
   AuthResponse,
   BirthDetail,
+  BreedingStatus,
+  LambOutcome,
+  Sex,
+  SheepStatus,
   BirthSummary,
   BreedingDetail,
   BreedingSummary,
@@ -32,6 +36,13 @@ const pendingIdempotencyKeys = new Map<string, { key: string; createdAt: number 
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<AuthResponse | null> | null = null;
+
+export const UNAUTHORIZED_EVENT = "sheep-manager:unauthorized";
+
+function notifyUnauthorized(): void {
+  accessToken = null;
+  window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+}
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -102,6 +113,10 @@ function idempotencyKeyFor(method: string, path: string, body: BodyInit | null |
   return key;
 }
 
+function releaseIdempotencyKey(method: string, path: string, body: BodyInit | null | undefined): void {
+  pendingIdempotencyKeys.delete(requestSignature(method, path, body));
+}
+
 async function parseError(response: Response): Promise<ApiError> {
   try {
     const body = await response.json();
@@ -156,9 +171,8 @@ async function request<T>(
     headers.set("Content-Type", "application/json");
   }
   let key = idempotencyKey;
-  if (!key && MUTATING_METHODS.has(method) && !path.startsWith("/auth/")) {
-    key = idempotencyKeyFor(method, path, init.body ?? null);
-  }
+  const generatedKey = !key && MUTATING_METHODS.has(method) && !path.startsWith("/auth/");
+  if (!key && generatedKey) key = idempotencyKeyFor(method, path, init.body ?? null);
   if (key) headers.set("Idempotency-Key", key);
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -168,11 +182,24 @@ async function request<T>(
 
   if (response.status === 401 && allowRefresh && !path.startsWith("/auth/login") && !path.startsWith("/auth/refresh")) {
     const refreshed = await refreshSession();
-    if (refreshed) return request<T>(path, init, false, key);
+    if (refreshed) {
+      const result = await request<T>(path, init, false, key);
+      if (generatedKey) releaseIdempotencyKey(method, path, init.body ?? null);
+      return result;
+    }
+    notifyUnauthorized();
   }
-  if (!response.ok) throw await parseError(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (!response.ok) {
+    if (generatedKey) releaseIdempotencyKey(method, path, init.body ?? null);
+    throw await parseError(response);
+  }
+  if (response.status === 204) {
+    if (generatedKey) releaseIdempotencyKey(method, path, init.body ?? null);
+    return undefined as T;
+  }
+  const result = (await response.json()) as T;
+  if (generatedKey) releaseIdempotencyKey(method, path, init.body ?? null);
+  return result;
 }
 
 function jsonBody(value: unknown): RequestInit {
@@ -249,10 +276,10 @@ export function dashboardSummary(): Promise<DashboardSummary> {
 }
 
 export interface SheepQuery {
-  status?: string;
-  sex?: string;
+  status?: SheepStatus | "";
+  sex?: Sex | "";
   q?: string;
-  sort?: string;
+  sort?: "code_asc" | "birth_asc" | "";
   limit?: number;
   offset?: number;
 }
@@ -267,7 +294,7 @@ export function getSheep(id: string): Promise<SheepDetail> {
 
 export interface SheepInput {
   name?: string;
-  sex: string;
+  sex: Sex;
   birth_date?: string | null;
   notes?: string;
 }
@@ -282,7 +309,7 @@ export function updateSheep(id: string, input: SheepInput): Promise<SheepDetail>
 
 export function changeSheepStatus(
   id: string,
-  input: { status: string; changed_date: string; notes?: string; force?: boolean },
+  input: { status: Exclude<SheepStatus, "active">; changed_date: string; notes?: string; force?: boolean },
 ): Promise<SheepDetail> {
   return request<SheepDetail>(`/sheep/${id}/status`, { method: "POST", ...jsonBody(input) });
 }
@@ -305,33 +332,40 @@ export function deletePhoto(sheepId: string, photoId: string): Promise<void> {
   return request<void>(`/sheep/${sheepId}/photos/${photoId}`, { method: "DELETE" });
 }
 
-export interface PhotoFetch {
-  url: string;
-}
-
-/** Fetches a private photo with the access token and returns an object URL. */
-async function fetchPhotoFile(id: string, variant: "full" | "thumbnail"): Promise<PhotoFetch> {
+/** Fetches a private photo with the access token and returns its binary data. */
+async function fetchPhotoFile(id: string, variant: "full" | "thumbnail"): Promise<Blob> {
   const path = variant === "thumbnail" ? `/photos/${id}/thumbnail` : `/photos/${id}`;
-  const response = await fetch(`${API_BASE}${path}`, {
+  let response = await fetch(`${API_BASE}${path}`, {
     headers: authHeaders(),
     credentials: "include",
   });
+  if (response.status === 401) {
+    const refreshed = await refreshSession();
+    if (!refreshed) {
+      notifyUnauthorized();
+      throw new ApiError(401, "unauthorized", "登录状态已过期，请重新登录");
+    }
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: authHeaders(),
+      credentials: "include",
+    });
+  }
   if (!response.ok) throw await parseError(response);
-  return { url: URL.createObjectURL(await response.blob()) };
+  return response.blob();
 }
 
-export function fetchPhoto(id: string): Promise<PhotoFetch> {
+export function fetchPhoto(id: string): Promise<Blob> {
   return fetchPhotoFile(id, "full");
 }
 
-export function fetchPhotoThumbnail(id: string): Promise<PhotoFetch> {
+export function fetchPhotoThumbnail(id: string): Promise<Blob> {
   return fetchPhotoFile(id, "thumbnail");
 }
 
 export interface BreedingQuery {
-  status?: string;
+  status?: BreedingStatus | "";
   sheep_id?: string;
-  scope?: string;
+  scope?: "active" | "all" | "";
   limit?: number;
   offset?: number;
 }
@@ -392,8 +426,8 @@ export function getBirth(id: string): Promise<BirthDetail> {
 }
 
 export interface LambInput {
-  sex: string;
-  outcome: string;
+  sex: Sex;
+  outcome: LambOutcome;
   create_profile: boolean;
   name?: string;
   notes?: string;

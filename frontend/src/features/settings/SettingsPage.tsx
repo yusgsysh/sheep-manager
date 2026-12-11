@@ -1,9 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Laptop, LogOut, Settings2, Smartphone } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
-import { Button, Card, CardTitle, ErrorNotice, Field, Input, PageHeader, Spinner } from "../../components/ui";
+import type { Session } from "../../lib/api/types";
+import { Badge, Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Skeleton } from "../../components/ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { formatDateTime } from "../../lib/format";
+
+function deviceLabel(session: Session): { label: string; mobile: boolean } {
+  const agent = session.device_name ?? session.user_agent ?? "";
+  if (/iPhone|Android.*Mobile|Mobile/i.test(agent)) return { label: "移动设备", mobile: true };
+  if (/iPad|Tablet/i.test(agent)) return { label: "平板设备", mobile: true };
+  if (/Windows/i.test(agent)) return { label: "Windows 电脑", mobile: false };
+  if (/Macintosh|Mac OS/i.test(agent)) return { label: "Mac 电脑", mobile: false };
+  if (/Linux/i.test(agent)) return { label: "Linux 电脑", mobile: false };
+  return { label: session.device_name?.slice(0, 40) || "未知设备", mobile: false };
+}
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -15,28 +28,48 @@ export function SettingsPage() {
   const [timezone, setTimezone] = useState("Asia/Shanghai");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<Session | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const loaded = useRef(false);
+  const messageTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!settings.data) return;
+    if (!settings.data || loaded.current) return;
+    loaded.current = true;
     setGestation(settings.data.default_gestation_days);
     setReminder(settings.data.reminder_days_before);
     setTimezone(settings.data.timezone);
   }, [settings.data]);
 
+  useEffect(() => () => {
+    if (messageTimer.current) window.clearTimeout(messageTimer.current);
+  }, []);
+
+  const dirty = Boolean(settings.data && (
+    gestation !== settings.data.default_gestation_days ||
+    reminder !== settings.data.reminder_days_before ||
+    timezone !== settings.data.timezone
+  ));
+
+  useEffect(() => {
+    if (!dirty) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
+
   const save = useMutation({
-    mutationFn: () =>
-      api.updateSettings({
-        default_gestation_days: gestation,
-        reminder_days_before: reminder,
-        timezone,
-      }),
+    mutationFn: () => api.updateSettings({ default_gestation_days: gestation, reminder_days_before: reminder, timezone }),
     onSuccess: () => {
       setError(null);
-      setMessage("设置已保存");
+      setMessage("设置已保存，新的提醒规则已生效");
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      window.setTimeout(() => setMessage(null), 2500);
+      if (messageTimer.current) window.clearTimeout(messageTimer.current);
+      messageTimer.current = window.setTimeout(() => setMessage(null), 3000);
     },
     onError: (err) => {
       setMessage(null);
@@ -47,90 +80,116 @@ export function SettingsPage() {
   const revoke = useMutation({
     mutationFn: (id: string) => api.revokeSession(id),
     onSuccess: () => {
+      setRevokeTarget(null);
+      setRevokeError(null);
+      setMessage("该设备已退出登录");
       void queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
+    onError: (err) => setRevokeError(err instanceof ApiError ? err.message : "退出设备失败"),
   });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (save.isPending) return;
     setError(null);
+    setMessage(null);
+    if (!Number.isInteger(gestation) || gestation < 1 || gestation > 365) {
+      setError("妊娠天数需要在 1–365 之间");
+      return;
+    }
+    if (!Number.isInteger(reminder) || reminder < 0 || reminder > 60) {
+      setError("提前提醒天数需要在 0–60 之间");
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat("zh-CN", { timeZone: timezone }).format();
+    } catch {
+      setError("时区格式无效，请输入有效的 IANA 时区，例如 Asia/Shanghai");
+      return;
+    }
     save.mutate();
   }
 
-  if (settings.isLoading) {
-    return (
-      <div className="flex justify-center py-16 text-emerald-700">
-        <Spinner className="h-8 w-8" />
-      </div>
-    );
-  }
+  if (settings.isLoading) return <PageLoading label="正在加载牧场设置" />;
+  if (settings.isError) return <ErrorState title="设置加载失败" description="为避免覆盖现有配置，请修复网络问题后重试。" onRetry={() => void settings.refetch()} />;
 
   return (
     <div className="space-y-4">
-      <PageHeader title="设置" subtitle="这些参数会应用到新建记录和首页提醒" />
+      <PageHeader eyebrow="PREFERENCES" title="设置" subtitle="这些参数会应用到新记录和首页提醒" />
 
       <form onSubmit={submit}>
         <Card className="space-y-4">
+          <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
+            <Settings2 className="h-4 w-4 text-brand-600" />
+            <h2 className="text-[15px] font-semibold text-stone-900">牧场规则</h2>
+          </div>
           <Field label="默认妊娠天数" required hint="新建配种记录时预填，不回写历史记录">
-            <Input
-              type="number"
-              min={1}
-              max={365}
-              value={gestation}
-              onChange={(event) => setGestation(Number(event.target.value))}
-            />
+            <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} disabled={save.isPending} />
           </Field>
           <Field label="提前提醒天数" required hint="首页显示未来多少天内的预产记录">
-            <Input
-              type="number"
-              min={0}
-              max={60}
-              value={reminder}
-              onChange={(event) => setReminder(Number(event.target.value))}
-            />
+            <Input type="number" min={0} max={60} value={reminder} onChange={(event) => setReminder(Number(event.target.value))} disabled={save.isPending} />
           </Field>
           <Field label="应用时区" required hint="用于判断“今天”和日期边界，例如 Asia/Shanghai">
-            <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+            <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} list="timezone-options" disabled={save.isPending} />
+            <datalist id="timezone-options">
+              <option value="Asia/Shanghai" />
+              <option value="Asia/Hong_Kong" />
+              <option value="Asia/Tokyo" />
+              <option value="UTC" />
+            </datalist>
           </Field>
           <ErrorNotice message={error} />
-          {message && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p>}
-          <Button type="submit" className="w-full" loading={save.isPending}>
-            保存设置
-          </Button>
+          {message && <p role="status" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800"><CheckCircle2 className="h-4 w-4" /> {message}</p>}
+          <Button type="submit" className="w-full" loading={save.isPending} disabled={!dirty}>保存设置</Button>
         </Card>
       </form>
 
       <Card>
-        <CardTitle>登录设备</CardTitle>
+        <CardTitle action={<Badge tone="slate">{sessions.data?.items.filter((session) => !session.revoked_at).length ?? 0} 个活跃设备</Badge>}>登录设备</CardTitle>
         {sessions.isLoading ? (
-          <Spinner />
+          <div className="space-y-3">{Array.from({ length: 2 }, (_, index) => <Skeleton key={index} className="h-16" />)}</div>
+        ) : sessions.isError ? (
+          <ErrorState title="设备列表加载失败" onRetry={() => void sessions.refetch()} />
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {sessions.data?.items.map((session) => (
-              <li key={session.id} className="flex items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-800">
-                    {session.device_name ? session.device_name.slice(0, 60) : "未知设备"}
-                    {session.current && <span className="ml-2 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">当前</span>}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">
-                    最近使用 {formatDateTime(session.last_used_at)} · {session.ip_address || "未知 IP"}
-                  </p>
-                </div>
-                {!session.current && !session.revoked_at && (
-                  <Button size="sm" variant="ghost" loading={revoke.isPending && revoke.variables === session.id} onClick={() => revoke.mutate(session.id)}>
-                    退出
-                  </Button>
-                )}
-              </li>
-            ))}
+          <ul className="divide-y divide-stone-100">
+            {sessions.data?.items.map((session) => {
+              const device = deviceLabel(session);
+              const Icon = device.mobile ? Smartphone : Laptop;
+              return (
+                <li key={session.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-50 text-stone-500 ring-1 ring-stone-100"><Icon className="h-[18px] w-[18px]" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-stone-800">
+                      {device.label}
+                      {session.current && <Badge tone="brand">当前设备</Badge>}
+                      {session.revoked_at && <Badge tone="slate">已退出</Badge>}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-stone-500">最近使用 {formatDateTime(session.last_used_at)} · {session.ip_address || "未知 IP"}</p>
+                  </div>
+                  {!session.current && !session.revoked_at && (
+                    <Button size="sm" variant="ghost" onClick={() => { setRevokeError(null); setRevokeTarget(session); }} aria-label={`退出${device.label}`}><LogOut className="h-4 w-4" /></Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
 
-      <p className="text-center text-xs text-slate-400">
-        修改默认妊娠天数只影响新建记录；已有记录的预产期保持不变。
-      </p>
+      <p className="text-center text-xs leading-5 text-stone-400">修改默认妊娠天数只影响新建记录；已有记录的预产期保持不变。</p>
+
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title="退出这台设备"
+        confirmText="确认退出"
+        destructive
+        loading={revoke.isPending}
+        error={revokeError ?? undefined}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
+      >
+        退出后，该设备需要重新输入账号密码才能访问牧场数据。
+      </ConfirmDialog>
     </div>
   );
 }

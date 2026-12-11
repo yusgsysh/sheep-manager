@@ -1,6 +1,9 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { CalendarDays, Home, List, Menu } from "lucide-react";
+import { useEffect } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { CalendarDays, Home, List, Menu, Settings2 } from "lucide-react";
+import { Brand } from "./Brand";
 import { cn } from "./ui";
+import { useAuth } from "../lib/auth";
 
 const items = [
   { to: "/", label: "今日", icon: Home, end: true },
@@ -9,14 +12,89 @@ const items = [
   { to: "/more", label: "更多", icon: Menu, end: false },
 ];
 
+const pageTitles: Record<string, string> = {
+  "/": "今日概览",
+  "/sheep": "羊群档案",
+  "/sheep/new": "添加羊只",
+  "/breeding": "配种记录",
+  "/breeding/new": "登记配种",
+  "/births": "生产记录",
+  "/birth/new": "登记生产",
+  "/calendar": "繁殖日历",
+  "/archive": "历史档案",
+  "/settings": "设置",
+  "/more": "更多",
+};
+
 export function Layout() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const title = pageTitles[pathname] ?? (pathname.includes("/edit") ? "编辑档案" : "档案详情");
+    document.title = `${title} · 牧记`;
+  }, [pathname]);
+
   return (
     <div className="min-h-full">
-      <main className="mx-auto w-full max-w-3xl px-4 pt-4 page-bottom-space">
-        <Outlet />
+      <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
+          <NavLink to="/" aria-label="牧记首页" className="rounded-xl">
+            <Brand />
+          </NavLink>
+
+          <nav className="hidden items-center gap-1 rounded-2xl border border-stone-200/80 bg-white/70 p-1 shadow-sm md:flex" aria-label="主导航">
+            {items.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors",
+                    isActive ? "bg-brand-700 text-white shadow-sm" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900",
+                  )
+                }
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <span className="flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-stone-500 ring-1 ring-stone-200/80">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+              牧场工作台
+            </span>
+          </div>
+
+          <NavLink
+            to="/settings"
+            className="hidden items-center gap-2 rounded-xl py-1.5 pl-2 pr-1 text-sm text-stone-500 transition hover:bg-white hover:text-stone-900 md:flex"
+            aria-label="打开设置"
+          >
+            <Settings2 className="h-4 w-4" />
+            <span className="max-w-20 truncate">{user?.username ?? "管理员"}</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+              {(user?.username ?? "管").slice(0, 1)}
+            </span>
+          </NavLink>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-4 pt-5 page-bottom-space sm:px-6 sm:pt-7 lg:px-8">
+        <div key={pathname} className="page-enter">
+          <Outlet />
+        </div>
       </main>
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-3xl grid-cols-4">
+
+      <nav
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 bg-white/92 shadow-[0_-8px_30px_-24px_rgba(30,57,47,0.4)] backdrop-blur-xl md:hidden"
+        aria-label="底部导航"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-1.5">
           {items.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -24,13 +102,19 @@ export function Layout() {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
-                  isActive ? "text-emerald-700" : "text-slate-500 hover:text-slate-800",
+                  "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors",
+                  isActive ? "text-brand-700" : "text-stone-400 hover:text-stone-700",
                 )
               }
             >
-              <Icon className="h-5 w-5" />
-              {label}
+              {({ isActive }) => (
+                <>
+                  <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", isActive && "bg-brand-100")}>
+                    <Icon className="h-[19px] w-[19px]" strokeWidth={isActive ? 2.3 : 1.8} />
+                  </span>
+                  {label}
+                </>
+              )}
             </NavLink>
           ))}
         </div>

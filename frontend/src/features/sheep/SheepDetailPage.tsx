@@ -4,9 +4,9 @@ import { ArrowLeft, Camera, Pencil, RefreshCcw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
-import type { BreedingSummary } from "../../lib/api/types";
+import type { BreedingSummary, SheepStatus } from "../../lib/api/types";
 import { useAuth } from "../../lib/auth";
-import { Button, Card, CardTitle, EmptyState, ErrorNotice, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from "../../components/ui";
+import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge, SheepStatusBadge, SexDot } from "../../components/StatusBadge";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -20,14 +20,14 @@ export function SheepDetailPage() {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [status, setStatus] = useState("sold");
+  const [status, setStatus] = useState<Exclude<SheepStatus, "active">>("sold");
   const [changedDate, setChangedDate] = useState(todayString());
   const [statusNotes, setStatusNotes] = useState("");
   const [force, setForce] = useState(false);
   const [blocking, setBlocking] = useState<BreedingSummary[]>([]);
   const [statusError, setStatusError] = useState<string | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["sheep", id],
     queryFn: () => api.getSheep(id!),
     enabled: Boolean(id),
@@ -38,6 +38,7 @@ export function SheepDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     void queryClient.invalidateQueries({ queryKey: ["breeding"] });
     void queryClient.invalidateQueries({ queryKey: ["birth"] });
+    void queryClient.invalidateQueries({ queryKey: ["calendar"] });
   };
 
   const upload = useMutation({
@@ -90,16 +91,9 @@ export function SheepDetailPage() {
     },
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex justify-center py-16 text-emerald-700">
-        <Spinner className="h-8 w-8" />
-      </div>
-    );
-  }
-  if (error || !data) {
-    return <EmptyState title="羊只不存在" description="可能已被删除或链接有误" />;
-  }
+  if (isLoading) return <PageLoading label="正在加载羊只档案" />;
+  if (isError) return <ErrorState title="羊只档案加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />;
+  if (!data) return <ErrorState title="羊只不存在" description="该档案可能已被移除，返回羊群查看其他记录。" />;
 
   const active = data.active_breeding;
   const currentPhoto = data.photos.find((photo) => photo.is_current) ?? null;
@@ -110,17 +104,11 @@ export function SheepDetailPage() {
         title={data.sheep_code}
         subtitle={data.name || "未命名"}
         back={
-          <Link to="/sheep" className="rounded-full p-2 text-slate-500 hover:bg-slate-100" aria-label="返回羊群">
+          <Link to="/sheep" className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="返回羊群">
             <ArrowLeft className="h-5 w-5" />
           </Link>
         }
-        action={
-          <Link to={`/sheep/${data.id}/edit`}>
-            <Button size="sm" variant="secondary">
-              <Pencil className="h-4 w-4" /> 编辑
-            </Button>
-          </Link>
-        }
+        action={<LinkButton to={`/sheep/${data.id}/edit`} size="sm" variant="secondary"><Pencil className="h-4 w-4" /> 编辑</LinkButton>}
       />
 
       <Card>
@@ -129,31 +117,31 @@ export function SheepDetailPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <SheepStatusBadge status={data.status} />
-              <span className="inline-flex items-center gap-1 text-sm text-slate-600">
+              <span className="inline-flex items-center gap-1 text-sm text-stone-600">
                 <SexDot sex={data.sex} /> {sexLabels[data.sex]}
               </span>
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               <div>
-                <dt className="text-xs text-slate-500">出生日期</dt>
-                <dd className="text-slate-800">{formatDate(data.birth_date)}</dd>
+                <dt className="text-xs text-stone-500">出生日期</dt>
+                <dd className="text-stone-800">{formatDate(data.birth_date)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">年龄</dt>
-                <dd className="text-slate-800">{ageLabel(data.birth_date)}</dd>
+                <dt className="text-xs text-stone-500">年龄</dt>
+                <dd className="text-stone-800">{ageLabel(data.birth_date)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">创建时间</dt>
-                <dd className="text-slate-800">{formatDate(data.created_at)}</dd>
+                <dt className="text-xs text-stone-500">创建时间</dt>
+                <dd className="text-stone-800">{formatDate(data.created_at)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">最近更新</dt>
-                <dd className="text-slate-800">{formatDate(data.updated_at)}</dd>
+                <dt className="text-xs text-stone-500">最近更新</dt>
+                <dd className="text-stone-800">{formatDate(data.updated_at)}</dd>
               </div>
             </dl>
           </div>
         </div>
-        {data.notes && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{data.notes}</p>}
+        {data.notes && <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">{data.notes}</p>}
 
         <div className="mt-3 flex flex-wrap gap-2">
           <input
@@ -188,33 +176,27 @@ export function SheepDetailPage() {
             </Button>
           )}
           {data.sex === "female" && data.status === "active" && (
-            <Link to={`/breeding/new?sheep_id=${data.id}`}>
-              <Button size="sm">登记配种</Button>
-            </Link>
+            <LinkButton to={`/breeding/new?sheep_id=${data.id}`} size="sm">登记配种</LinkButton>
           )}
         </div>
         <ErrorNotice message={photoError} />
       </Card>
 
       {active && (
-        <Card className="border-emerald-200">
+        <Card className="border-brand-200">
           <CardTitle>当前繁殖 / 预产</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <BreedingBadge status={active.status} />
             <DueBadge bucket={active.bucket} daysUntil={active.days_until} />
-            <span className="text-sm text-slate-600">预产 {formatDate(active.due_date)}</span>
+            <span className="text-sm text-stone-600">预产 {formatDate(active.due_date)}</span>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-stone-500">
             配种 {formatDate(active.mating_date)} · 妊娠 {active.gestation_days} 天
             {active.due_date_adjusted ? " · 已人工调整预产期" : ""}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link to={`/breeding/${active.id}`}>
-              <Button size="sm" variant="secondary">查看记录</Button>
-            </Link>
-            <Link to={`/birth/new?breeding_id=${active.id}`}>
-              <Button size="sm">登记生产</Button>
-            </Link>
+            <LinkButton to={`/breeding/${active.id}`} size="sm" variant="secondary">查看记录</LinkButton>
+            <LinkButton to={`/birth/new?breeding_id=${active.id}`} size="sm">登记生产</LinkButton>
           </div>
         </Card>
       )}
@@ -222,7 +204,7 @@ export function SheepDetailPage() {
       <Card>
         <CardTitle>照片历史</CardTitle>
         {data.photos.length === 0 ? (
-          <p className="text-sm text-slate-500">还没有照片。上传后可以在这里查看历史照片。</p>
+          <p className="text-sm text-stone-500">还没有照片。上传后可以在这里查看历史照片。</p>
         ) : (
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {data.photos.map((photo) => (
@@ -230,17 +212,17 @@ export function SheepDetailPage() {
                 <div className="relative">
                   <SheepPhoto photoId={photo.id} className="h-28 w-28 rounded-xl" />
                   {photo.is_current && (
-                    <span className="absolute left-1 top-1 rounded-full bg-emerald-700 px-1.5 py-0.5 text-[10px] text-white">
+                    <span className="absolute left-1 top-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-[10px] text-white">
                       当前
                     </span>
                   )}
                 </div>
-                <p className="mt-1 truncate text-[10px] text-slate-500">{formatDateTime(photo.uploaded_at)}</p>
+                <p className="mt-1 truncate text-[10px] text-stone-500">{formatDateTime(photo.uploaded_at)}</p>
                 <div className="mt-1 flex gap-1">
                   {!photo.is_current && (
                     <button
                       type="button"
-                      className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                      className="rounded-md p-1 text-stone-500 hover:bg-stone-100"
                       title="设为当前照片"
                       onClick={() => setCurrent.mutate(photo.id)}
                     >
@@ -263,20 +245,20 @@ export function SheepDetailPage() {
       </Card>
 
       <Card>
-        <CardTitle action={<Link to={`/breeding?sheep_id=${data.id}`} className="text-sm text-emerald-700">全部</Link>}>
+        <CardTitle action={<Link to={`/breeding?sheep_id=${data.id}`} className="text-sm text-brand-700">全部</Link>}>
           配种历史
         </CardTitle>
         {data.breeding_records.length === 0 ? (
-          <p className="text-sm text-slate-500">还没有配种记录。</p>
+          <p className="text-sm text-stone-500">还没有配种记录。</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {data.breeding_records.map((record) => (
               <li key={record.id} className="flex items-center justify-between gap-2 py-2.5">
                 <Link to={`/breeding/${record.id}`} className="min-w-0">
-                  <p className="text-sm font-medium text-slate-800">
+                  <p className="text-sm font-medium text-stone-800">
                     配种 {formatDate(record.mating_date)} · 预产 {formatDate(record.due_date)}
                   </p>
-                  <p className="text-xs text-slate-500">{breedingStatusLabels[record.status]}</p>
+                  <p className="text-xs text-stone-500">{breedingStatusLabels[record.status]}</p>
                 </Link>
                 <BreedingBadge status={record.status} />
               </li>
@@ -286,16 +268,16 @@ export function SheepDetailPage() {
       </Card>
 
       <Card>
-        <CardTitle action={<Link to={`/births?sheep_id=${data.id}`} className="text-sm text-emerald-700">全部</Link>}>
+        <CardTitle action={<Link to={`/births?sheep_id=${data.id}`} className="text-sm text-brand-700">全部</Link>}>
           生产历史
         </CardTitle>
         {data.birth_records.length === 0 ? (
-          <p className="text-sm text-slate-500">还没有生产记录。</p>
+          <p className="text-sm text-stone-500">还没有生产记录。</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {data.birth_records.map((record) => (
               <li key={record.id} className="py-2.5">
-                <Link to={`/births/${record.id}`} className="text-sm font-medium text-slate-800">
+                <Link to={`/births/${record.id}`} className="text-sm font-medium text-stone-800">
                   {formatDate(record.actual_birth_date)} · 产羔 {record.total_lambs} 只（存活 {record.live_lambs}）
                 </Link>
               </li>
@@ -307,22 +289,22 @@ export function SheepDetailPage() {
       <Card>
         <CardTitle>状态历史</CardTitle>
         {data.status_history.length === 0 ? (
-          <p className="text-sm text-slate-500">{`当前状态：${sheepStatusLabels[data.status]}`}</p>
+          <p className="text-sm text-stone-500">{`当前状态：${sheepStatusLabels[data.status]}`}</p>
         ) : (
           <ul className="space-y-2">
             {data.status_history.map((change, index) => (
-              <li key={`${change.changed_at}-${index}`} className="text-sm text-slate-700">
+              <li key={`${change.changed_at}-${index}`} className="text-sm text-stone-700">
                 {formatDate(change.changed_at)}：{sheepStatusLabels[change.previous_status as keyof typeof sheepStatusLabels] ?? change.previous_status}
                 {" → "}
                 {sheepStatusLabels[change.new_status as keyof typeof sheepStatusLabels] ?? change.new_status}
-                {change.notes && <span className="text-slate-500">（{change.notes}）</span>}
+                {change.notes && <span className="text-stone-500">（{change.notes}）</span>}
               </li>
             ))}
           </ul>
         )}
       </Card>
 
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-stone-400">
         操作人：{user?.username} · 编号创建后不可修改
       </p>
 
@@ -342,30 +324,31 @@ export function SheepDetailPage() {
         open={statusOpen}
         title="变更羊只状态"
         onClose={() => setStatusOpen(false)}
+        dismissible={!changeStatus.isPending}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setStatusOpen(false)} disabled={changeStatus.isPending}>
               取消
             </Button>
-            <Button variant="danger" size="sm" loading={changeStatus.isPending} onClick={() => changeStatus.mutate()}>
+            <Button variant="danger" size="sm" loading={changeStatus.isPending} disabled={!changedDate} onClick={() => changeStatus.mutate()}>
               确认变更
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-stone-600">
             变更后该羊只将不再作为在养羊只参与日常提醒，但历史档案、照片和繁殖记录都会保留。
           </p>
           <Field label="新状态" required>
-            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <Select value={status} onChange={(event) => setStatus(event.target.value as Exclude<SheepStatus, "active">)} disabled={changeStatus.isPending}>
               <option value="sold">已出售</option>
               <option value="deceased">已死亡</option>
               <option value="culled">已淘汰</option>
             </Select>
           </Field>
           <Field label="发生日期" required>
-            <Input type="date" max={todayString()} value={changedDate} onChange={(event) => setChangedDate(event.target.value)} />
+            <Input type="date" max={todayString()} value={changedDate} onChange={(event) => setChangedDate(event.target.value)} required disabled={changeStatus.isPending} />
           </Field>
           <Field label="原因 / 备注">
             <Textarea value={statusNotes} onChange={(event) => setStatusNotes(event.target.value)} />
