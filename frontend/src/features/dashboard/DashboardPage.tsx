@@ -168,7 +168,7 @@ export function DashboardPage() {
           <MiniStat label="本月预计" value={counts.month_expected} icon={Clock3} />
           <MiniStat label="本月生产" value={counts.month_births} icon={Baby} />
           <MiniStat label="累计产羔" value={counts.total_lambs} icon={Heart} />
-          <MiniStat label="平均每胎" value={counts.avg_lambs_per_birth} suffix="只" />
+          <MiniStat label="平均每胎" value={Number(counts.avg_lambs_per_birth.toFixed(1))} suffix="只" />
         </div>
       </Card>
 
