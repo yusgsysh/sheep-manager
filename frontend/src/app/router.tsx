@@ -42,7 +42,7 @@ export function AppRouter() {
   const { user, loading, setupRequired } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas text-brand-700">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-canvas text-brand-700">
         <Brand />
         <Spinner className="h-6 w-6" />
         <p className="text-xs text-stone-400">正在准备你的牧场工作台…</p>

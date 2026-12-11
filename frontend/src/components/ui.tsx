@@ -1,4 +1,5 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { ReactElement } from "react";
 import type {
   ButtonHTMLAttributes,
@@ -414,21 +415,21 @@ export function Modal({
   }, [open]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onMouseDown={(event) => {
+      onClick={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}
     >
       <div
         ref={dialogRef}
-        className="max-h-[92dvh] w-full overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:max-w-md sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:max-w-md sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-stone-100 px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold text-stone-900">{title}</h2>
           <button
             ref={closeRef}
@@ -441,10 +442,11 @@ export function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[65dvh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-stone-100 bg-stone-50/60 px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-stone-100 bg-stone-50/60 px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

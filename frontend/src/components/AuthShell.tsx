@@ -24,7 +24,7 @@ export function AuthShell({
   }, [title]);
 
   return (
-    <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.02fr_1fr]">
+    <div className="grid min-h-[100dvh] bg-canvas lg:grid-cols-[1.02fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-brand-900 px-10 py-9 text-white lg:flex lg:flex-col xl:px-16 xl:py-12">
         <div className="soft-grid absolute inset-0 opacity-60" aria-hidden="true" />
         <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-400/15 blur-3xl" aria-hidden="true" />
@@ -64,7 +64,7 @@ export function AuthShell({
         <p className="relative text-[11px] tracking-wide text-brand-100/45">SHEEP MANAGER · 让牧场管理回归简单</p>
       </aside>
 
-      <main className="flex min-h-screen flex-col px-5 py-7 sm:px-8 sm:py-10 lg:px-12">
+      <main className="flex min-h-[100dvh] flex-col px-5 py-7 sm:px-8 sm:py-10 lg:px-12">
         <div className="lg:hidden">
           <Brand />
         </div>
