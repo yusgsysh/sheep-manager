@@ -4,7 +4,7 @@ import { ArrowLeft, Camera, Pencil, RefreshCcw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
-import type { BreedingSummary, SheepStatus } from "../../lib/api/types";
+import type { BreedingSummary, SheepDetail, SheepStatus } from "../../lib/api/types";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { SheepPhoto } from "../../components/SheepPhoto";
@@ -42,7 +42,17 @@ export function SheepDetailPage() {
   };
 
   const upload = useMutation({
-    mutationFn: (file: File) => api.uploadPhoto(id!, file),
+    mutationFn: async (file: File) => {
+      const known = (queryClient.getQueryData<SheepDetail>(["sheep", id])?.photos ?? []).map((photo) => photo.id);
+      try {
+        return await api.uploadPhoto(id!, file);
+      } catch (err) {
+        // A lost response can hide a photo the server already stored.
+        const landed = await api.findUploadedPhoto(id!, file, known);
+        if (landed) return landed;
+        throw err;
+      }
+    },
     onSuccess: () => {
       setPhotoError(null);
       invalidate();

@@ -18,8 +18,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"log/slog"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"time"
@@ -96,7 +99,7 @@ func (s *Store) Middleware() gin.HandlerFunc {
 			return
 		}
 
-		hash := requestHash(c.Request.Method, c.Request.URL.RequestURI(), body)
+		hash := requestHash(c.Request.Method, c.Request.URL.RequestURI(), c.GetHeader("Content-Type"), body)
 		now := s.now().UTC()
 		owner := uuid.NewString()
 		claimed, replay, err := s.claim(c.Request.Context(), adminID, key, owner, c.Request.Method, c.Request.URL.RequestURI(), hash, now)
@@ -305,14 +308,52 @@ func (s *Store) release(ctx context.Context, adminID, key, owner string) error {
 // errKeyReused marks a key that was already used for another request.
 var errKeyReused = errors.New("idempotency key reused for a different request")
 
-func requestHash(method, path string, body []byte) string {
+func requestHash(method, path, contentType string, body []byte) string {
 	sum := sha256.New()
 	sum.Write([]byte(method))
 	sum.Write([]byte{0})
 	sum.Write([]byte(path))
 	sum.Write([]byte{0})
+	// Multipart bodies carry a random boundary, and clients rebuild the whole
+	// body on a retry. Hashing the raw bytes would make every retry of the same
+	// upload look like a different request and be rejected as a reused key, so
+	// multipart requests are fingerprinted part by part instead.
+	if mediaType, params, err := mime.ParseMediaType(contentType); err == nil && mediaType == "multipart/form-data" {
+		if boundary := params["boundary"]; boundary != "" && hashMultipartParts(sum, boundary, body) {
+			return hex.EncodeToString(sum.Sum(nil))
+		}
+	}
 	sum.Write(body)
 	return hex.EncodeToString(sum.Sum(nil))
+}
+
+// hashMultipartParts writes a boundary-independent fingerprint of the body: each
+// part contributes its form name, file name, and a digest of its content. It
+// reports false when the body cannot be parsed as multipart, so the caller can
+// fall back to hashing the raw bytes.
+func hashMultipartParts(sum hash.Hash, boundary string, body []byte) bool {
+	reader := multipart.NewReader(bytes.NewReader(body), boundary)
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			return true
+		}
+		if err != nil {
+			return false
+		}
+		content := sha256.New()
+		_, copyErr := io.Copy(content, part)
+		part.Close()
+		if copyErr != nil {
+			return false
+		}
+		sum.Write([]byte(part.FormName()))
+		sum.Write([]byte{0})
+		sum.Write([]byte(part.FileName()))
+		sum.Write([]byte{0})
+		sum.Write([]byte(hex.EncodeToString(content.Sum(nil))))
+		sum.Write([]byte{0})
+	}
 }
 
 // responseRecorder buffers the handler's response. The bytes are stored for

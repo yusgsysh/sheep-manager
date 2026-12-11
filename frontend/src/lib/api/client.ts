@@ -324,6 +324,23 @@ export function uploadPhoto(id: string, file: File): Promise<Photo> {
   return request<Photo>(`/sheep/${id}/photos`, { method: "POST", body: form });
 }
 
+/**
+ * Reports the photo already stored for this upload, if any. A slow upload can
+ * lose its response after the backend committed the photo (the server drops the
+ * connection, or the phone leaves the network), so the UI must check the stored
+ * photos before telling the user the upload failed.
+ */
+export async function findUploadedPhoto(id: string, file: File, knownPhotoIds: string[] = []): Promise<Photo | null> {
+  try {
+    const { items } = await listSheepPhotos(id);
+    const known = new Set(knownPhotoIds);
+    const landed = items.filter((photo) => !known.has(photo.id));
+    return landed.find((photo) => photo.original_name === file.name) ?? (knownPhotoIds.length === 0 ? landed[0] : undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function setCurrentPhoto(sheepId: string, photoId: string): Promise<void> {
   return request<void>(`/sheep/${sheepId}/photos/${photoId}/current`, { method: "POST" });
 }

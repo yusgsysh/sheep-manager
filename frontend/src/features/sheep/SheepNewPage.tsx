@@ -67,6 +67,13 @@ export function SheepNewPage() {
         await api.uploadPhoto(sheep.id, file);
         navigate(`/sheep/${sheep.id}`, { replace: true });
       } catch {
+        // The upload may have reached the server even though the response was
+        // lost, so only report a failure when no photo was actually stored.
+        if (await api.findUploadedPhoto(sheep.id, file)) {
+          void queryClient.invalidateQueries({ queryKey: ["sheep"] });
+          navigate(`/sheep/${sheep.id}`, { replace: true });
+          return;
+        }
         setCreated({ id: sheep.id, code: sheep.sheep_code });
         setWarning("羊只档案已创建，但照片上传失败。你可以重试上传，或稍后在详情页补充。");
       }
@@ -90,6 +97,10 @@ export function SheepNewPage() {
       await api.uploadPhoto(created.id, file);
       navigate(`/sheep/${created.id}`, { replace: true });
     } catch {
+      if (await api.findUploadedPhoto(created.id, file)) {
+        navigate(`/sheep/${created.id}`, { replace: true });
+        return;
+      }
       setWarning("照片仍未上传成功，请检查网络后再试，或稍后在详情页补充。");
     } finally {
       setUploading(false);

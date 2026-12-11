@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -252,7 +253,7 @@ func TestOwnedStaleKeyIsNotTakenOver(t *testing.T) {
 	}
 
 	store := New(f.db)
-	claimed, replay, err := store.claim(context.Background(), f.adminID, "key-1", "new-owner", http.MethodPost, "/things", requestHash(http.MethodPost, "/things", []byte(body)), time.Now().UTC())
+	claimed, replay, err := store.claim(context.Background(), f.adminID, "key-1", "new-owner", http.MethodPost, "/things", requestHash(http.MethodPost, "/things", "application/json", []byte(body)), time.Now().UTC())
 	if err != nil || claimed || replay != nil {
 		t.Fatalf("owned stale claim = %v, %v, %v", claimed, replay, err)
 	}
@@ -302,7 +303,7 @@ func (f *fixture) insertKey(t *testing.T, key, body string, createdAt time.Time)
 	_, err := f.db.Exec(
 		`INSERT INTO idempotency_keys (admin_user_id, key, method, path, request_hash, completed, created_at)
 		 VALUES (?, ?, 'POST', '/things', ?, 0, ?)`,
-		f.adminID, key, requestHash("POST", "/things", []byte(body)), createdAt.Unix(),
+		f.adminID, key, requestHash("POST", "/things", "application/json", []byte(body)), createdAt.Unix(),
 	)
 	if err != nil {
 		t.Fatalf("insert in-flight key: %v", err)
@@ -320,4 +321,46 @@ func errorCode(t *testing.T, payload []byte) string {
 		t.Fatalf("decode error envelope: %v", err)
 	}
 	return envelope.Error.Code
+}
+
+func multipartBody(t *testing.T, boundary, filename string, content []byte) (string, []byte) {
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if err := writer.SetBoundary(boundary); err != nil {
+		t.Fatal(err)
+	}
+	part, err := writer.CreateFormFile("photo", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return writer.FormDataContentType(), body.Bytes()
+}
+
+func TestRequestHashIgnoresMultipartBoundary(t *testing.T) {
+	firstType, firstBody := multipartBody(t, "boundary-one", "IMG_0108.HEIC", []byte("photo bytes"))
+	secondType, secondBody := multipartBody(t, "boundary-two", "IMG_0108.HEIC", []byte("photo bytes"))
+
+	if bytes.Equal(firstBody, secondBody) {
+		t.Fatal("test bodies should differ only by boundary")
+	}
+	first := requestHash("POST", "/api/v1/sheep/1/photos", firstType, firstBody)
+	second := requestHash("POST", "/api/v1/sheep/1/photos", secondType, secondBody)
+	if first != second {
+		t.Fatal("the same upload retried with a new boundary changed the request hash")
+	}
+
+	_, changed := multipartBody(t, "boundary-two", "IMG_0108.HEIC", []byte("different bytes"))
+	if requestHash("POST", "/api/v1/sheep/1/photos", secondType, changed) == first {
+		t.Fatal("uploading different content reused the request hash")
+	}
+	if requestHash("POST", "/api/v1/sheep/1/photos", "application/json", secondBody) == first {
+		t.Fatal("a non-multipart body reused the multipart request hash")
+	}
 }

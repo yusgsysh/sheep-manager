@@ -154,12 +154,18 @@ func (a *App) serveFrontend() {
 func (a *App) Run(ctx context.Context) error {
 	addr := a.cfg.Host + ":" + a.cfg.Port
 	server := &http.Server{
-		Addr:              addr,
-		Handler:           a.engine,
+		Addr:    addr,
+		Handler: a.engine,
+		// A photo upload over a slow mobile connection can take far longer than
+		// the request itself: the deadline covers reading the body, decoding
+		// HEIC, scaling and encoding the thumbnail, and writing the response.
+		// Timeouts must leave room for that whole flow, otherwise the server
+		// drops the connection after committing the upload and the client
+		// reports a failure for a photo that was actually stored.
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       120 * time.Second,
+		ReadTimeout:       2 * time.Minute,
+		WriteTimeout:      3 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
 	}
 	errCh := make(chan error, 1)
 	go func() {
