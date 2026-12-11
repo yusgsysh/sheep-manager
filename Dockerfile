@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN bun run build
 
 # Build a static Go binary.
-FROM golang:1.25-alpine AS api
+FROM golang:1.26-alpine AS api
 WORKDIR /src
 COPY backend/ ./
 RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
