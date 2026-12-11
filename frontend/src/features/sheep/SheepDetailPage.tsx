@@ -212,49 +212,6 @@ export function SheepDetailPage() {
       )}
 
       <Card>
-        <CardTitle>照片历史</CardTitle>
-        {data.photos.length === 0 ? (
-          <p className="text-sm text-stone-500">还没有照片。</p>
-        ) : (
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            {data.photos.map((photo) => (
-              <div key={photo.id} className="w-28 shrink-0">
-                <div className="relative">
-                  <SheepPhoto photoId={photo.id} className="h-28 w-28 rounded-xl" />
-                  {photo.is_current && (
-                    <span className="absolute left-1 top-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-[10px] text-white">
-                      当前
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 truncate text-[10px] text-stone-500">{formatDateTime(photo.uploaded_at)}</p>
-                <div className="mt-1 flex gap-1">
-                  {!photo.is_current && (
-                    <button
-                      type="button"
-                      className="rounded-md p-1 text-stone-500 hover:bg-stone-100"
-                      title="设为当前照片"
-                      onClick={() => setCurrent.mutate(photo.id)}
-                    >
-                      <RefreshCcw className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="rounded-md p-1 text-rose-600 hover:bg-rose-50"
-                    title="删除照片"
-                    onClick={() => setPendingDelete(photo.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <Card>
         <CardTitle action={<Link to={`/breeding?sheep_id=${data.id}`} className="text-sm text-brand-700">全部</Link>}>
           配种历史
         </CardTitle>
@@ -311,6 +268,49 @@ export function SheepDetailPage() {
               </li>
             ))}
           </ul>
+        )}
+      </Card>
+
+      <Card>
+        <CardTitle>照片历史</CardTitle>
+        {data.photos.length === 0 ? (
+          <p className="text-sm text-stone-500">还没有照片。</p>
+        ) : (
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {data.photos.map((photo) => (
+              <div key={photo.id} className="w-28 shrink-0">
+                <div className="relative">
+                  <SheepPhoto photoId={photo.id} className="h-28 w-28 rounded-xl" />
+                  {photo.is_current && (
+                    <span className="absolute left-1 top-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-[10px] text-white">
+                      当前
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 truncate text-[10px] text-stone-500">{formatDateTime(photo.uploaded_at)}</p>
+                <div className="mt-1 flex gap-1">
+                  {!photo.is_current && (
+                    <button
+                      type="button"
+                      className="rounded-md p-1 text-stone-500 hover:bg-stone-100"
+                      title="设为当前照片"
+                      onClick={() => setCurrent.mutate(photo.id)}
+                    >
+                      <RefreshCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="rounded-md p-1 text-rose-600 hover:bg-rose-50"
+                    title="删除照片"
+                    onClick={() => setPendingDelete(photo.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </Card>
 
