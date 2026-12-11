@@ -87,7 +87,7 @@ export function SheepEditPage() {
           <Field label="名称" error={fields.name} hint="可留空">
             <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：大花" maxLength={100} disabled={saving} />
           </Field>
-          <Field label="性别" required error={fields.sex} hint="修改性别不会改变已有繁殖记录">
+          <Field label="性别" required error={fields.sex} hint="不影响已有繁殖记录">
             <Select value={sex} onChange={(event) => setSex(event.target.value as Sex)} disabled={saving}>
               <option value="female">母羊</option>
               <option value="male">公羊</option>

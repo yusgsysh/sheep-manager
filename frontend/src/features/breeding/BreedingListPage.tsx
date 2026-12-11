@@ -91,7 +91,7 @@ export function BreedingListPage() {
       ) : items.length === 0 ? (
         <EmptyState
           title={status || sheepId ? "没有符合条件的配种记录" : "还没有配种记录"}
-          description={status || sheepId ? "调整筛选条件，查看其他繁殖记录。" : "选择一只在养母羊登记配种，系统会自动计算预产期。"}
+          description={status || sheepId ? undefined : "选择一只在养母羊登记，系统会自动计算预产期。"}
           action={<LinkButton to={sheepId ? `/breeding/new?sheep_id=${sheepId}` : "/breeding/new"} size="sm"><Plus className="h-4 w-4" /> 登记配种</LinkButton>}
         />
       ) : (

@@ -138,9 +138,9 @@ export function CalendarPage() {
           <Badge tone="slate">{events.length} 条</Badge>
         </div>
         {isError ? (
-          <p className="text-sm text-stone-500">日历数据暂不可用，请稍后重试。</p>
+          <p className="text-sm text-stone-500">请稍后重试。</p>
         ) : events.length === 0 ? (
-          <EmptyState compact icon={CalendarDays} title="这一天没有安排" description="暂无预产或生产记录，可以查看其他日期。" />
+          <EmptyState compact icon={CalendarDays} title="这一天没有安排" />
         ) : (
           <ul className="divide-y divide-stone-100">
             {events.map((event) => (

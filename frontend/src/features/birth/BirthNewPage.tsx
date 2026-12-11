@@ -114,7 +114,7 @@ export function BirthNewPage() {
       <PageHeader
         eyebrow="NEW BIRTH"
         title="登记生产"
-        subtitle="保存后自动建立存活羔羊档案，并完成配种记录"
+        subtitle="保存后自动建立存活羔羊档案"
         back={<Link to={breedingId ? `/breeding/${breedingId}` : "/births"} className="-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900" aria-label="返回"><ArrowLeft className="h-5 w-5" /></Link>}
       />
       <form onSubmit={submit} className="space-y-4">
@@ -209,7 +209,7 @@ export function BirthNewPage() {
 
         <ErrorNotice message={error} />
         <Button type="submit" className="w-full" loading={saving} disabled={!breedingId}>完成生产登记</Button>
-        <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-stone-400"><Baby className="h-3.5 w-3.5" /> 保存后仍可返回补建漏登记的存活羔羊</p>
+        <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-stone-400"><Baby className="h-3.5 w-3.5" /> 漏登记的羔羊可稍后补建</p>
       </form>
     </div>
   );

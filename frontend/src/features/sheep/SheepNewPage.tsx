@@ -75,7 +75,7 @@ export function SheepNewPage() {
           return;
         }
         setCreated({ id: sheep.id, code: sheep.sheep_code });
-        setWarning("羊只档案已创建，但照片上传失败。你可以重试上传，或稍后在详情页补充。");
+        setWarning("档案已创建，照片上传失败。可重试或稍后在详情页补充。");
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -101,7 +101,7 @@ export function SheepNewPage() {
         navigate(`/sheep/${created.id}`, { replace: true });
         return;
       }
-      setWarning("照片仍未上传成功，请检查网络后再试，或稍后在详情页补充。");
+      setWarning("照片仍未上传成功，可稍后在详情页补充。");
     } finally {
       setUploading(false);
     }
@@ -116,7 +116,7 @@ export function SheepNewPage() {
             <CheckCircle2 className="h-7 w-7" />
           </span>
           <h2 className="mt-4 text-lg font-semibold text-stone-900">档案创建成功</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">{warning ?? "现在可以继续完善照片和繁殖记录。"}</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">{warning ?? "可继续完善照片和繁殖记录。"}</p>
           <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
             {file && warning && <Button variant="secondary" loading={uploading} onClick={() => void retryUpload()}>重试上传照片</Button>}
             <LinkButton to={`/sheep/${created.id}`}>前往羊只档案 <ArrowRight className="h-4 w-4" /></LinkButton>
@@ -128,7 +128,7 @@ export function SheepNewPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="NEW SHEEP" title="新增羊只" subtitle="建立档案后，系统会自动分配唯一编号" />
+      <PageHeader eyebrow="NEW SHEEP" title="新增羊只" subtitle="保存后自动分配唯一编号" />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-5">
           <div className="flex items-center gap-4 rounded-2xl bg-stone-50/80 p-3.5">
@@ -141,7 +141,7 @@ export function SheepNewPage() {
                 拍照或选择照片
                 <input type="file" accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/heic,image/heif,image/png,image/webp,image/gif,image/bmp,image/tiff" className="hidden" onChange={pickFile} disabled={saving} />
               </label>
-              <p className="mt-2 text-[11px] leading-5 text-stone-500">可选。支持 JPG、HEIC、PNG、WebP 等格式，最大 8 MB。</p>
+              <p className="mt-2 text-[11px] leading-5 text-stone-500">可选。支持 JPG、HEIC、PNG、WebP，最大 8 MB。</p>
               {file && (
                 <button type="button" className="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-600 hover:underline" onClick={removeFile} disabled={saving}>
                   <Trash2 className="h-3 w-3" /> 移除照片
@@ -157,10 +157,10 @@ export function SheepNewPage() {
               <option value="unknown">未知</option>
             </Select>
           </Field>
-          <Field label="名称" error={fields.name} hint="可留空，之后随时可以补充">
+          <Field label="名称" error={fields.name} hint="可留空">
             <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：大花" maxLength={100} disabled={saving} />
           </Field>
-          <Field label="出生日期" error={fields.birth_date} hint="不确定可以留空">
+          <Field label="出生日期" error={fields.birth_date} hint="可留空">
             <Input type="date" max={todayString()} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} disabled={saving} />
           </Field>
           <Field label="备注">

@@ -84,7 +84,7 @@ export function BirthListPage() {
         <EmptyState
           icon={Baby}
           title={hasFilters ? "没有符合条件的生产记录" : "还没有生产记录"}
-          description={hasFilters ? "调整日期范围，查看其他生产记录。" : "从预产提醒或配种详情登记生产，系统会自动整理羔羊明细。"}
+          description={hasFilters ? undefined : "从预产提醒或配种详情登记生产。"}
           action={<LinkButton to="/birth/new" size="sm"><Plus className="h-4 w-4" /> 登记生产</LinkButton>}
         />
       ) : (

@@ -72,7 +72,7 @@ export function BreedingDetailPage() {
 
   if (isLoading) return <PageLoading label="正在加载配种记录" />;
   if (isError) return <ErrorState title="配种记录加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />;
-  if (!data) return <ErrorState title="配种记录不存在" description="该记录可能已被移除，返回列表查看其他记录。" />;
+  if (!data) return <ErrorState title="配种记录不存在" description="记录可能已被删除。" />;
 
   const active = data.status === "pending_confirmation" || data.status === "confirmed";
   const pending = data.status === "pending_confirmation";
@@ -220,7 +220,7 @@ export function BreedingDetailPage() {
         onClose={() => setAction(null)}
         onConfirm={() => confirm.mutate()}
       >
-        确认将该配种记录标记为「已确认怀孕」？确认后记录会进入正式预产统计，并继续产生预产提醒。
+        确认后进入正式预产统计，并继续产生提醒。
       </ConfirmDialog>
       <ConfirmDialog
         open={action === "not_pregnant"}
@@ -232,7 +232,7 @@ export function BreedingDetailPage() {
         onClose={() => setAction(null)}
         onConfirm={() => notPregnant.mutate()}
       >
-        确认本次配种未成功受孕？该记录将停止预产提醒，但会完整保留在历史中。
+        确认后停止预产提醒，记录仍保留在历史中。
       </ConfirmDialog>
       <ConfirmDialog
         open={action === "cancel"}
@@ -244,7 +244,7 @@ export function BreedingDetailPage() {
         onClose={() => setAction(null)}
         onConfirm={() => cancel.mutate()}
       >
-        确认取消本次配种记录？取消后不再参与预产提醒，历史记录仍会保留。
+        取消后不再参与预产提醒，记录仍保留。
       </ConfirmDialog>
 
       <Modal
@@ -268,10 +268,9 @@ export function BreedingDetailPage() {
           <Field label="新预产期" required error={adjustError ?? undefined}>
             <Input type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} required disabled={adjust.isPending} />
           </Field>
-          <Field label="调整原因" hint="建议填写，便于以后解释日期变化">
+          <Field label="调整原因" hint="选填，便于日后追溯">
             <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
           </Field>
-          <p className="text-xs text-stone-500">调整后首页提醒和日历会自动使用新日期。</p>
         </div>
       </Modal>
     </div>

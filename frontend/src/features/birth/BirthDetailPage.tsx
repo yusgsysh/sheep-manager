@@ -38,7 +38,7 @@ export function BirthDetailPage() {
 
   if (isLoading) return <PageLoading label="正在加载生产记录" />;
   if (isError) return <ErrorState title="生产记录加载失败" description={queryError instanceof Error ? queryError.message : undefined} onRetry={() => void refetch()} />;
-  if (!data) return <ErrorState title="生产记录不存在" description="该记录可能已被移除，返回列表查看其他记录。" />;
+  if (!data) return <ErrorState title="生产记录不存在" description="记录可能已被删除。" />;
 
   return (
     <div className="space-y-4">
@@ -139,7 +139,7 @@ export function BirthDetailPage() {
       >
         <div className="space-y-3">
           <p className="text-sm text-stone-600">
-            编号由系统自动生成，性别和出生日期将从本条生产记录带入。
+            编号自动生成，性别和出生日期取自本条记录。
           </p>
           <Field label="小羊名称" hint="可留空">
             <Input value={name} onChange={(event) => setName(event.target.value)} />

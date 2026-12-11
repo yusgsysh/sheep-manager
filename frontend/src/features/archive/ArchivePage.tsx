@@ -31,7 +31,7 @@ export function ArchivePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="FLOCK ARCHIVE" title="历史档案" subtitle="已离开羊群的羊只，所有历史记录仍然保留" />
+      <PageHeader eyebrow="FLOCK ARCHIVE" title="历史档案" subtitle="已离开羊群的羊只，历史记录仍保留" />
 
       <div className="flex gap-2">
         {tabs.map((tab) => (
@@ -54,7 +54,7 @@ export function ArchivePage() {
       ) : isError && !data ? (
         <ErrorState description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState icon={ArchiveIcon} title="暂无此类历史档案" description="在羊只详情页标记出售、死亡或淘汰后，记录会出现在这里。" action={<LinkButton to="/sheep" variant="secondary" size="sm">返回羊群</LinkButton>} />
+        <EmptyState icon={ArchiveIcon} title="暂无此类历史档案" description="在羊只详情页变更状态后，会出现在这里。" action={<LinkButton to="/sheep" variant="secondary" size="sm">返回羊群</LinkButton>} />
       ) : (
         <>
           <p className="px-1 text-xs text-stone-400">共 {total} 只羊</p>

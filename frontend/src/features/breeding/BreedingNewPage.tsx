@@ -79,13 +79,13 @@ export function BreedingNewPage() {
 
   if (sheep.isLoading || settings.isLoading || preset.isLoading) return <PageLoading label="正在准备配种登记" />;
   if (sheep.isError || settings.isError) {
-    return <ErrorState title="暂时无法加载登记所需数据" description="请检查网络后重试，避免使用默认设置误保存。" onRetry={() => { void sheep.refetch(); void settings.refetch(); }} />;
+    return <ErrorState title="暂时无法加载登记所需数据" description="请检查网络后重试。" onRetry={() => { void sheep.refetch(); void settings.refetch(); }} />;
   }
 
   if (created) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow="BREEDING RECORDS" title="配种记录已创建" subtitle="请检查以下提示" />
+        <PageHeader eyebrow="BREEDING RECORDS" title="配种记录已创建" />
         <Card className="border-amber-200 bg-amber-50/70">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><CircleAlert className="h-5 w-5" /></span>
@@ -113,7 +113,7 @@ export function BreedingNewPage() {
       <PageHeader
         eyebrow="NEW BREEDING"
         title="登记配种"
-        subtitle="保存后自动计算预产期，并进入待确认状态"
+        subtitle="保存后自动计算预产期，进入待确认状态"
         back={<Link to="/breeding" className="-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900" aria-label="返回"><ArrowLeft className="h-5 w-5" /></Link>}
       />
       <form onSubmit={submit} className="space-y-4">
@@ -132,7 +132,7 @@ export function BreedingNewPage() {
           <Field label="配种日期" required error={fields.mating_date}>
             <Input type="date" max={todayString()} value={matingDate} onChange={(event) => setMatingDate(event.target.value)} required disabled={saving} />
           </Field>
-          <Field label="妊娠天数" required error={fields.gestation_days} hint="默认读取设置中的妊娠天数">
+          <Field label="妊娠天数" required error={fields.gestation_days} hint="默认来自设置">
             <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} required disabled={saving} />
           </Field>
           <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3.5 py-3 text-sm ring-1 ring-inset ring-brand-100">
@@ -145,7 +145,6 @@ export function BreedingNewPage() {
         </Card>
         <ErrorNotice message={error} />
         <Button type="submit" className="w-full" loading={saving} disabled={!sheepId}>保存配种记录</Button>
-        <p className="text-center text-[11px] text-stone-400">最终预产期由服务器按牧场设置计算</p>
       </form>
     </div>
   );

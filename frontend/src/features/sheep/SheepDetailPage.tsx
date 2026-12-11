@@ -94,7 +94,7 @@ export function SheepDetailPage() {
       if (err instanceof ApiError && err.code === "active_breeding_records") {
         const details = err.details as { records?: BreedingSummary[] } | undefined;
         setBlocking(details?.records ?? []);
-        setStatusError("该羊只仍有未完成的配种记录。请先处理这些记录，或勾选强制变更。");
+        setStatusError("仍有未完成的配种记录，请先处理或勾选强制变更。");
         return;
       }
       setStatusError(err instanceof ApiError ? err.message : "状态变更失败");
@@ -103,7 +103,7 @@ export function SheepDetailPage() {
 
   if (isLoading) return <PageLoading label="正在加载羊只档案" />;
   if (isError) return <ErrorState title="羊只档案加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />;
-  if (!data) return <ErrorState title="羊只不存在" description="该档案可能已被移除，返回羊群查看其他记录。" />;
+  if (!data) return <ErrorState title="羊只不存在" description="档案可能已被删除。" />;
 
   const active = data.active_breeding;
   const currentPhoto = data.photos.find((photo) => photo.is_current) ?? null;
@@ -214,7 +214,7 @@ export function SheepDetailPage() {
       <Card>
         <CardTitle>照片历史</CardTitle>
         {data.photos.length === 0 ? (
-          <p className="text-sm text-stone-500">还没有照片。上传后可以在这里查看历史照片。</p>
+          <p className="text-sm text-stone-500">还没有照片。</p>
         ) : (
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {data.photos.map((photo) => (
@@ -327,7 +327,7 @@ export function SheepDetailPage() {
         onClose={() => setPendingDelete(null)}
         onConfirm={() => pendingDelete && removePhoto.mutate(pendingDelete)}
       >
-        确认删除这张照片？文件将从服务器移除，操作无法撤销。
+        确认删除这张照片？删除后无法恢复。
       </ConfirmDialog>
 
       <Modal
@@ -348,7 +348,7 @@ export function SheepDetailPage() {
       >
         <div className="space-y-3">
           <p className="text-sm text-stone-600">
-            变更后该羊只将不再作为在养羊只参与日常提醒，但历史档案、照片和繁殖记录都会保留。
+            变更后不再参与日常提醒，历史档案、照片和繁殖记录仍会保留。
           </p>
           <Field label="新状态" required>
             <Select value={status} onChange={(event) => setStatus(event.target.value as Exclude<SheepStatus, "active">)} disabled={changeStatus.isPending}>
@@ -376,7 +376,7 @@ export function SheepDetailPage() {
               </ul>
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} />
-                我知道这些记录仍会保留，仍然变更状态
+                记录仍会保留，仍然变更
               </label>
             </div>
           )}

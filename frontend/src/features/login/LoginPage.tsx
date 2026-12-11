@@ -37,7 +37,7 @@ export function LoginPage() {
   return (
     <AuthShell
       title="欢迎回来"
-      subtitle="登录你的牧场工作台，继续今天的照料。"
+      subtitle="登录牧场工作台。"
       footer="自托管 · 数据保存在你自己的服务器上"
     >
       <form onSubmit={submit} className="space-y-4">

@@ -55,7 +55,7 @@ export function DashboardPage() {
       <EmptyState
         icon={CircleAlert}
         title="首页数据加载失败"
-        description="网络似乎开了小差，请稍后重试。"
+        description="请稍后重试。"
         action={<Button variant="secondary" onClick={() => void refetch()}>重新加载</Button>}
       />
     );
@@ -118,7 +118,6 @@ export function DashboardPage() {
             compact
             icon={Sparkles}
             title="近期生产安排很从容"
-            description="目前没有逾期或临近预产的记录，打开日历可查看后续安排。"
             action={<Link to="/calendar" className="text-sm font-medium text-brand-700 hover:underline">查看繁殖日历</Link>}
           />
         </Card>
@@ -139,7 +138,7 @@ export function DashboardPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-brand-600 ring-1 ring-brand-100">
               <Check className="h-4 w-4" />
             </span>
-            <p className="text-sm text-stone-600">所有配种记录都已处理，没有待确认事项。</p>
+            <p className="text-sm text-stone-600">全部处理完毕。</p>
           </div>
         ) : (
           <ul className="divide-y divide-stone-100">
@@ -182,7 +181,7 @@ export function DashboardPage() {
         onClose={closeConfirm}
         onConfirm={() => confirmTarget && confirm.mutate(confirmTarget)}
       >
-        确认后，该配种记录将进入正式预产统计，并继续产生预产提醒。
+        确认后将进入正式预产统计，并继续产生提醒。
       </ConfirmDialog>
     </div>
   );

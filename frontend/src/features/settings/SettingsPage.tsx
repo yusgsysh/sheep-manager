@@ -64,7 +64,7 @@ export function SettingsPage() {
     mutationFn: () => api.updateSettings({ default_gestation_days: gestation, reminder_days_before: reminder, timezone }),
     onSuccess: () => {
       setError(null);
-      setMessage("设置已保存，新的提醒规则已生效");
+      setMessage("设置已保存");
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["calendar"] });
@@ -111,11 +111,11 @@ export function SettingsPage() {
   }
 
   if (settings.isLoading) return <PageLoading label="正在加载牧场设置" />;
-  if (settings.isError) return <ErrorState title="设置加载失败" description="为避免覆盖现有配置，请修复网络问题后重试。" onRetry={() => void settings.refetch()} />;
+  if (settings.isError) return <ErrorState title="设置加载失败" description="请检查网络后重试。" onRetry={() => void settings.refetch()} />;
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="PREFERENCES" title="设置" subtitle="这些参数会应用到新记录和首页提醒" />
+      <PageHeader eyebrow="PREFERENCES" title="设置" subtitle="应用到新记录和首页提醒" />
 
       <form onSubmit={submit}>
         <Card className="space-y-4">
@@ -123,13 +123,13 @@ export function SettingsPage() {
             <Settings2 className="h-4 w-4 text-brand-600" />
             <h2 className="text-[15px] font-semibold text-stone-900">牧场规则</h2>
           </div>
-          <Field label="默认妊娠天数" required hint="新建配种记录时预填，不回写历史记录">
+          <Field label="默认妊娠天数" required hint="仅用于新建配种记录">
             <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} disabled={save.isPending} />
           </Field>
-          <Field label="提前提醒天数" required hint="首页显示未来多少天内的预产记录">
+          <Field label="提前提醒天数" required hint="首页预产提醒的范围">
             <Input type="number" min={0} max={60} value={reminder} onChange={(event) => setReminder(Number(event.target.value))} disabled={save.isPending} />
           </Field>
-          <Field label="应用时区" required hint="用于判断“今天”和日期边界，例如 Asia/Shanghai">
+          <Field label="应用时区" required hint="决定“今天”的时区，如 Asia/Shanghai">
             <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} list="timezone-options" disabled={save.isPending} />
             <datalist id="timezone-options">
               <option value="Asia/Shanghai" />
@@ -176,8 +176,6 @@ export function SettingsPage() {
         )}
       </Card>
 
-      <p className="text-center text-xs leading-5 text-stone-400">修改默认妊娠天数只影响新建记录；已有记录的预产期保持不变。</p>
-
       <ConfirmDialog
         open={revokeTarget !== null}
         title="退出这台设备"
@@ -188,7 +186,7 @@ export function SettingsPage() {
         onClose={() => setRevokeTarget(null)}
         onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
       >
-        退出后，该设备需要重新输入账号密码才能访问牧场数据。
+        该设备需重新登录后才能访问数据。
       </ConfirmDialog>
     </div>
   );
