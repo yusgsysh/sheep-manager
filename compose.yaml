@@ -1,7 +1,7 @@
 services:
   sheep-manager:
     build: .
-    image: sheep-manager:latest
+    image: ghcr.io/yusgsysh/sheep-manager:latest
     container_name: sheep-manager
     restart: unless-stopped
     env_file:

@@ -35,7 +35,20 @@
 ```bash
 cp .env.example .env
 # 修改 .env 中的 AUTH_TOKEN_SECRET、ADMIN_PASSWORD
+
+# 使用 CI 构建并推送到 GHCR 的镜像
+docker compose pull
+docker compose up -d
+
+# 或者本地构建
 docker compose up -d --build
+```
+
+CI 在 `main` 分支构建并推送镜像：
+
+```text
+ghcr.io/yusgsysh/sheep-manager:latest
+ghcr.io/yusgsysh/sheep-manager:<commit-sha>
 ```
 
 打开 `http://服务器地址:8080`，使用 `.env` 中的管理员账号登录。数据库和照片保存在 Docker 命名卷 `sheep-manager-data` 中。
