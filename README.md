@@ -38,21 +38,30 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-打开 `http://服务器地址:8080`，使用 `.env` 中的管理员账号登录。数据库和照片保存在 `./data`。
+打开 `http://服务器地址:8080`，使用 `.env` 中的管理员账号登录。数据库和照片保存在 Docker 命名卷 `sheep-manager-data` 中。
+
+```bash
+# 备份命名卷中的数据（示例）
+docker run --rm -v sheep-manager_sheep-manager-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/sheep-backup.tar.gz -C /data .
+```
 
 > 生产环境请通过反向代理启用 HTTPS，并设置 `AUTH_SECURE_COOKIES=true`。
+> 若改用宿主机目录挂载（`./data:/data`），请先创建目录并让容器用户可写。
 
 ## 本地开发
 
-前置工具：Go 1.25+、Bun、`gofmt`。
+前置工具：Go 1.26+、Bun、`gofmt`。
 
 ```bash
 # 后端
 cd backend
-go mod tidy
 go generate ./ent        # 生成 ent 代码（首次必须执行）
-cp ../.env.example ../.env
-# 本地运行时把 DATABASE_DSN / STORAGE_LOCAL_PATH 指到 ./data
+go mod tidy
+
+set -a; source ../.env; set +a
+export DATABASE_DSN="file:./data/sheep-manager.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"
+export STORAGE_LOCAL_PATH="./data/uploads"
 go run ./cmd/server
 
 # 前端（另一个终端）
@@ -60,6 +69,8 @@ cd frontend
 bun install
 bun run dev              # http://localhost:5173，/api 代理到 :8080
 ```
+
+`.env` 只被 Docker Compose 自动读取；本地运行需要如上 `source` 并覆盖数据路径。
 
 生产构建：
 

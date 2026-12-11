@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
+import { useState } from "react";
 import * as api from "../../lib/api/client";
 import type { Reminder } from "../../lib/api/types";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, CardTitle, EmptyState, PageHeader, Spinner } from "../../components/ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
 import { dueLabel, formatDate, weekdayLabel } from "../../lib/format";
@@ -12,10 +14,12 @@ import { dueLabel, formatDate, weekdayLabel } from "../../lib/format";
 export function DashboardPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboardSummary });
   const confirm = useMutation({
     mutationFn: (id: string) => api.confirmBreeding(id),
     onSuccess: () => {
+      setConfirmTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["breeding"] });
     },
@@ -75,7 +79,7 @@ export function DashboardPage() {
         items={reminders.overdue}
         tone="rose"
         empty="没有逾期未生产的母羊"
-        onConfirm={(id) => confirm.mutate(id)}
+        onConfirm={(id: string) => setConfirmTarget(id)}
         confirmingId={confirm.isPending ? confirm.variables : undefined}
       />
       <ReminderSection
@@ -83,7 +87,7 @@ export function DashboardPage() {
         items={reminders.today}
         tone="amber"
         empty="今天没有预产记录"
-        onConfirm={(id) => confirm.mutate(id)}
+        onConfirm={(id: string) => setConfirmTarget(id)}
         confirmingId={confirm.isPending ? confirm.variables : undefined}
       />
       <ReminderSection
@@ -91,7 +95,7 @@ export function DashboardPage() {
         items={reminders.upcoming}
         tone="sky"
         empty="近期没有预产计划"
-        onConfirm={(id) => confirm.mutate(id)}
+        onConfirm={(id: string) => setConfirmTarget(id)}
         confirmingId={confirm.isPending ? confirm.variables : undefined}
       />
 
@@ -118,7 +122,7 @@ export function DashboardPage() {
                   size="sm"
                   variant="secondary"
                   loading={confirm.isPending && confirm.variables === item.breeding_id}
-                  onClick={() => confirm.mutate(item.breeding_id)}
+                  onClick={() => setConfirmTarget(item.breeding_id)}
                 >
                   确认怀孕
                 </Button>
@@ -140,6 +144,17 @@ export function DashboardPage() {
         <MiniStat label="本月生产" value={counts.month_births} />
         <MiniStat label="累计产羔" value={counts.total_lambs} />
       </div>
+
+      <ConfirmDialog
+        open={confirmTarget !== null}
+        title="确认怀孕"
+        confirmText="确认怀孕"
+        loading={confirm.isPending}
+        onClose={() => setConfirmTarget(null)}
+        onConfirm={() => confirmTarget && confirm.mutate(confirmTarget)}
+      >
+        确认将该配种记录标记为「已确认怀孕」？确认后记录会进入正式预产统计，并继续产生预产提醒。
+      </ConfirmDialog>
     </div>
   );
 }

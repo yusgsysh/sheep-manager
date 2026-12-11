@@ -14,9 +14,15 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ./data:/data
+      - sheep-manager-data:/data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 30s
       timeout: 3s
       retries: 3
+
+volumes:
+  sheep-manager-data:
+    # Named volume so the image's /data ownership is preserved.
+    # To use a host directory instead, replace the mount above with
+    # ./data:/data and pre-create it with the container user's ownership.
