@@ -1,6 +1,6 @@
 module github.com/yusgsysh/sheep-manager/backend
 
-go 1.26
+go 1.27
 
 require (
 	entgo.io/ent v0.14.6

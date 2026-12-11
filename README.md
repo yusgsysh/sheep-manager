@@ -57,7 +57,7 @@ docker compose start
 
 ## 本地开发
 
-前置工具：Go 1.26+、Bun、`gofmt`。
+前置工具：Go 1.27+、Bun、`gofmt`。
 
 ```bash
 # 后端
