@@ -82,8 +82,13 @@ export function SheepListPage() {
       />
 
       <div className="flex gap-2">
+        <div className="w-28 shrink-0">
+          <Select value={sex} onChange={(event) => update("sex", event.target.value)} aria-label="按性别筛选">
+            {sexOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </div>
         <form
-          className="relative flex-1"
+          className="relative min-w-0 flex-1"
           onSubmit={(event) => {
             event.preventDefault();
             update("q", search.trim());
@@ -100,9 +105,6 @@ export function SheepListPage() {
             onChange={(event) => setSearch(event.target.value)}
           />
         </form>
-        <Select className="w-28" value={sex} onChange={(event) => update("sex", event.target.value)} aria-label="按性别筛选">
-          {sexOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </Select>
       </div>
 
       {isLoading ? (
