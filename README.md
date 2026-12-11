@@ -44,6 +44,12 @@ docker compose up -d --build
 # 备份命名卷中的数据（示例）
 docker run --rm -v sheep-manager_sheep-manager-data:/data -v "$PWD":/backup alpine \
   tar czf /backup/sheep-backup.tar.gz -C /data .
+
+# 恢复：先停止容器，再把备份解压回同一个卷
+docker compose stop
+docker run --rm -v sheep-manager_sheep-manager-data:/data -v "$PWD":/backup alpine \
+  tar xzf /backup/sheep-backup.tar.gz -C /data
+docker compose start
 ```
 
 > 生产环境请通过反向代理启用 HTTPS，并设置 `AUTH_SECURE_COOKIES=true`。
