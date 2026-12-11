@@ -31,6 +31,13 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Resolve modules
         run: go mod tidy
+      - name: Documentation budget
+        run: go run ./cmd/doccheck
+      - name: Generated ent code is current
+        run: |
+          set -euo pipefail
+          go generate ./ent
+          git diff --exit-code -- ent
       - name: Formatting
         run: |
           set -euo pipefail
@@ -68,6 +75,8 @@ jobs:
             ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
       - name: Type check and build
         run: bun run build
 
