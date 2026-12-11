@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Baby, CalendarDays, ChevronRight, LogOut, Settings, Sheet, Archive, Users } from "lucide-react";
+import { Baby, CalendarDays, ChevronRight, Info, LogOut, Settings, Archive, Users } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, PageHeader } from "../../components/ui";
 
@@ -40,7 +40,7 @@ export function MorePage() {
       </Card>
 
       <Card className="flex items-center gap-3">
-        <Sheet className="h-5 w-5 text-slate-400" />
+        <Info className="h-5 w-5 text-slate-400" />
         <div className="flex-1 text-sm text-slate-600">
           <p className="font-medium text-slate-800">Sheep Manager V0.1</p>
           <p className="text-xs">自托管 · SQLite · 照片保存在服务器本地</p>
