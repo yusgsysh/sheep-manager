@@ -17,6 +17,7 @@ MODE=rootless
 DATA_DIR=
 UNINSTALL=0
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+TEMPLATE=$SCRIPT_DIR/../.env.example
 
 bold() { [[ -t 1 ]] && printf '\033[1m%s\033[0m\n' "$*" || printf '%s\n' "$*"; }
 log() { printf '  %s\n' "$*"; }
@@ -117,7 +118,11 @@ if ((UNINSTALL)); then
 	log "已移除单元文件: $UNIT_FILE"
 	log "已保留配置: $ENV_FILE"
 	log "已保留数据卷: $VOLUME"
-	log "如需删除数据: podman volume rm $VOLUME"
+	if [[ $MODE == root ]] && ((EUID != 0)); then
+		log "如需删除数据: sudo podman volume rm $VOLUME"
+	else
+		log "如需删除数据: podman volume rm $VOLUME"
+	fi
 	exit 0
 fi
 
@@ -165,13 +170,16 @@ env_has() { # env_has PATTERN
 	as_root grep -q "$1" "$ENV_FILE" 2>/dev/null
 }
 
+env_value() { # env_value KEY — read a value without exposing the rest of the file
+	as_root sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | head -n1
+}
+
 # --- configuration -----------------------------------------------------------
 if [[ ! -f $ENV_FILE ]]; then
 	bold "生成配置文件 $ENV_FILE"
-	template=$SCRIPT_DIR/../.env.example
-	[[ -f $template ]] || die "缺少 .env.example: $template"
+	[[ -f $TEMPLATE ]] || die "缺少 .env.example: $TEMPLATE"
 
-	cp "$template" "$workdir/env"
+	cp "$TEMPLATE" "$workdir/env"
 	set_kv "$workdir/env" AUTH_TOKEN_SECRET "$(rand_secret)"
 	set_kv "$workdir/env" ADMIN_PASSWORD ""
 	as_root install -D -m 600 "$workdir/env" "$ENV_FILE"
@@ -179,12 +187,25 @@ if [[ ! -f $ENV_FILE ]]; then
 else
 	bold "沿用已有配置 $ENV_FILE"
 	as_root chmod 600 "$ENV_FILE"
-	if env_has '^AUTH_TOKEN_SECRET=$'; then
-		warn "AUTH_TOKEN_SECRET 为空，请设置后重启服务"
-	fi
 	if env_has '^ADMIN_PASSWORD=replace-with-a-strong-password'; then
-		warn "ADMIN_PASSWORD 仍是示例值，建议修改后重启服务"
+		warn "ADMIN_PASSWORD 仍是旧示例值，容易被人猜到。若尚未创建管理员，请清空它以使用初始化页面；否则请改成强密码并重启服务"
 	fi
+fi
+
+# Fail fast instead of waiting for the container to crash on a bad secret.
+secret=$(env_value AUTH_TOKEN_SECRET || true)
+if ((${#secret} < 32)); then
+	die "AUTH_TOKEN_SECRET 缺失或不足 32 个字符，请修改 $ENV_FILE 后重新运行（生成: openssl rand -base64 48）"
+fi
+if [[ -f $TEMPLATE ]]; then
+	example_secret=$(sed -n 's/^AUTH_TOKEN_SECRET=//p' "$TEMPLATE" | head -n1)
+	if [[ -n $example_secret && $secret == "$example_secret" ]]; then
+		warn "AUTH_TOKEN_SECRET 仍是 .env.example 中的公开示例值，建议替换为: openssl rand -base64 48"
+	fi
+fi
+admin_password=$(env_value ADMIN_PASSWORD || true)
+if [[ -n $admin_password ]] && ((${#admin_password} < 8)); then
+	die "ADMIN_PASSWORD 至少需要 8 个字符，请修改 $ENV_FILE 后重新运行（或清空以使用初始化页面）"
 fi
 
 # --- install unit ------------------------------------------------------------
@@ -249,6 +270,25 @@ else
 	warn "未找到 curl/wget，跳过健康检查"
 fi
 
+# --- first-run status --------------------------------------------------------
+setup_known=0
+setup_required=0
+if ((healthy)); then
+	response=
+	if command -v curl >/dev/null; then
+		response=$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/v1/auth/setup" 2>/dev/null || true)
+	elif command -v wget >/dev/null; then
+		response=$(wget -qO- --timeout=2 "http://127.0.0.1:$PORT/api/v1/auth/setup" 2>/dev/null || true)
+	fi
+	if [[ -n $response ]]; then
+		setup_known=1
+		response=${response//[[:space:]]/}
+		if [[ $response == *'"required":true'* ]]; then
+			setup_required=1
+		fi
+	fi
+fi
+
 # --- summary -----------------------------------------------------------------
 host_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
 host_ip=${host_ip:-<服务器地址>}
@@ -260,7 +300,15 @@ log "访问地址: http://$host_ip:$PORT"
 log "单元文件: $UNIT_FILE"
 log "配置文件: $ENV_FILE"
 log "数据卷:   $VOLUME"
-log "管理员:   首次打开页面时设置"
+if ((setup_known)); then
+	if ((setup_required)); then
+		log "管理员:   尚未初始化，打开页面完成创建"
+	else
+		log "管理员:   已初始化"
+	fi
+else
+	log "管理员:   首次打开页面时设置"
+fi
 printf '\n'
 log "常用命令:"
 log "  $SYSTEMCTL_HINT status $NAME"
