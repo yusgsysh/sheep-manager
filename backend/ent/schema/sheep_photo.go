@@ -27,6 +27,11 @@ func (SheepPhoto) Fields() []ent.Field {
 		field.Bool("is_current").Default(false),
 		field.Text("notes").Optional(),
 		field.Time("uploaded_at"),
+		field.String("thumbnail_key").MaxLen(500).Optional(),
+		field.String("thumbnail_mime_type").MaxLen(100).Optional(),
+		field.Int64("thumbnail_file_size").Optional(),
+		field.Int("thumbnail_width").Optional(),
+		field.Int("thumbnail_height").Optional(),
 	}
 }
 

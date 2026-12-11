@@ -40,15 +40,18 @@ type SheepDetail struct {
 
 // Photo is one uploaded sheep photo.
 type Photo struct {
-	ID           string    `json:"id"`
-	SheepID      string    `json:"sheep_id"`
-	URL          string    `json:"url"`
-	OriginalName string    `json:"original_name,omitempty"`
-	MimeType     string    `json:"mime_type"`
-	FileSize     int64     `json:"file_size"`
-	IsCurrent    bool      `json:"is_current"`
-	Notes        string    `json:"notes,omitempty"`
-	UploadedAt   time.Time `json:"uploaded_at"`
+	ID              string    `json:"id"`
+	SheepID         string    `json:"sheep_id"`
+	URL             string    `json:"url"`
+	ThumbnailURL    string    `json:"thumbnail_url"`
+	OriginalName    string    `json:"original_name,omitempty"`
+	MimeType        string    `json:"mime_type"`
+	FileSize        int64     `json:"file_size"`
+	ThumbnailWidth  int       `json:"thumbnail_width,omitempty"`
+	ThumbnailHeight int       `json:"thumbnail_height,omitempty"`
+	IsCurrent       bool      `json:"is_current"`
+	Notes           string    `json:"notes,omitempty"`
+	UploadedAt      time.Time `json:"uploaded_at"`
 }
 
 // BreedingSummary is one mating record.

@@ -70,6 +70,8 @@ jobs:
         run: bun install
       - name: Type check
         run: bun run check
+      - name: Unit tests
+        run: bun run test
       - name: Build
         run: bun run build
 

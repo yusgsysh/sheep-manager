@@ -564,15 +564,18 @@ func toSheepRef(row *ent.Sheep, photoID *string) *api.SheepRef {
 
 func toPhoto(row *ent.SheepPhoto) api.Photo {
 	return api.Photo{
-		ID:           row.ID.String(),
-		SheepID:      row.SheepID.String(),
-		URL:          "/api/v1/photos/" + row.ID.String(),
-		OriginalName: row.OriginalName,
-		MimeType:     row.MimeType,
-		FileSize:     row.FileSize,
-		IsCurrent:    row.IsCurrent,
-		Notes:        row.Notes,
-		UploadedAt:   row.UploadedAt.UTC(),
+		ID:              row.ID.String(),
+		SheepID:         row.SheepID.String(),
+		URL:             "/api/v1/photos/" + row.ID.String(),
+		ThumbnailURL:    "/api/v1/photos/" + row.ID.String() + "/thumbnail",
+		OriginalName:    row.OriginalName,
+		MimeType:        row.MimeType,
+		FileSize:        row.FileSize,
+		ThumbnailWidth:  row.ThumbnailWidth,
+		ThumbnailHeight: row.ThumbnailHeight,
+		IsCurrent:       row.IsCurrent,
+		Notes:           row.Notes,
+		UploadedAt:      row.UploadedAt.UTC(),
 	}
 }
 

@@ -4,9 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,10 +129,94 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 		t.Fatalf("sheep list = %d: %s", status, payload)
 	}
 
-	// Refresh rotates the token and returns a new access token.
-	req, _ := http.NewRequest(http.MethodPost, server.URL+"/api/v1/auth/refresh", nil)
-	req.AddCookie(refreshCookie)
+	// Create a sheep, upload a photo, and read its generated thumbnail.
+	createBody, _ := json.Marshal(map[string]string{"sex": "female", "name": "拍照羊"})
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/api/v1/sheep", bytes.NewReader(createBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
 	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create sheep = %d", res.StatusCode)
+	}
+	var createdSheep struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&createdSheep); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	img := image.NewRGBA(image.Rect(0, 0, 600, 400))
+	for y := 0; y < 400; y++ {
+		for x := 0; x < 600; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x % 255), G: uint8(y % 255), B: 90, A: 255})
+		}
+	}
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, img); err != nil {
+		t.Fatal(err)
+	}
+	var form bytes.Buffer
+	writer := multipart.NewWriter(&form)
+	part, err := writer.CreateFormFile("photo", "photo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(pngBytes.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/sheep/"+createdSheep.ID+"/photos", &form)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("upload photo = %d", res.StatusCode)
+	}
+	var photo struct {
+		ID             string `json:"id"`
+		ThumbnailURL   string `json:"thumbnail_url"`
+		ThumbnailWidth int    `json:"thumbnail_width"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&photo); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if photo.ThumbnailURL == "" || photo.ThumbnailWidth != 512 {
+		t.Fatalf("photo = %+v", photo)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, server.URL+photo.ThumbnailURL, nil)
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thumbBody := new(bytes.Buffer)
+	_, _ = thumbBody.ReadFrom(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("thumbnail = %d", res.StatusCode)
+	}
+	if !strings.HasPrefix(res.Header.Get("Content-Type"), "image/jpeg") {
+		t.Fatalf("thumbnail content type = %q", res.Header.Get("Content-Type"))
+	}
+	if http.DetectContentType(thumbBody.Bytes()) != "image/jpeg" || thumbBody.Len() == 0 {
+		t.Fatalf("thumbnail body is not a JPEG (%d bytes)", thumbBody.Len())
+	}
+
+	// Refresh rotates the token and returns a new access token.
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/auth/refresh", nil)
+	req.AddCookie(refreshCookie)
+	res, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

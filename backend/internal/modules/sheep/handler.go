@@ -38,6 +38,7 @@ func (h *Handler) Register(group *gin.RouterGroup) {
 	group.POST("/sheep/:id/photos/:photoId/current", h.setCurrentPhoto)
 	group.DELETE("/sheep/:id/photos/:photoId", h.deletePhoto)
 	group.GET("/photos/:id", h.photo)
+	group.GET("/photos/:id/thumbnail", h.thumbnail)
 }
 
 type createRequest struct {
@@ -203,6 +204,18 @@ func (h *Handler) photo(c *gin.Context) {
 	c.Header("Cache-Control", "private, max-age=31536000, immutable")
 	c.Header("Content-Disposition", "inline")
 	c.DataFromReader(http.StatusOK, photo.FileSize, photo.MimeType, file, nil)
+}
+
+func (h *Handler) thumbnail(c *gin.Context) {
+	file, mimeType, size, err := h.photos.OpenThumbnail(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	defer file.Close()
+	c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	c.Header("Content-Disposition", "inline")
+	c.DataFromReader(http.StatusOK, size, mimeType, file, nil)
 }
 
 func writeError(c *gin.Context, err error) {

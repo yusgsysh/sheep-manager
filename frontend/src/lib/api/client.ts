@@ -14,6 +14,7 @@ import type {
   SheepDetail,
   User,
 } from "./types";
+import { photoThumbnailQueue } from "../photoQueue";
 
 const API_BASE = "/api/v1";
 
@@ -222,13 +223,23 @@ export interface PhotoFetch {
 }
 
 /** Fetches a private photo with the access token and returns an object URL. */
-export async function fetchPhoto(id: string): Promise<PhotoFetch> {
-  const response = await fetch(`${API_BASE}/photos/${id}`, {
+async function fetchPhotoFile(id: string, variant: "full" | "thumbnail"): Promise<PhotoFetch> {
+  const path = variant === "thumbnail" ? `/photos/${id}/thumbnail` : `/photos/${id}`;
+  const response = await fetch(`${API_BASE}${path}`, {
     headers: authHeaders(),
     credentials: "include",
   });
   if (!response.ok) throw await parseError(response);
   return { url: URL.createObjectURL(await response.blob()) };
+}
+
+export function fetchPhoto(id: string): Promise<PhotoFetch> {
+  return fetchPhotoFile(id, "full");
+}
+
+/** Fetches a thumbnail through the shared concurrency-limited queue. */
+export function fetchPhotoThumbnail(id: string): Promise<PhotoFetch> {
+  return photoThumbnailQueue.run(() => fetchPhotoFile(id, "thumbnail"));
 }
 
 export interface BreedingQuery {

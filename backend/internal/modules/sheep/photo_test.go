@@ -7,7 +7,11 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"net/http"
 	"testing"
+
+	"github.com/google/uuid"
 
 	entSheep "github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/internal/modules/sheep"
@@ -30,6 +34,59 @@ func TestPhotoLifecycle(t *testing.T) {
 	}
 	if !first.IsCurrent || first.MimeType != "image/png" {
 		t.Fatalf("first photo = %+v", first)
+	}
+	if first.ThumbnailURL == "" || first.ThumbnailWidth != 4 || first.ThumbnailHeight != 4 {
+		t.Fatalf("thumbnail metadata = %+v", first)
+	}
+
+	row1, err := client.SheepPhoto.Get(ctx, uuid.MustParse(first.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row1.ThumbnailKey == "" || row1.ThumbnailMimeType != "image/jpeg" || row1.ThumbnailFileSize == 0 {
+		t.Fatalf("stored thumbnail = key %q mime %q size %d", row1.ThumbnailKey, row1.ThumbnailMimeType, row1.ThumbnailFileSize)
+	}
+	thumbFile, thumbMime, thumbSize, err := photos.OpenThumbnail(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("OpenThumbnail: %v", err)
+	}
+	thumbBytes, err := io.ReadAll(thumbFile)
+	thumbFile.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thumbMime != "image/jpeg" || http.DetectContentType(thumbBytes) != "image/jpeg" {
+		t.Fatalf("thumbnail mime = %q / %q", thumbMime, http.DetectContentType(thumbBytes))
+	}
+	if thumbSize != int64(len(thumbBytes)) || len(thumbBytes) == 0 {
+		t.Fatalf("thumbnail size = %d, bytes = %d", thumbSize, len(thumbBytes))
+	}
+
+	// Photos uploaded before thumbnails existed are backfilled lazily.
+	if _, err := client.SheepPhoto.UpdateOneID(row1.ID).
+		ClearThumbnailKey().
+		ClearThumbnailMimeType().
+		ClearThumbnailFileSize().
+		ClearThumbnailWidth().
+		ClearThumbnailHeight().
+		Save(ctx); err != nil {
+		t.Fatalf("clear thumbnail metadata: %v", err)
+	}
+	backfilled, backfillMime, _, err := photos.OpenThumbnail(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("lazy OpenThumbnail: %v", err)
+	}
+	backfilledBytes, _ := io.ReadAll(backfilled)
+	backfilled.Close()
+	if backfillMime != "image/jpeg" || http.DetectContentType(backfilledBytes) != "image/jpeg" {
+		t.Fatalf("backfilled thumbnail mime = %q", backfillMime)
+	}
+	row1, err = client.SheepPhoto.Get(ctx, uuid.MustParse(first.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row1.ThumbnailKey == "" || row1.ThumbnailWidth != 4 {
+		t.Fatalf("thumbnail metadata was not persisted: %+v", row1)
 	}
 
 	second, err := photos.Upload(ctx, "", row.ID.String(), "second.png", pngBytes)

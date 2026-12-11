@@ -115,9 +115,12 @@ export interface Photo {
   id: string;
   sheep_id: string;
   url: string;
+  thumbnail_url: string;
   original_name?: string;
   mime_type: string;
   file_size: number;
+  thumbnail_width?: number;
+  thumbnail_height?: number;
   is_current: boolean;
   notes?: string;
   uploaded_at: string;

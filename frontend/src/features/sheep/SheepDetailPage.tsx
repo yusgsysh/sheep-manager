@@ -125,7 +125,7 @@ export function SheepDetailPage() {
 
       <Card>
         <div className="flex gap-4">
-          <SheepPhoto photoId={currentPhoto?.id} className="h-24 w-24 shrink-0 rounded-2xl" />
+          <SheepPhoto photoId={currentPhoto?.id} variant="full" className="h-24 w-24 shrink-0 rounded-2xl" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <SheepStatusBadge status={data.status} />

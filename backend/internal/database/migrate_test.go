@@ -35,8 +35,8 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	if err := db2.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	if applied != 1 {
-		t.Fatalf("schema_migrations rows = %d, want 1", applied)
+	if applied != 2 {
+		t.Fatalf("schema_migrations rows = %d, want 2", applied)
 	}
 
 	rows, err := db2.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`)
@@ -60,6 +60,32 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 	for _, name := range expected {
 		if !tables[name] {
 			t.Errorf("table %s is missing", name)
+		}
+	}
+
+	// The thumbnail migration must have added its columns.
+	columns, err := db2.QueryContext(ctx, `PRAGMA table_info(sheep_photos)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer columns.Close()
+	found := map[string]bool{}
+	for columns.Next() {
+		var (
+			cid       int
+			name, typ string
+			notNull   int
+			defaultV  any
+			pk        int
+		)
+		if err := columns.Scan(&cid, &name, &typ, &notNull, &defaultV, &pk); err != nil {
+			t.Fatal(err)
+		}
+		found[name] = true
+	}
+	for _, name := range []string{"thumbnail_key", "thumbnail_mime_type", "thumbnail_file_size", "thumbnail_width", "thumbnail_height"} {
+		if !found[name] {
+			t.Errorf("column %s is missing from sheep_photos", name)
 		}
 	}
 

@@ -18,7 +18,7 @@
 | --- | --- |
 | 管理员登录、多设备会话、刷新令牌轮换、退出设备 | ✅ |
 | 羊只新增 / 编辑 / 列表搜索筛选、自动 `SHEEP-NNN` 编号 | ✅ |
-| 照片上传、当前照片切换、历史照片、删除确认 | ✅ |
+| 照片上传、512px JPEG 缩略图、当前照片切换、历史照片、删除确认 | ✅ |
 | 出售 / 死亡 / 淘汰及状态历史、历史档案查询 | ✅ |
 | 配种登记、默认 147 天妊娠期、自动预产期、重复记录警告 | ✅ |
 | 确认怀孕、标记未受孕、取消、预产期手动调整与历史 | ✅ |
@@ -119,7 +119,7 @@ GET    /sheep         POST /sheep
 GET    /sheep/:id     PATCH /sheep/:id     POST /sheep/:id/status
 GET    /sheep/:id/photos  POST /sheep/:id/photos
 POST   /sheep/:id/photos/:photoId/current   DELETE /sheep/:id/photos/:photoId
-GET    /photos/:id
+GET    /photos/:id        GET /photos/:id/thumbnail
 GET    /breeding      POST /breeding      GET /breeding/:id
 POST   /breeding/:id/confirm | /not-pregnant | /cancel
 PATCH  /breeding/:id/due-date
@@ -149,9 +149,9 @@ GET    /audit-logs
 cd backend && go test ./...
 ```
 
-覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、配种状态流转与预产期调整、生产登记事务与幂等、认证令牌、登录后受保护路由冒烟测试。
+覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、缩略图生成/透明背景/按需回填、配种状态流转与预产期调整、生产登记事务与幂等、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试，以及前端缩略图并发队列。
 
-CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。
+CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `tsc`、`bun test` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。
 
 当前 CI 状态：[github.com/yusgsysh/sheep-manager/actions](https://github.com/yusgsysh/sheep-manager/actions)。
 
@@ -159,6 +159,6 @@ CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `t
 
 - `backend/ent/schema` 是数据模型单一事实来源；建表 SQL 位于 `backend/migrations/sqlite`，由内置迁移器按序执行并记录校验和。
 - 迁移文件沿用版本化命名，后续可接入 Atlas CLI 生成/校验（本版未引入 Atlas 运行时依赖，避免部署额外工具）。
-- 图片暂不做缩略图，列表页直接加载当前照片；规模（1～50 只羊）下可接受，后续可增加缩略图列与生成流程。
+- 缩略图在上传时生成（最长边 512px 的 JPEG，透明像素合成白色）。旧照片在第一次请求缩略图时按需生成并回填数据库；同一照片的并发请求通过 singleflight 合并，最多 4 个 CPU 任务并行。前端缩略图请求经过 6 并发 FIFO 队列，避免列表页瞬间打满连接。
 - 单管理员、单实例 SQLite；PostgreSQL 与 S3 存储接口保留为后续扩展。
 - 前端类型与后端 DTO 手工保持一致；后续可接入 OpenAPI 生成客户端。

@@ -1,23 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchPhoto, getAccessToken } from "../lib/api/client";
+import { fetchPhoto, fetchPhotoThumbnail, getAccessToken } from "../lib/api/client";
 import { cn } from "./ui";
 
-/** A private photo loaded with the bearer token and rendered from an object URL. */
+/**
+ * A private photo loaded with the bearer token and rendered from an object URL.
+ * Lists and grids use the generated 512px JPEG thumbnail; detail heroes can ask
+ * for the original with variant="full".
+ */
 export function SheepPhoto({
   photoId,
   alt,
   className,
   fallback,
+  variant = "thumbnail",
 }: {
   photoId?: string | null;
   alt?: string;
   className?: string;
   fallback?: string;
+  variant?: "thumbnail" | "full";
 }) {
   const token = getAccessToken();
   const { data, isError } = useQuery({
-    queryKey: ["photo", photoId, token],
-    queryFn: () => fetchPhoto(photoId!),
+    queryKey: ["photo", photoId, variant, token],
+    queryFn: () => (variant === "thumbnail" ? fetchPhotoThumbnail(photoId!) : fetchPhoto(photoId!)),
     enabled: Boolean(photoId && token),
     staleTime: Infinity,
     gcTime: 30 * 60_000,
