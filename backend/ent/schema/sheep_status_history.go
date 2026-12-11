@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // SheepStatusHistory records every lifecycle transition (sold, deceased,
@@ -20,6 +21,7 @@ type SheepStatusHistory struct {
 func (SheepStatusHistory) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
+		field.UUID("sheep_id", uuid.UUID{}),
 		field.Enum("previous_status").Values("active", "sold", "deceased", "culled"),
 		field.Enum("new_status").Values("sold", "deceased", "culled", "active"),
 		field.Time("changed_at").Default(time.Now),
@@ -29,13 +31,13 @@ func (SheepStatusHistory) Fields() []ent.Field {
 
 func (SheepStatusHistory) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("sheep", Sheep.Type).Ref("status_history").Unique().Required(),
+		edge.From("sheep", Sheep.Type).Ref("status_history").Field("sheep_id").Unique().Required(),
 	}
 }
 
 func (SheepStatusHistory) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("changed_at").Edges("sheep"),
+		index.Fields("sheep_id", "changed_at"),
 	}
 }
 

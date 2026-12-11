@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // AuditLog is an append-only record of important business changes.
@@ -19,6 +20,7 @@ type AuditLog struct {
 func (AuditLog) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
+		field.UUID("admin_user_id", uuid.UUID{}).Optional(),
 		field.String("action").MaxLen(50).NotEmpty(),
 		field.String("entity_type").MaxLen(50).NotEmpty(),
 		field.String("entity_id").MaxLen(64).NotEmpty(),
@@ -30,7 +32,7 @@ func (AuditLog) Fields() []ent.Field {
 
 func (AuditLog) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("admin_user", AdminUser.Type).Ref("audit_logs").Unique(),
+		edge.From("admin_user", AdminUser.Type).Ref("audit_logs").Field("admin_user_id").Unique(),
 	}
 }
 

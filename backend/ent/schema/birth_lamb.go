@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // BirthLamb is one lamb born in a litter. Live lambs may be linked to their own
@@ -20,6 +21,8 @@ type BirthLamb struct {
 func (BirthLamb) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
+		field.UUID("birth_record_id", uuid.UUID{}),
+		field.UUID("lamb_sheep_id", uuid.UUID{}).Optional(),
 		field.Enum("sex").Values("male", "female", "unknown"),
 		field.Enum("outcome").Values("live", "stillborn"),
 		field.Text("notes").Optional(),
@@ -29,14 +32,14 @@ func (BirthLamb) Fields() []ent.Field {
 
 func (BirthLamb) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("birth_record", BirthRecord.Type).Ref("lambs").Unique().Required(),
-		edge.From("lamb_sheep", Sheep.Type).Ref("birth_lambs").Unique(),
+		edge.From("birth_record", BirthRecord.Type).Ref("lambs").Field("birth_record_id").Unique().Required(),
+		edge.From("lamb_sheep", Sheep.Type).Ref("birth_lambs").Field("lamb_sheep_id").Unique(),
 	}
 }
 
 func (BirthLamb) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Edges("birth_record"),
+		index.Fields("birth_record_id"),
 	}
 }
 

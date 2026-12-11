@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/yusgsysh/sheep-manager/backend/ent"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
@@ -29,7 +31,7 @@ func Client(t *testing.T) (*ent.Client, *settings.Service) {
 		RefreshTokenTTL: 30 * 24 * time.Hour,
 		TokenSecret:     "test-secret-test-secret-test-secret",
 	}
-	client, db, err := database.Open(context.Background(), cfg)
+	client, _, err := database.Open(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
@@ -59,7 +61,7 @@ func Sheep(t *testing.T, client *ent.Client, code, name string, sex sheep.Sex, s
 }
 
 // Breeding inserts a breeding record directly.
-func Breeding(t *testing.T, client *ent.Client, sheepID, matingDate, dueDate string, status breedingrecord.Status) *ent.BreedingRecord {
+func Breeding(t *testing.T, client *ent.Client, sheepID uuid.UUID, matingDate, dueDate string, status breedingrecord.Status) *ent.BreedingRecord {
 	t.Helper()
 	row, err := client.BreedingRecord.Create().
 		SetSheepID(sheepID).

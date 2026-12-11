@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // DueDateHistory keeps the reason and previous value of every manual due-date
@@ -20,6 +21,7 @@ type DueDateHistory struct {
 func (DueDateHistory) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
+		field.UUID("breeding_record_id", uuid.UUID{}),
 		date("old_due_date"),
 		date("new_due_date"),
 		field.Text("reason").Optional(),
@@ -29,13 +31,13 @@ func (DueDateHistory) Fields() []ent.Field {
 
 func (DueDateHistory) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("breeding_record", BreedingRecord.Type).Ref("due_date_history").Unique().Required(),
+		edge.From("breeding_record", BreedingRecord.Type).Ref("due_date_history").Field("breeding_record_id").Unique().Required(),
 	}
 }
 
 func (DueDateHistory) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("changed_at").Edges("breeding_record"),
+		index.Fields("breeding_record_id", "changed_at"),
 	}
 }
 

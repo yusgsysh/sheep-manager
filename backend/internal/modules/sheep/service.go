@@ -446,6 +446,14 @@ func (s *Service) validateCreate(in CreateInput) error {
 	return nil
 }
 
+func validSex(value string) bool {
+	switch value {
+	case "male", "female", "unknown":
+		return true
+	}
+	return false
+}
+
 func (s *Service) validateDate(value string) error {
 	if _, err := domain.ParseDate(value); err != nil {
 		return &ValidationError{Fields: map[string]string{"birth_date": "日期格式必须为 YYYY-MM-DD"}}
@@ -496,7 +504,10 @@ func toSheep(row *ent.Sheep) api.Sheep {
 		Notes:     row.Notes,
 		CreatedAt: row.CreatedAt.UTC(),
 		UpdatedAt: row.UpdatedAt.UTC(),
-		BirthDate: row.BirthDate,
+	}
+	if row.BirthDate != "" {
+		birthDate := row.BirthDate
+		out.BirthDate = &birthDate
 	}
 	if photo := currentPhoto(row.Edges.Photos); photo != nil {
 		id := photo.ID.String()

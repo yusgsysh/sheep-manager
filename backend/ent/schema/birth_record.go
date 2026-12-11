@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"github.com/google/uuid"
 )
 
 // BirthRecord is the single production result for a breeding record. The
@@ -17,6 +18,8 @@ type BirthRecord struct {
 func (BirthRecord) Fields() []ent.Field {
 	return append([]ent.Field{
 		uuidID(),
+		field.UUID("breeding_record_id", uuid.UUID{}),
+		field.UUID("sheep_id", uuid.UUID{}),
 		date("actual_birth_date"),
 		field.Text("notes").Optional(),
 	}, timestamps()...)
@@ -24,8 +27,8 @@ func (BirthRecord) Fields() []ent.Field {
 
 func (BirthRecord) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("breeding_record", BreedingRecord.Type).Ref("birth_record").Unique().Required(),
-		edge.From("sheep", Sheep.Type).Ref("birth_records").Unique().Required(),
+		edge.From("breeding_record", BreedingRecord.Type).Ref("birth_record").Field("breeding_record_id").Unique().Required(),
+		edge.From("sheep", Sheep.Type).Ref("birth_records").Field("sheep_id").Unique().Required(),
 		edge.To("lambs", BirthLamb.Type),
 	}
 }

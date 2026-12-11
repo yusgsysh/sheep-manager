@@ -7,6 +7,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // BreedingRecord is one mating. A ewe may have many records over her life;
@@ -18,6 +19,7 @@ type BreedingRecord struct {
 func (BreedingRecord) Fields() []ent.Field {
 	return append([]ent.Field{
 		uuidID(),
+		field.UUID("sheep_id", uuid.UUID{}),
 		date("mating_date"),
 		field.Int("gestation_days").Default(147).Positive(),
 		date("calculated_due_date"),
@@ -33,7 +35,7 @@ func (BreedingRecord) Fields() []ent.Field {
 
 func (BreedingRecord) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("sheep", Sheep.Type).Ref("breeding_records").Unique().Required(),
+		edge.From("sheep", Sheep.Type).Ref("breeding_records").Field("sheep_id").Unique().Required(),
 		edge.To("birth_record", BirthRecord.Type).Unique(),
 		edge.To("due_date_history", DueDateHistory.Type),
 	}
@@ -41,7 +43,7 @@ func (BreedingRecord) Edges() []ent.Edge {
 
 func (BreedingRecord) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("mating_date").Edges("sheep"),
+		index.Fields("sheep_id", "mating_date"),
 		index.Fields("status", "due_date"),
 	}
 }

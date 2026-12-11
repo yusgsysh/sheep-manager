@@ -7,6 +7,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 )
 
 // SheepPhoto is an immutable uploaded file. Replacing the current photo only
@@ -18,6 +19,7 @@ type SheepPhoto struct {
 func (SheepPhoto) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
+		field.UUID("sheep_id", uuid.UUID{}),
 		field.String("storage_key").MaxLen(500).NotEmpty().Unique(),
 		field.String("original_name").MaxLen(255).Optional(),
 		field.String("mime_type").MaxLen(100).NotEmpty(),
@@ -30,13 +32,13 @@ func (SheepPhoto) Fields() []ent.Field {
 
 func (SheepPhoto) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("sheep", Sheep.Type).Ref("photos").Unique().Required(),
+		edge.From("sheep", Sheep.Type).Ref("photos").Field("sheep_id").Unique().Required(),
 	}
 }
 
 func (SheepPhoto) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Edges("sheep"),
+		index.Fields("sheep_id"),
 	}
 }
 
