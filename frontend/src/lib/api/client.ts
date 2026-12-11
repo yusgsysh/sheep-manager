@@ -14,7 +14,6 @@ import type {
   SheepDetail,
   User,
 } from "./types";
-import { photoThumbnailQueue } from "../photoQueue";
 
 const API_BASE = "/api/v1";
 
@@ -237,9 +236,8 @@ export function fetchPhoto(id: string): Promise<PhotoFetch> {
   return fetchPhotoFile(id, "full");
 }
 
-/** Fetches a thumbnail through the shared concurrency-limited queue. */
 export function fetchPhotoThumbnail(id: string): Promise<PhotoFetch> {
-  return photoThumbnailQueue.run(() => fetchPhotoFile(id, "thumbnail"));
+  return fetchPhotoFile(id, "thumbnail");
 }
 
 export interface BreedingQuery {

@@ -80,7 +80,7 @@ func (s *PhotoService) List(ctx context.Context, sheepID string) ([]api.Photo, e
 	return out, nil
 }
 
-// Upload validates an image, stores the original plus a JPEG thumbnail, and
+// Upload validates an image, stores the original plus a WebP thumbnail, and
 // makes it the current photo in one database transaction. Files are removed
 // again if the transaction fails.
 func (s *PhotoService) Upload(ctx context.Context, actorID, sheepID, filename string, data []byte) (api.Photo, error) {
@@ -280,7 +280,7 @@ func (s *PhotoService) Open(ctx context.Context, photoID string) (io.ReadCloser,
 	return s.openOriginal(photo)
 }
 
-// OpenThumbnail returns the JPEG thumbnail. Photos uploaded before thumbnails
+// OpenThumbnail returns the WebP thumbnail. Photos uploaded before thumbnails
 // existed are generated lazily and written back to the row. If generation
 // fails, the original is served instead so the UI keeps working.
 func (s *PhotoService) OpenThumbnail(ctx context.Context, photoID string) (io.ReadCloser, string, int64, error) {
@@ -295,9 +295,9 @@ func (s *PhotoService) OpenThumbnail(ctx context.Context, photoID string) (io.Re
 		}
 		return nil, "", 0, fmt.Errorf("load photo: %w", err)
 	}
-	if photo.ThumbnailKey != "" {
+	if photo.ThumbnailKey != "" && photo.ThumbnailMimeType == "image/webp" {
 		if file, err := s.store.Open(photo.ThumbnailKey); err == nil {
-			return file, mimeOr(photo.ThumbnailMimeType, "image/jpeg"), photo.ThumbnailFileSize, nil
+			return file, "image/webp", photo.ThumbnailFileSize, nil
 		}
 	}
 
@@ -332,11 +332,12 @@ func (s *PhotoService) ensureThumbnail(ctx context.Context, photo *ent.SheepPhot
 		if err != nil {
 			return nil, err
 		}
-		if current.ThumbnailKey != "" {
-			if _, err := s.store.Open(current.ThumbnailKey); err == nil {
+		oldKey := current.ThumbnailKey
+		if oldKey != "" && current.ThumbnailMimeType == "image/webp" {
+			if _, err := s.store.Open(oldKey); err == nil {
 				return thumbnailState{
-					key:  current.ThumbnailKey,
-					mime: mimeOr(current.ThumbnailMimeType, "image/jpeg"),
+					key:  oldKey,
+					mime: "image/webp",
 					size: current.ThumbnailFileSize,
 				}, nil
 			}
@@ -383,6 +384,10 @@ func (s *PhotoService) ensureThumbnail(ctx context.Context, photo *ent.SheepPhot
 			_ = s.store.Delete(key)
 			return nil, fmt.Errorf("save thumbnail metadata: %w", err)
 		}
+		// Replace the previous thumbnail format (e.g. the old JPEG thumbs).
+		if oldKey != "" && oldKey != key {
+			_ = s.store.Delete(oldKey)
+		}
 		return thumbnailState{key: key, mime: result.MimeType, size: int64(len(result.Data))}, nil
 	})
 	if err != nil {
@@ -400,12 +405,5 @@ func (s *PhotoService) openOriginal(photo *ent.SheepPhoto) (io.ReadCloser, *ent.
 }
 
 func thumbnailKeyFor(sheepID, photoID uuid.UUID) string {
-	return fmt.Sprintf("sheep/%s/%s-thumb.jpg", sheepID, photoID)
-}
-
-func mimeOr(value, fallback string) string {
-	if value != "" {
-		return value
-	}
-	return fallback
+	return fmt.Sprintf("sheep/%s/%s-thumb.webp", sheepID, photoID)
 }

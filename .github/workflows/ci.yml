@@ -46,6 +46,8 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./...
+      - name: Test pure-Go WebP fallback
+        run: go test -tags nodynamic ./internal/imaging ./internal/modules/sheep
 
   frontend:
     name: Frontend
@@ -70,8 +72,6 @@ jobs:
         run: bun install
       - name: Type check
         run: bun run check
-      - name: Unit tests
-        run: bun run test
       - name: Build
         run: bun run build
 

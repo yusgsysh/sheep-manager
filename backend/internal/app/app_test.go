@@ -206,11 +206,11 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("thumbnail = %d", res.StatusCode)
 	}
-	if !strings.HasPrefix(res.Header.Get("Content-Type"), "image/jpeg") {
+	if !strings.HasPrefix(res.Header.Get("Content-Type"), "image/webp") {
 		t.Fatalf("thumbnail content type = %q", res.Header.Get("Content-Type"))
 	}
-	if http.DetectContentType(thumbBody.Bytes()) != "image/jpeg" || thumbBody.Len() == 0 {
-		t.Fatalf("thumbnail body is not a JPEG (%d bytes)", thumbBody.Len())
+	if http.DetectContentType(thumbBody.Bytes()) != "image/webp" || thumbBody.Len() == 0 {
+		t.Fatalf("thumbnail body is not a WebP image (%d bytes)", thumbBody.Len())
 	}
 
 	// Refresh rotates the token and returns a new access token.

@@ -43,7 +43,7 @@ func TestPhotoLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if row1.ThumbnailKey == "" || row1.ThumbnailMimeType != "image/jpeg" || row1.ThumbnailFileSize == 0 {
+	if row1.ThumbnailKey == "" || row1.ThumbnailMimeType != "image/webp" || row1.ThumbnailFileSize == 0 {
 		t.Fatalf("stored thumbnail = key %q mime %q size %d", row1.ThumbnailKey, row1.ThumbnailMimeType, row1.ThumbnailFileSize)
 	}
 	thumbFile, thumbMime, thumbSize, err := photos.OpenThumbnail(ctx, first.ID)
@@ -55,7 +55,7 @@ func TestPhotoLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if thumbMime != "image/jpeg" || http.DetectContentType(thumbBytes) != "image/jpeg" {
+	if thumbMime != "image/webp" || http.DetectContentType(thumbBytes) != "image/webp" {
 		t.Fatalf("thumbnail mime = %q / %q", thumbMime, http.DetectContentType(thumbBytes))
 	}
 	if thumbSize != int64(len(thumbBytes)) || len(thumbBytes) == 0 {
@@ -78,7 +78,7 @@ func TestPhotoLifecycle(t *testing.T) {
 	}
 	backfilledBytes, _ := io.ReadAll(backfilled)
 	backfilled.Close()
-	if backfillMime != "image/jpeg" || http.DetectContentType(backfilledBytes) != "image/jpeg" {
+	if backfillMime != "image/webp" || http.DetectContentType(backfilledBytes) != "image/webp" {
 		t.Fatalf("backfilled thumbnail mime = %q", backfillMime)
 	}
 	row1, err = client.SheepPhoto.Get(ctx, uuid.MustParse(first.ID))

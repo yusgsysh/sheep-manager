@@ -1,6 +1,7 @@
-// Package imaging validates uploaded images and produces small JPEG
-// thumbnails. Thumbnails are encoded with the standard library so the service
-// keeps its pure-Go, CGO-free build.
+// Package imaging validates uploaded images and produces small WebP
+// thumbnails. Encoding uses github.com/gen2brain/webp, which borrows the system
+// libwebp when present and otherwise falls back to a pure-Go WASM encoder, so
+// the service keeps its CGO-free build.
 package imaging
 
 import (
@@ -8,12 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
-	"image/jpeg"
 	_ "image/png"
 	"math"
 	"net/http"
 
+	"github.com/gen2brain/webp"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -21,8 +21,10 @@ import (
 const (
 	// ThumbnailMaxEdge is the longest edge of a generated thumbnail.
 	ThumbnailMaxEdge = 512
-	// ThumbnailQuality is the JPEG quality used for thumbnails.
-	ThumbnailQuality = 82
+	// ThumbnailQuality is the WebP quality used for thumbnails.
+	ThumbnailQuality = 80
+	// ThumbnailMethod trades encode time for size (0=fastest, 6=smallest).
+	ThumbnailMethod = 0
 	// MaxSourcePixels bounds a single decode so a crafted header cannot make
 	// the process allocate an enormous image.
 	MaxSourcePixels = 40_000_000
@@ -87,8 +89,7 @@ func Inspect(data []byte) (Info, error) {
 	}, nil
 }
 
-// Decode validates and fully decodes an image. Callers should prefer
-// Thumbnail, which validates before decoding.
+// Decode validates and fully decodes an image.
 func Decode(data []byte) (image.Image, Info, error) {
 	info, err := Inspect(data)
 	if err != nil {
@@ -101,9 +102,9 @@ func Decode(data []byte) (image.Image, Info, error) {
 	return src, info, nil
 }
 
-// Thumbnail decodes data and returns a JPEG thumbnail whose longest edge is at
-// most maxEdge. Smaller images are not upscaled. Transparent pixels are
-// composited onto white so JPEG encoding does not turn them black.
+// Thumbnail decodes data and returns a WebP thumbnail whose longest edge is at
+// most maxEdge. Smaller images are not upscaled. Transparency is preserved by
+// WebP instead of being flattened.
 func Thumbnail(data []byte, maxEdge int) (*Result, error) {
 	src, info, err := Decode(data)
 	if err != nil {
@@ -121,22 +122,20 @@ func Thumbnail(data []byte, maxEdge int) (*Result, error) {
 	thumbWidth := maxInt(1, int(math.Round(float64(width)*scale)))
 	thumbHeight := maxInt(1, int(math.Round(float64(height)*scale)))
 
-	canvas := image.NewRGBA(image.Rect(0, 0, thumbWidth, thumbHeight))
-	background := image.NewUniform(color.White)
-	xdraw.Draw(canvas, canvas.Bounds(), background, image.Point{}, xdraw.Src)
+	canvas := image.NewNRGBA(image.Rect(0, 0, thumbWidth, thumbHeight))
 	if thumbWidth == width && thumbHeight == height {
-		xdraw.Draw(canvas, canvas.Bounds(), src, bounds.Min, xdraw.Over)
+		xdraw.Draw(canvas, canvas.Bounds(), src, bounds.Min, xdraw.Src)
 	} else {
-		xdraw.CatmullRom.Scale(canvas, canvas.Bounds(), src, bounds, xdraw.Over, nil)
+		xdraw.CatmullRom.Scale(canvas, canvas.Bounds(), src, bounds, xdraw.Src, nil)
 	}
 
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, canvas, &jpeg.Options{Quality: ThumbnailQuality}); err != nil {
+	if err := webp.Encode(&buf, canvas, webp.Options{Quality: ThumbnailQuality, Method: ThumbnailMethod}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)
 	}
 	return &Result{
 		Data:     buf.Bytes(),
-		MimeType: "image/jpeg",
+		MimeType: "image/webp",
 		Width:    thumbWidth,
 		Height:   thumbHeight,
 		Source:   info,

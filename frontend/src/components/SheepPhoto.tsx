@@ -4,7 +4,7 @@ import { cn } from "./ui";
 
 /**
  * A private photo loaded with the bearer token and rendered from an object URL.
- * Lists and grids use the generated 512px JPEG thumbnail; detail heroes can ask
+ * Lists and grids use the generated 512px WebP thumbnail; detail heroes can ask
  * for the original with variant="full".
  */
 export function SheepPhoto({

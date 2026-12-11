@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"image"
 	"image/color"
-	"image/jpeg"
 	"image/png"
 	"testing"
+
+	"golang.org/x/image/webp"
 )
 
 func TestThumbnailScalesDownAndPreservesAspect(t *testing.T) {
@@ -18,10 +19,10 @@ func TestThumbnailScalesDownAndPreservesAspect(t *testing.T) {
 	if result.Width != 512 || result.Height != 384 {
 		t.Fatalf("thumbnail = %dx%d, want 512x384", result.Width, result.Height)
 	}
-	if result.MimeType != "image/jpeg" || result.Source.MimeType != "image/png" {
+	if result.MimeType != "image/webp" || result.Source.MimeType != "image/png" {
 		t.Fatalf("mime types = %q / %q", result.MimeType, result.Source.MimeType)
 	}
-	decoded, err := jpeg.Decode(bytes.NewReader(result.Data))
+	decoded, err := webp.Decode(bytes.NewReader(result.Data))
 	if err != nil {
 		t.Fatalf("decode thumbnail: %v", err)
 	}
@@ -41,19 +42,19 @@ func TestThumbnailDoesNotUpscale(t *testing.T) {
 	}
 }
 
-func TestThumbnailCompositesTransparencyOnWhite(t *testing.T) {
+func TestThumbnailPreservesTransparency(t *testing.T) {
 	source := solidPNG(t, 200, 100, color.RGBA{}, true)
 	result, err := Thumbnail(source, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := jpeg.Decode(bytes.NewReader(result.Data))
+	decoded, err := webp.Decode(bytes.NewReader(result.Data))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, g, b, _ := decoded.At(10, 10).RGBA()
-	if r < 0xf000 || g < 0xf000 || b < 0xf000 {
-		t.Fatalf("transparent pixel became %04x/%04x/%04x, want near-white", r, g, b)
+	_, _, _, a := decoded.At(10, 10).RGBA()
+	if a != 0 {
+		t.Fatalf("transparent pixel alpha = %04x, want 0", a)
 	}
 }
 
