@@ -17,6 +17,19 @@ import type {
 
 const API_BASE = "/api/v1";
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * How long an identical submission reuses the same idempotency key. The key is
+ * kept in memory rather than tied to one call, so a user who retries after a
+ * network error or a lost response gets the original result instead of a
+ * duplicate record. A changed payload produces a different signature, and so
+ * a new key.
+ */
+const IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1000;
+
+const pendingIdempotencyKeys = new Map<string, { key: string; createdAt: number }>();
+
 let accessToken: string | null = null;
 let refreshPromise: Promise<AuthResponse | null> | null = null;
 
@@ -46,6 +59,47 @@ export class ApiError extends Error {
 
 function authHeaders(): Record<string, string> {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+function newIdempotencyKey(): string {
+  const webCrypto = globalThis.crypto;
+  if (webCrypto?.randomUUID) return webCrypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (webCrypto) {
+    webCrypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function requestSignature(method: string, path: string, body: BodyInit | null | undefined): string {
+  if (typeof body === "string") return `${method} ${path} ${body}`;
+  if (body instanceof FormData) {
+    const parts: string[] = [];
+    body.forEach((value, name) => {
+      if (typeof value === "string") {
+        parts.push(`${name}=${value}`);
+      } else {
+        parts.push(`${name}=${value.name}:${value.size}:${value.lastModified}`);
+      }
+    });
+    return `${method} ${path} ${parts.join("&")}`;
+  }
+  return `${method} ${path}`;
+}
+
+function idempotencyKeyFor(method: string, path: string, body: BodyInit | null | undefined): string {
+  const signature = requestSignature(method, path, body);
+  const now = Date.now();
+  for (const [cached, entry] of pendingIdempotencyKeys) {
+    if (now - entry.createdAt > IDEMPOTENCY_WINDOW_MS) pendingIdempotencyKeys.delete(cached);
+  }
+  const existing = pendingIdempotencyKeys.get(signature);
+  if (existing) return existing.key;
+  const key = newIdempotencyKey();
+  pendingIdempotencyKeys.set(signature, { key, createdAt: now });
+  return key;
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -89,12 +143,23 @@ export function refreshSession(): Promise<AuthResponse | null> {
   return refreshPromise;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, allowRefresh = true): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  allowRefresh = true,
+  idempotencyKey?: string,
+): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   if (init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
+  let key = idempotencyKey;
+  if (!key && MUTATING_METHODS.has(method) && !path.startsWith("/auth/")) {
+    key = idempotencyKeyFor(method, path, init.body ?? null);
+  }
+  if (key) headers.set("Idempotency-Key", key);
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers,
@@ -103,7 +168,7 @@ async function request<T>(path: string, init: RequestInit = {}, allowRefresh = t
 
   if (response.status === 401 && allowRefresh && !path.startsWith("/auth/login") && !path.startsWith("/auth/refresh")) {
     const refreshed = await refreshSession();
-    if (refreshed) return request<T>(path, init, false);
+    if (refreshed) return request<T>(path, init, false, key);
   }
   if (!response.ok) throw await parseError(response);
   if (response.status === 204) return undefined as T;

@@ -159,6 +159,7 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/breeding", bytes.NewReader(breedingBody))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	req.Header.Set("Idempotency-Key", "app-test-breeding-1")
 	res, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -181,6 +182,48 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	}
 	if createdBreeding.Record.ID == "" {
 		t.Fatal("breeding record has no id")
+	}
+
+	// Retrying the same submission with the same idempotency key replays the
+	// stored response instead of creating a second record.
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/breeding", bytes.NewReader(breedingBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	req.Header.Set("Idempotency-Key", "app-test-breeding-1")
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("retried breeding = %d", res.StatusCode)
+	}
+	if res.Header.Get("Idempotent-Replayed") != "true" {
+		t.Fatal("retried breeding was not replayed")
+	}
+	var replayedBreeding struct {
+		Record struct {
+			ID string `json:"id"`
+		} `json:"record"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&replayedBreeding); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if replayedBreeding.Record.ID != createdBreeding.Record.ID {
+		t.Fatalf("replayed id = %s, want %s", replayedBreeding.Record.ID, createdBreeding.Record.ID)
+	}
+	status, payload = get("/api/v1/breeding")
+	if status != http.StatusOK {
+		t.Fatalf("breeding list = %d: %s", status, payload)
+	}
+	var breedingPage struct {
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(payload, &breedingPage); err != nil {
+		t.Fatal(err)
+	}
+	if breedingPage.Total != 1 {
+		t.Fatalf("breeding total = %d, want 1", breedingPage.Total)
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, 600, 400))

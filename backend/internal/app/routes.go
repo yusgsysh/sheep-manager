@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/yusgsysh/sheep-manager/backend/internal/auth"
+	"github.com/yusgsysh/sheep-manager/backend/internal/idempotency"
 	auditmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/audit"
 	birthmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/birth"
 	breedingmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/breeding"
@@ -34,6 +35,7 @@ func (a *App) routes(
 	public := api.Group("")
 	protected := api.Group("")
 	protected.Use(auth.Require(a.cfg.TokenSecret))
+	protected.Use(idempotency.New(a.db).Middleware())
 
 	authHandler.Register(public, protected)
 	sheepHandler.Register(protected)
