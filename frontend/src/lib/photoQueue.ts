@@ -4,7 +4,7 @@
 // thumbnail fetches in flight and runs the rest in FIFO order, mirroring the
 // reader's concurrency-limited thumbnail loader.
 
-export const PHOTO_THUMBNAIL_CONCURRENCY = 6;
+export const PHOTO_THUMBNAIL_CONCURRENCY = 20;
 
 type Task<T> = () => Promise<T>;
 

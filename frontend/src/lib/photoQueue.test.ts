@@ -15,7 +15,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("createTaskQueue", () => {
   test("defaults to six concurrent thumbnail fetches", () => {
-    expect(PHOTO_THUMBNAIL_CONCURRENCY).toBe(6);
+    expect(PHOTO_THUMBNAIL_CONCURRENCY).toBe(20);
   });
 
   test("limits in-flight tasks and drains waiting ones", async () => {
