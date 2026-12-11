@@ -199,7 +199,7 @@ func (s *Store) claim(ctx context.Context, adminID, key, method, path, hash stri
 		return false, nil, errKeyReused
 	}
 	if existing.completed {
-		return false, existing, nil
+		return false, &existing, nil
 	}
 
 	// The previous owner may have crashed mid-request. Only a row that has been
