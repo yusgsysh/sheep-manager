@@ -29,10 +29,10 @@ jobs:
           go-version: "1.26"
           cache: true
           cache-dependency-path: backend/go.sum
-      - name: Resolve modules
-        run: go mod tidy
       - name: Generate ent code
         run: go generate ./ent
+      - name: Resolve modules
+        run: go mod tidy
       - name: Formatting
         run: |
           set -euo pipefail

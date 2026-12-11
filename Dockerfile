@@ -10,7 +10,7 @@ RUN bun run build
 FROM golang:1.26-alpine AS api
 WORKDIR /src
 COPY backend/ ./
-RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
+RUN go generate ./ent && go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
 
 FROM alpine:3.20
 RUN addgroup -S app && adduser -S app -G app \
