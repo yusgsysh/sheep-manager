@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarPlus } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { dueLabel, formatDate, formatDateTime } from "../../lib/format";
+import { buildBreedingIcs, downloadIcs } from "../../lib/ics";
 
 export function BreedingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -82,6 +83,22 @@ export function BreedingDetailPage() {
     setReason("");
     setAdjustError(null);
     setAdjustOpen(true);
+  }
+
+  function addToCalendar() {
+    if (!data) return;
+    downloadIcs(
+      `breeding-${data.sheep?.sheep_code ?? data.id}-due.ics`,
+      buildBreedingIcs({
+        id: data.id,
+        sheepCode: data.sheep?.sheep_code ?? "羊只",
+        sheepName: data.sheep?.name,
+        dueDate: data.due_date,
+        matingDate: data.mating_date,
+        gestationDays: data.gestation_days,
+        url: `${window.location.origin}/breeding/${data.id}`,
+      }),
+    );
   }
 
   function openAction(next: "confirm" | "not_pregnant" | "cancel") {
@@ -162,6 +179,9 @@ export function BreedingDetailPage() {
             <>
               <Button size="sm" variant="secondary" onClick={openAdjust}>
                 调整预产期
+              </Button>
+              <Button size="sm" variant="secondary" onClick={addToCalendar}>
+                <CalendarPlus className="h-4 w-4" /> 添加到日历
               </Button>
               <LinkButton to={`/birth/new?breeding_id=${data.id}`} size="sm">登记生产</LinkButton>
             </>
