@@ -56,9 +56,15 @@ export function BirthListPage() {
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Input type="date" aria-label="开始日期" value={from} max={to || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("from", event.target.value) : next.delete("from"))} />
-          <Input type="date" aria-label="结束日期" value={to} min={from || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("to", event.target.value) : next.delete("to"))} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[11px] text-stone-400">开始日期</span>
+            <Input type="date" className="min-w-0" value={from} max={to || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("from", event.target.value) : next.delete("from"))} />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[11px] text-stone-400">结束日期</span>
+            <Input type="date" className="min-w-0" value={to} min={from || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("to", event.target.value) : next.delete("to"))} />
+          </label>
         </div>
         {sheepId && (
           <div className="mt-2.5 flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">
