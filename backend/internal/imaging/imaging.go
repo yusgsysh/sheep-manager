@@ -115,9 +115,9 @@ func Decode(data []byte) (image.Image, Info, error) {
 	}
 	if info.Format == "heic" {
 		src, err := heic.Decode(bytes.NewReader(data), heic.Options{
-			AutoRotate:      true,
+			AutoRotate:     true,
 			FrameSizeLimit: MaxSourcePixels,
-			Threads:         1,
+			Threads:        1,
 		})
 		if err != nil {
 			return nil, Info{}, ErrInvalidImage
