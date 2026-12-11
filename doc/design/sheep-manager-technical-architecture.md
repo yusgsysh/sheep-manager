@@ -833,7 +833,7 @@ GitHub Actions 应承担主要自动化验证职责。
 
 * 格式化检查。
 * `go vet`。
-* `go generate ./ent` 代码同步检查（确保提交的代码与最新 Schema 一致）。
+* ent 生成代码随仓库提交；Schema 变更时在本地运行 `go generate ./ent` 并提交生成结果，CI 不执行代码生成。
 * `atlas migrate validate` 与 `atlas migrate lint` 迁移完整性及安全检查。
 * 单元测试。
 * SQLite 集成测试（可使用内存 SQLite `file:ent?mode=memory&_fk=1` 加速测试）。

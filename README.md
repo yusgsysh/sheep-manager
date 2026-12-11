@@ -8,7 +8,7 @@
 - **前端：** React + TypeScript + Vite + Tailwind CSS + TanStack Query + React Router
 - **认证：** JWT Access Token（15 分钟）+ 轮换 Refresh Token（HttpOnly Cookie），bcrypt 密码哈希
 - **部署：** Docker / Podman 单容器，数据目录持久化；也支持独立二进制
-- **CI：** GitHub Actions 执行 ent 代码生成、gofmt、`go vet`、`go test ./...`、前端类型检查与生产构建
+- **CI：** GitHub Actions 执行 gofmt、`go vet`、`go test ./...`、前端类型检查与生产构建
 
 版本：**V0.1（第一版实现）**。
 
@@ -108,7 +108,6 @@ journalctl --user -u sheep-manager -f
 ```bash
 # 后端
 cd backend
-go generate ./ent        # 生成 ent 代码（首次必须执行）
 go mod tidy
 
 set -a; source ../.env; set +a
@@ -201,7 +200,7 @@ cd backend && go test ./...
 
 覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、WebP 缩略图生成/透明背景/按需回填、HEIC 解码与照片上传、配种状态流转与预产期调整、生产登记事务与幂等、写接口幂等键（重放/键复用/并发/过期接管）、认证令牌、登录后受保护路由与照片上传/缩略图冒烟测试。
 
-CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。
+CI 执行 `gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。ent 生成代码已提交到仓库，CI 和 Docker 构建不再执行代码生成；修改 `backend/ent/schema` 后需在本地运行 `go generate ./ent` 并提交生成结果。
 
 当前 CI 状态：[github.com/yusgsysh/sheep-manager/actions](https://github.com/yusgsysh/sheep-manager/actions)。
 
