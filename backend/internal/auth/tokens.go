@@ -85,13 +85,11 @@ func IssueAccessToken(secret, adminID, sessionID string, ttl time.Duration, now 
 	claims := Claims{
 		SessionID: sessionID,
 		TokenType: accessTokenType,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   adminID,
-			Issuer:    tokenIssuer,
-			IssuedAt:  jwt.NewNumericDate(now),
-			NotBefore: jwt.NewNumericDate(now.Add(-time.Minute)),
-			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
-		},
+		Subject:   adminID,
+		Issuer:    tokenIssuer,
+		IssuedAt:  jwt.NewNumericDate(now),
+		NotBefore: jwt.NewNumericDate(now.Add(-time.Minute)),
+		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }

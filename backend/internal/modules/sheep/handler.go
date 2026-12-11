@@ -130,8 +130,7 @@ func (h *Handler) changeStatus(c *gin.Context) {
 		Notes:       req.Notes,
 		Force:       req.Force,
 	})
-	var blocking *ActiveBreedingError
-	if errors.As(err, &blocking) {
+	if blocking, ok := errors.AsType[*ActiveBreedingError](err); ok {
 		httpx.ErrorWithDetails(c, http.StatusConflict, "active_breeding_records", "该羊只仍有未完成的配种记录，请确认后再变更状态", gin.H{
 			"records": blocking.Records,
 		})

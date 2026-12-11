@@ -350,8 +350,8 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, 600, 400))
-	for y := 0; y < 400; y++ {
-		for x := 0; x < 600; x++ {
+	for y := range 400 {
+		for x := range 600 {
 			img.Set(x, y, color.RGBA{R: uint8(x % 255), G: uint8(y % 255), B: 90, A: 255})
 		}
 	}
@@ -415,8 +415,8 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 
 	// iPhone HEIC uploads are decoded server-side and keep their original bytes.
 	heicImage := image.NewRGBA(image.Rect(0, 0, 64, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 32 {
+		for x := range 64 {
 			heicImage.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
 		}
 	}

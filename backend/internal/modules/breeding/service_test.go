@@ -30,7 +30,7 @@ func TestCreateConfirmAdjustAndClose(t *testing.T) {
 	detail, warnings, err := service.Create(ctx, "", breeding.CreateInput{
 		SheepID:       mother.ID.String(),
 		MatingDate:    mating,
-		GestationDays: intPtr(147),
+		GestationDays: new(147),
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -157,5 +157,3 @@ func TestListAndGetIncludeCurrentSheepPhoto(t *testing.T) {
 		}
 	}
 }
-
-func intPtr(v int) *int { return &v }

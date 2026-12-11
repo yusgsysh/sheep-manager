@@ -39,8 +39,7 @@ func (h *Handler) update(c *gin.Context) {
 	}
 	out, err := h.service.Update(c.Request.Context(), auth.AdminID(c), in)
 	if err != nil {
-		var validation *ValidationError
-		if errors.As(err, &validation) {
+		if validation, ok := errors.AsType[*ValidationError](err); ok {
 			httpx.ValidationError(c, validation.Fields)
 			return
 		}

@@ -27,8 +27,7 @@ func (h *Handler) Register(group *gin.RouterGroup) {
 func (h *Handler) month(c *gin.Context) {
 	out, err := h.service.Month(c.Request.Context(), c.Query("month"))
 	if err != nil {
-		var validation *ValidationError
-		if errors.As(err, &validation) {
+		if validation, ok := errors.AsType[*ValidationError](err); ok {
 			httpx.ValidationError(c, validation.Fields)
 			return
 		}

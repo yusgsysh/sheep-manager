@@ -145,8 +145,8 @@ func TestUploadHEICPhoto(t *testing.T) {
 	row := testutil.Sheep(t, client, "SHEEP-012", "苹果照片", entSheep.SexFemale, entSheep.StatusActive)
 
 	img := image.NewRGBA(image.Rect(0, 0, 64, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 32 {
+		for x := range 64 {
 			img.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
 		}
 	}
@@ -181,8 +181,8 @@ func TestUploadHEICPhoto(t *testing.T) {
 func encodePNG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
-	for y := 0; y < 4; y++ {
-		for x := 0; x < 4; x++ {
+	for y := range 4 {
+		for x := range 4 {
 			img.Set(x, y, color.RGBA{R: 30, G: 120, B: 60, A: 255})
 		}
 	}

@@ -77,8 +77,8 @@ func solidPNG(t *testing.T, width, height int, c color.Color, transparent bool) 
 		img = image.NewNRGBA(image.Rect(0, 0, width, height))
 	} else {
 		rgba := image.NewRGBA(image.Rect(0, 0, width, height))
-		for y := 0; y < height; y++ {
-			for x := 0; x < width; x++ {
+		for y := range height {
+			for x := range width {
 				rgba.Set(x, y, c)
 			}
 		}
@@ -93,8 +93,8 @@ func solidPNG(t *testing.T, width, height int, c color.Color, transparent bool) 
 
 func TestInspectAndThumbnailSupportHEIC(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 64, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 32 {
+		for x := range 64 {
 			src.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
 		}
 	}
@@ -126,8 +126,8 @@ func TestInspectAndThumbnailSupportHEIC(t *testing.T) {
 
 func TestInspectAndThumbnailSupportMultipleFormats(t *testing.T) {
 	src := image.NewRGBA(image.Rect(0, 0, 64, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 32 {
+		for x := range 64 {
 			src.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
 		}
 	}

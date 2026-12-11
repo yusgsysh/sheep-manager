@@ -117,7 +117,7 @@ func Load() (Config, error) {
 	cfg.Timezone = loc
 
 	if v := os.Getenv("CORS_ORIGINS"); v != "" {
-		for _, origin := range strings.Split(v, ",") {
+		for origin := range strings.SplitSeq(v, ",") {
 			if origin = strings.TrimSpace(origin); origin != "" {
 				cfg.CORSOrigins = append(cfg.CORSOrigins, origin)
 			}
