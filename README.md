@@ -145,7 +145,9 @@ cd backend && go test ./...
 
 覆盖：日期/预产期/提醒分类、数据库迁移幂等与外键/部分唯一索引、配种状态流转与预产期调整、生产登记事务与幂等、认证令牌、登录后受保护路由冒烟测试。
 
-CI 同时执行 `go vet`、`gofmt -l`、ent 代码生成检查、前端 `tsc` 与 `vite build`。
+CI 执行 ent 代码生成、`gofmt -l`、`go vet`、`go test ./...`、前端 `tsc` 与 `vite build`，并构建 Docker 镜像、启动容器、验证健康检查、网页和登录后的首页统计接口。
+
+当前 CI 状态：[github.com/yusgsysh/sheep-manager/actions](https://github.com/yusgsysh/sheep-manager/actions)。
 
 ## 结构与取舍（V0.1）
 
