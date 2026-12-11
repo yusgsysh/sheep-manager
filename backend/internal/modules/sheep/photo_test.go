@@ -1,0 +1,97 @@
+package sheep_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"testing"
+
+	entSheep "github.com/yusgsysh/sheep-manager/backend/ent/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/internal/modules/sheep"
+	"github.com/yusgsysh/sheep-manager/backend/internal/testutil"
+)
+
+func TestPhotoLifecycle(t *testing.T) {
+	ctx := context.Background()
+	client, _, photos := newService(t)
+	row := testutil.Sheep(t, client, "SHEEP-010", "拍照羊", entSheep.SexFemale, entSheep.StatusActive)
+	pngBytes := encodePNG(t)
+
+	if _, err := photos.Upload(ctx, "", row.ID.String(), "bad.jpg", []byte("not an image")); !errors.Is(err, sheep.ErrInvalidImage) {
+		t.Fatalf("invalid image upload = %v", err)
+	}
+
+	first, err := photos.Upload(ctx, "", row.ID.String(), "first.png", pngBytes)
+	if err != nil {
+		t.Fatalf("first upload: %v", err)
+	}
+	if !first.IsCurrent || first.MimeType != "image/png" {
+		t.Fatalf("first photo = %+v", first)
+	}
+
+	second, err := photos.Upload(ctx, "", row.ID.String(), "second.png", pngBytes)
+	if err != nil {
+		t.Fatalf("second upload: %v", err)
+	}
+	list, err := photos.List(ctx, row.ID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("photos = %d, want 2", len(list))
+	}
+	current := 0
+	for _, photo := range list {
+		if photo.IsCurrent {
+			current++
+			if photo.ID != second.ID {
+				t.Fatalf("current photo = %s, want newest %s", photo.ID, second.ID)
+			}
+		}
+	}
+	if current != 1 {
+		t.Fatalf("current photos = %d, want exactly 1", current)
+	}
+
+	if err := photos.SetCurrent(ctx, "", row.ID.String(), first.ID); err != nil {
+		t.Fatalf("SetCurrent: %v", err)
+	}
+	list, _ = photos.List(ctx, row.ID.String())
+	for _, photo := range list {
+		if photo.IsCurrent != (photo.ID == first.ID) {
+			t.Fatalf("photo %s current=%v after SetCurrent", photo.ID, photo.IsCurrent)
+		}
+	}
+
+	if err := photos.Delete(ctx, "", row.ID.String(), first.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	list, _ = photos.List(ctx, row.ID.String())
+	if len(list) != 1 || list[0].ID != second.ID || !list[0].IsCurrent {
+		t.Fatalf("after deleting current photo, list = %+v", list)
+	}
+
+	// A photo id from another sheep must not be usable.
+	other := testutil.Sheep(t, client, "SHEEP-011", "", entSheep.SexMale, entSheep.StatusActive)
+	if err := photos.Delete(ctx, "", other.ID.String(), second.ID); !errors.Is(err, sheep.ErrPhotoNotFound) {
+		t.Fatalf("cross-sheep delete = %v", err)
+	}
+}
+
+func encodePNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for y := 0; y < 4; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{R: 30, G: 120, B: 60, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}

@@ -72,3 +72,49 @@ jobs:
         run: bun run check
       - name: Build
         run: bun run build
+
+  docker:
+    name: Docker Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: sheep-manager:ci
+          cache-from: type=gha,scope=sheep-manager
+          cache-to: type=gha,scope=sheep-manager,mode=max
+      - name: Boot the image and check API + web UI
+        run: |
+          set -euo pipefail
+          docker run -d --name sheep-manager-ci -p 18080:8080 \
+            -e APP_ENV=production \
+            -e AUTH_TOKEN_SECRET=ci-secret-ci-secret-ci-secret-ci-secret \
+            -e ADMIN_USERNAME=admin \
+            -e ADMIN_PASSWORD=ci-password-123 \
+            -e APP_TIMEZONE=Asia/Shanghai \
+            sheep-manager:ci
+          trap 'docker logs sheep-manager-ci || true; docker rm -f sheep-manager-ci >/dev/null 2>&1 || true' EXIT
+          healthy=
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz >/dev/null 2>&1; then healthy=1; break; fi
+            sleep 1
+          done
+          if [ -z "$healthy" ]; then
+            echo "container did not become healthy" >&2
+            docker logs sheep-manager-ci >&2 || true
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:18080/ | grep -q "Sheep Manager"
+          token="$(curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"ci-password-123"}' \
+            http://127.0.0.1:18080/api/v1/auth/login | jq -r .access_token)"
+          test -n "$token"
+          test "$token" != "null"
+          curl -fsS -H "Authorization: Bearer $token" \
+            http://127.0.0.1:18080/api/v1/dashboard/summary | grep -q '"counts"'
