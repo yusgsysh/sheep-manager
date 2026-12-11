@@ -151,3 +151,16 @@ jobs:
             echo "$image:latest" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the image is publicly pullable
+        if: github.event_name != 'pull_request'
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          repo="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')/sheep-manager"
+          token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull&service=ghcr.io" | jq -r .token)"
+          curl -fsS -o /dev/null \
+            -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+            "https://ghcr.io/v2/${repo}/manifests/${GITHUB_SHA}"
+          echo "anonymous pull of ${repo}:${GITHUB_SHA} succeeded" >> "$GITHUB_STEP_SUMMARY"

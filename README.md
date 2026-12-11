@@ -51,7 +51,7 @@ ghcr.io/yusgsysh/sheep-manager:latest
 ghcr.io/yusgsysh/sheep-manager:<commit-sha>
 ```
 
-若 GHCR 包仍为私有，拉取前需要 `docker login ghcr.io`；也可以在 GitHub 的 Package settings 中把包可见性改为 public。
+镜像包是**公开**的，可以匿名拉取（CI 会验证匿名 manifest 请求）。
 
 打开 `http://服务器地址:8080`，使用 `.env` 中的管理员账号登录。数据库和照片保存在 Docker 命名卷 `sheep-manager-data` 中。
 
