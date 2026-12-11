@@ -13,7 +13,8 @@ COPY backend/ ./
 RUN go generate ./ent && go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sheep-manager ./cmd/server
 
 FROM alpine:3.20
-RUN addgroup -S app && adduser -S app -G app \
+RUN apk add --no-cache tzdata \
+    && addgroup -S app && adduser -S app -G app \
     && mkdir -p /data/uploads /app/web \
     && chown -R app:app /data /app
 COPY --from=api /out/sheep-manager /app/sheep-manager

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata"
 
 	"github.com/yusgsysh/sheep-manager/backend/internal/app"
 	"github.com/yusgsysh/sheep-manager/backend/internal/config"
