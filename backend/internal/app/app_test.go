@@ -149,6 +149,40 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 	}
 	res.Body.Close()
 
+	// Creating a breeding record always returns warnings as a list, never null.
+	matingDate := time.Now().UTC().Format("2006-01-02")
+	breedingBody, _ := json.Marshal(map[string]any{
+		"sheep_id":       createdSheep.ID,
+		"mating_date":    matingDate,
+		"gestation_days": 147,
+	})
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/breeding", bytes.NewReader(breedingBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create breeding = %d", res.StatusCode)
+	}
+	var createdBreeding struct {
+		Record struct {
+			ID string `json:"id"`
+		} `json:"record"`
+		Warnings json.RawMessage `json:"warnings"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&createdBreeding); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if string(createdBreeding.Warnings) != "[]" {
+		t.Fatalf("breeding warnings = %s, want []", createdBreeding.Warnings)
+	}
+	if createdBreeding.Record.ID == "" {
+		t.Fatal("breeding record has no id")
+	}
+
 	img := image.NewRGBA(image.Rect(0, 0, 600, 400))
 	for y := 0; y < 400; y++ {
 		for x := 0; x < 600; x++ {

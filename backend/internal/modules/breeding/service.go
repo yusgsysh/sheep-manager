@@ -217,7 +217,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 	}
 
 	var id uuid.UUID
-	var warnings []string
+	warnings := []string{}
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		owner, err := tx.Sheep.Get(ctx, sheepID)
 		if err != nil {

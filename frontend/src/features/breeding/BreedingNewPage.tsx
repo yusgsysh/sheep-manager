@@ -46,8 +46,9 @@ export function BreedingNewPage() {
         gestation_days: gestation,
         notes: notes.trim(),
       });
-      if (result.warnings.length > 0) {
-        setWarnings(result.warnings);
+      const createdWarnings = result.warnings ?? [];
+      if (createdWarnings.length > 0) {
+        setWarnings(createdWarnings);
         setCreatedId(result.record.id);
       } else {
         navigate(`/breeding/${result.record.id}`, { replace: true });
