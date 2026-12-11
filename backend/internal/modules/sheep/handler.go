@@ -226,7 +226,7 @@ func writeError(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrPhotoNotFound):
 		httpx.Error(c, http.StatusNotFound, "not_found", "记录不存在")
 	case errors.Is(err, ErrInvalidImage):
-		httpx.Error(c, http.StatusUnsupportedMediaType, "invalid_image", "仅支持 JPG、PNG 或 WebP 图片")
+		httpx.Error(c, http.StatusUnsupportedMediaType, "invalid_image", "仅支持 JPG、PNG、WebP、GIF、BMP 或 TIFF 图片")
 	case errors.Is(err, ErrConflict):
 		httpx.Error(c, http.StatusConflict, "conflict", "当前状态不允许该操作")
 	case errors.Is(err, storage.ErrInvalidKey):

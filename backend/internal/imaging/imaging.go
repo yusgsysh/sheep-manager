@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	_ "image/gif"
 	_ "image/png"
 	"math"
-	"net/http"
 
 	"github.com/gen2brain/webp"
+	_ "golang.org/x/image/bmp"
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 )
 
@@ -59,20 +61,12 @@ func Inspect(data []byte) (Info, error) {
 	if len(data) == 0 {
 		return Info{}, ErrInvalidImage
 	}
-	detected := http.DetectContentType(data)
-	var ext, format string
-	switch detected {
-	case "image/jpeg":
-		ext, format = "jpg", "jpeg"
-	case "image/png":
-		ext, format = "png", "png"
-	case "image/webp":
-		ext, format = "webp", "webp"
-	default:
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
 		return Info{}, ErrInvalidImage
 	}
-	cfg, decoded, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || decoded != format {
+	mimeType, ext, ok := formatInfo(format)
+	if !ok {
 		return Info{}, ErrInvalidImage
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 ||
@@ -81,12 +75,32 @@ func Inspect(data []byte) (Info, error) {
 		return Info{}, ErrInvalidImage
 	}
 	return Info{
-		MimeType: detected,
+		MimeType: mimeType,
 		Ext:      ext,
 		Format:   format,
 		Width:    cfg.Width,
 		Height:   cfg.Height,
 	}, nil
+}
+
+// formatInfo maps the decoder format to the stored MIME type and extension.
+func formatInfo(format string) (mimeType, ext string, ok bool) {
+	switch format {
+	case "jpeg":
+		return "image/jpeg", "jpg", true
+	case "png":
+		return "image/png", "png", true
+	case "webp":
+		return "image/webp", "webp", true
+	case "gif":
+		return "image/gif", "gif", true
+	case "bmp":
+		return "image/bmp", "bmp", true
+	case "tiff":
+		return "image/tiff", "tiff", true
+	default:
+		return "", "", false
+	}
 }
 
 // Decode validates and fully decodes an image.

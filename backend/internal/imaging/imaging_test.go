@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"testing"
 
+	"golang.org/x/image/bmp"
+	"golang.org/x/image/tiff"
 	"golang.org/x/image/webp"
 )
 
@@ -85,4 +88,55 @@ func solidPNG(t *testing.T, width, height int, c color.Color, transparent bool) 
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+func TestInspectAndThumbnailSupportMultipleFormats(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 64, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 64; x++ {
+			src.Set(x, y, color.RGBA{R: uint8(x * 3), G: uint8(y * 5), B: 120, A: 255})
+		}
+	}
+	cases := []struct {
+		name   string
+		format string
+		mime   string
+		ext    string
+		encode func(*bytes.Buffer) error
+	}{
+		{"gif", "gif", "image/gif", "gif", func(buf *bytes.Buffer) error {
+			return gif.Encode(buf, src, nil)
+		}},
+		{"bmp", "bmp", "image/bmp", "bmp", func(buf *bytes.Buffer) error {
+			return bmp.Encode(buf, src)
+		}},
+		{"tiff", "tiff", "image/tiff", "tiff", func(buf *bytes.Buffer) error {
+			return tiff.Encode(buf, src, nil)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := tc.encode(&buf); err != nil {
+				t.Fatalf("encode %s: %v", tc.name, err)
+			}
+			info, err := Inspect(buf.Bytes())
+			if err != nil {
+				t.Fatalf("Inspect %s: %v", tc.name, err)
+			}
+			if info.Format != tc.format || info.MimeType != tc.mime || info.Ext != tc.ext {
+				t.Fatalf("info = %+v, want %s/%s/%s", info, tc.format, tc.mime, tc.ext)
+			}
+			result, err := Thumbnail(buf.Bytes(), 32)
+			if err != nil {
+				t.Fatalf("Thumbnail %s: %v", tc.name, err)
+			}
+			if result.Source.MimeType != tc.mime || result.MimeType != "image/webp" {
+				t.Fatalf("thumbnail mime = %q / %q", result.MimeType, result.Source.MimeType)
+			}
+			if result.Width != 32 || result.Height != 16 {
+				t.Fatalf("thumbnail size = %dx%d, want 32x16", result.Width, result.Height)
+			}
+		})
+	}
 }

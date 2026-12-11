@@ -114,7 +114,7 @@ FRONTEND_DIR=../frontend/dist SERVER_MODE=all ./sheep-manager
 | `STORAGE_LOCAL_PATH` | `./data/uploads` | 照片目录 |
 | `AUTH_TOKEN_SECRET` | 必填 | 至少 32 字符，`openssl rand -base64 48` |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 必填 | 首次启动、用户表为空时创建管理员 |
-| `MAX_UPLOAD_BYTES` | 8 MiB | 照片大小上限（JPG/PNG/WebP） |
+| `MAX_UPLOAD_BYTES` | 8 MiB | 照片大小上限（JPG/PNG/WebP/GIF/BMP/TIFF） |
 
 ## API
 
@@ -157,6 +157,7 @@ GET    /audit-logs
 - 同一配种记录最多一条生产记录（数据库唯一约束 + 事务内检查）。
 - 出售/死亡/淘汰不删除任何历史；存在未完成配种记录时 API 返回 409，需显式 `force`。
 - 照片文件与数据库分离，数据库只保存随机存储键；照片访问需要认证。
+- 上传支持 JPG、PNG、WebP、GIF、BMP、TIFF；原图保留原格式，缩略图统一生成 WebP。
 
 ## 测试
 
