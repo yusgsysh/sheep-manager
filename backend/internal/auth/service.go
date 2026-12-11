@@ -158,7 +158,7 @@ func (s *Service) Refresh(ctx context.Context, raw string) (Tokens, error) {
 		return Tokens{}, fmt.Errorf("load session: %w", err)
 	}
 	now := s.now().UTC()
-	if session.RevokedAt != nil || !session.ExpiresAt.After(now) {
+	if !session.RevokedAt.IsZero() || !session.ExpiresAt.After(now) {
 		return Tokens{}, ErrSessionInvalid
 	}
 	stored := session.RefreshTokenHash
@@ -296,7 +296,7 @@ func toSession(session *ent.AuthSession, current bool) Session {
 		ExpiresAt:  session.ExpiresAt.UTC(),
 		Current:    current,
 	}
-	if session.RevokedAt != nil {
+	if !session.RevokedAt.IsZero() {
 		t := session.RevokedAt.UTC()
 		out.RevokedAt = &t
 	}

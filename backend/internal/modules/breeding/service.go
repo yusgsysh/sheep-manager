@@ -465,7 +465,7 @@ func toSummary(record *ent.BreedingRecord, today string, reminderDays int) api.B
 		DaysUntil:         domain.DaysUntil(today, record.DueDate),
 		Bucket:            string(domain.ClassifyDue(today, record.DueDate, reminderDays)),
 	}
-	if record.ConfirmedAt != nil {
+	if !record.ConfirmedAt.IsZero() {
 		t := record.ConfirmedAt.UTC()
 		out.ConfirmedAt = &t
 	}
