@@ -60,6 +60,17 @@ select {
   outline-offset: 3px;
 }
 
+/* Date fields are framed by the wrapper in <Input>, which draws the focus
+   ring. The inner input is borderless and padding-free, so its own outline
+   sits inside that frame instead of around it. */
+input[type="date"]:focus-visible,
+input[type="time"]:focus-visible,
+input[type="datetime-local"]:focus-visible,
+input[type="month"]:focus-visible,
+input[type="week"]:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--color-brand-200);
   color: var(--color-brand-950);
