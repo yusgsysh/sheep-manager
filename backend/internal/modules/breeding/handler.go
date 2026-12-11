@@ -67,12 +67,7 @@ func (h *Handler) create(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, warnings, err := h.service.Create(c.Request.Context(), auth.AdminID(c), CreateInput{
-		SheepID:       req.SheepID,
-		MatingDate:    req.MatingDate,
-		GestationDays: req.GestationDays,
-		Notes:         req.Notes,
-	})
+	detail, warnings, err := h.service.Create(c.Request.Context(), auth.AdminID(c), CreateInput(req))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -122,10 +117,7 @@ func (h *Handler) adjustDueDate(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, err := h.service.AdjustDueDate(c.Request.Context(), auth.AdminID(c), c.Param("id"), AdjustInput{
-		DueDate: req.DueDate,
-		Reason:  req.Reason,
-	})
+	detail, err := h.service.AdjustDueDate(c.Request.Context(), auth.AdminID(c), c.Param("id"), AdjustInput(req))
 	if err != nil {
 		writeError(c, err)
 		return

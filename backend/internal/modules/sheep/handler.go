@@ -82,12 +82,7 @@ func (h *Handler) create(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, err := h.service.Create(c.Request.Context(), auth.AdminID(c), CreateInput{
-		Name:      req.Name,
-		Sex:       req.Sex,
-		BirthDate: req.BirthDate,
-		Notes:     req.Notes,
-	})
+	detail, err := h.service.Create(c.Request.Context(), auth.AdminID(c), CreateInput(req))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -124,12 +119,7 @@ func (h *Handler) changeStatus(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, err := h.service.ChangeStatus(c.Request.Context(), auth.AdminID(c), c.Param("id"), StatusInput{
-		Status:      req.Status,
-		ChangedDate: req.ChangedDate,
-		Notes:       req.Notes,
-		Force:       req.Force,
-	})
+	detail, err := h.service.ChangeStatus(c.Request.Context(), auth.AdminID(c), c.Param("id"), StatusInput(req))
 	if blocking, ok := errors.AsType[*ActiveBreedingError](err); ok {
 		httpx.ErrorWithDetails(c, http.StatusConflict, "active_breeding_records", "该羊只仍有未完成的配种记录，请确认后再变更状态", gin.H{
 			"records": blocking.Records,

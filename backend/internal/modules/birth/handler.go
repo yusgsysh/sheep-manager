@@ -83,13 +83,7 @@ func (h *Handler) create(c *gin.Context) {
 	}
 	lambs := make([]LambInput, 0, len(req.Lambs))
 	for _, lamb := range req.Lambs {
-		lambs = append(lambs, LambInput{
-			Sex:           lamb.Sex,
-			Outcome:       lamb.Outcome,
-			CreateProfile: lamb.CreateProfile,
-			Name:          lamb.Name,
-			Notes:         lamb.Notes,
-		})
+		lambs = append(lambs, LambInput(lamb))
 	}
 	detail, err := h.service.Create(c.Request.Context(), auth.AdminID(c), CreateInput{
 		BreedingRecordID: req.BreedingRecordID,
@@ -110,10 +104,7 @@ func (h *Handler) createProfile(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, err := h.service.CreateProfile(c.Request.Context(), auth.AdminID(c), c.Param("id"), c.Param("lambId"), ProfileInput{
-		Name:  req.Name,
-		Notes: req.Notes,
-	})
+	detail, err := h.service.CreateProfile(c.Request.Context(), auth.AdminID(c), c.Param("id"), c.Param("lambId"), ProfileInput(req))
 	if err != nil {
 		writeError(c, err)
 		return
