@@ -1,0 +1,19 @@
+{
+  "name": "Sheep Manager",
+  "short_name": "羊群",
+  "description": "羊群档案、配种、预产提醒与生产登记",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

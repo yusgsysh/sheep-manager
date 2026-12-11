@@ -1,0 +1,22 @@
+services:
+  sheep-manager:
+    build: .
+    image: sheep-manager:latest
+    container_name: sheep-manager
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_DSN: "file:/data/sheep-manager.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"
+      STORAGE_LOCAL_PATH: /data/uploads
+      SERVER_MODE: all
+      FRONTEND_DIR: /app/web
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
