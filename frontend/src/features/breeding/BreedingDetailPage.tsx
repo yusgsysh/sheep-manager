@@ -9,7 +9,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { dueLabel, formatDate, formatDateTime } from "../../lib/format";
-import { buildBreedingIcs, downloadIcs } from "../../lib/ics";
+import { addBreedingEventToCalendar } from "../../lib/ics";
 
 export function BreedingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -87,18 +87,15 @@ export function BreedingDetailPage() {
 
   function addToCalendar() {
     if (!data) return;
-    downloadIcs(
-      `breeding-${data.sheep?.sheep_code ?? data.id}-due.ics`,
-      buildBreedingIcs({
-        id: data.id,
-        sheepCode: data.sheep?.sheep_code ?? "羊只",
-        sheepName: data.sheep?.name,
-        dueDate: data.due_date,
-        matingDate: data.mating_date,
-        gestationDays: data.gestation_days,
-        url: `${window.location.origin}/breeding/${data.id}`,
-      }),
-    );
+    addBreedingEventToCalendar({
+      id: data.id,
+      sheepCode: data.sheep?.sheep_code ?? "羊只",
+      sheepName: data.sheep?.name,
+      dueDate: data.due_date,
+      matingDate: data.mating_date,
+      gestationDays: data.gestation_days,
+      url: `${window.location.origin}/breeding/${data.id}`,
+    });
   }
 
   function openAction(next: "confirm" | "not_pregnant" | "cancel") {
