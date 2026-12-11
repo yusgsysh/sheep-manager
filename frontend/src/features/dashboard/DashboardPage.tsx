@@ -85,8 +85,8 @@ export function DashboardPage() {
       </div>
 
       <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-brand-600" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <CalendarDays className="h-4 w-4 shrink-0 text-brand-600" />
           <h2 className="text-[15px] font-semibold text-stone-900">繁殖提醒</h2>
           {totalDue > 0 && <Badge tone="rose">{totalDue} 项待关注</Badge>}
         </div>
@@ -94,7 +94,7 @@ export function DashboardPage() {
           type="button"
           onClick={() => void refetch()}
           disabled={isFetching}
-          className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-stone-500 transition hover:bg-white hover:text-brand-700 disabled:opacity-50"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs text-stone-500 transition hover:bg-white hover:text-brand-700 disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
           刷新
@@ -192,7 +192,7 @@ function QuickAction({ to, label, icon: Icon }: { to: string; label: string; ico
   return (
     <Link
       to={to}
-      className="group flex flex-col items-center gap-1.5 rounded-2xl border border-stone-200/85 bg-white px-2 py-3 text-xs font-semibold text-stone-700 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-800 hover:shadow-float"
+      className="group flex h-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-stone-200/85 bg-white px-2 py-3 text-center text-xs font-semibold text-stone-700 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-800 hover:shadow-float"
     >
       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 transition group-hover:bg-brand-100">
         <Icon className="h-4 w-4" />
@@ -222,17 +222,17 @@ function StatCard({
     sky: "bg-sky-50 text-sky-700 ring-sky-100",
   };
   return (
-    <Link to={to} className="group rounded-2xl border border-stone-200/85 bg-white p-4 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float">
+    <Link to={to} className="group flex h-full flex-col rounded-2xl border border-stone-200/85 bg-white p-4 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs text-stone-500">{label}</p>
-          <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-stone-900">{value}</p>
-        </div>
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ring-1 ring-inset ${colors[tone]}`}>
+        {/* Two lines are reserved so a label that wraps keeps the numbers and the
+            footer of every card in the same row aligned. */}
+        <p className="line-clamp-2 min-h-[2lh] min-w-0 text-xs leading-5 text-stone-500">{label}</p>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${colors[tone]}`}>
           <Icon className="h-[17px] w-[17px]" />
         </span>
       </div>
-      <p className="mt-3 flex items-center gap-1 text-[10px] font-medium text-stone-400 transition group-hover:text-brand-600">
+      <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-stone-900">{value}</p>
+      <p className="mt-auto flex items-center gap-1 pt-3 text-[10px] font-medium text-stone-400 transition group-hover:text-brand-600">
         查看明细 <ArrowRight className="h-3 w-3" />
       </p>
     </Link>
@@ -308,14 +308,14 @@ function ReminderSection({
             <div className="flex shrink-0 flex-col items-stretch gap-1.5">
               <Link
                 to={`/birth/new?breeding_id=${item.breeding_id}`}
-                className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-700 px-2.5 text-[11px] font-medium text-white transition hover:bg-brand-800"
+                className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-brand-700 px-2.5 text-[11px] font-medium text-white transition hover:bg-brand-800"
               >
                 登记生产
               </Link>
               {item.status === "pending_confirmation" && (
                 <button
                   type="button"
-                  className="h-7 rounded-lg border border-stone-200 px-2 text-[11px] text-stone-600 transition hover:bg-stone-50 disabled:opacity-50"
+                  className="h-7 whitespace-nowrap rounded-lg border border-stone-200 px-2 text-[11px] text-stone-600 transition hover:bg-stone-50 disabled:opacity-50"
                   disabled={confirmingId === item.breeding_id}
                   onClick={() => onConfirm(item.breeding_id)}
                 >

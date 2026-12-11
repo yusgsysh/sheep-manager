@@ -34,7 +34,7 @@ const buttonSizes: Record<ButtonSize, string> = {
 };
 
 const buttonBase =
-  "inline-flex shrink-0 items-center justify-center gap-2 font-medium transition-all duration-150 hover:-translate-y-px active:translate-y-0";
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-150 hover:-translate-y-px active:translate-y-0";
 
 export function Button({
   variant = "primary",
@@ -87,9 +87,32 @@ export function LinkButton({
   );
 }
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+const temporalInputTypes = new Set(["date", "time", "datetime-local", "month", "week"]);
+
+export function Input({ className, type, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  if (type && temporalInputTypes.has(type)) {
+    // Safari sizes a native date picker's padding and border outside its box, so
+    // the field pokes out of its card no matter what width it is given. Draw the
+    // frame on a plain wrapper instead and let the field fill it as a borderless,
+    // padding-free box, which Safari cannot grow past the frame.
+    return (
+      <span
+        className={cn(
+          "relative block h-11 w-full rounded-xl border border-stone-200 bg-white px-3 shadow-sm shadow-stone-900/[0.02] transition hover:border-stone-300 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 has-[:disabled]:bg-stone-100",
+          className,
+        )}
+      >
+        <input
+          type={type}
+          className="block h-full w-full min-w-0 border-0 bg-transparent p-0 text-base text-stone-900 outline-none disabled:text-stone-500"
+          {...rest}
+        />
+      </span>
+    );
+  }
   return (
     <input
+      type={type}
       className={cn(
         "h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-base text-stone-900 shadow-sm shadow-stone-900/[0.02] outline-none transition placeholder:text-stone-400 hover:border-stone-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:bg-stone-100 disabled:text-stone-500",
         className,
@@ -174,8 +197,8 @@ export function Card({ className, children }: { className?: string; children: Re
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-[15px] font-semibold tracking-tight text-stone-900">{children}</h2>
-      {action}
+      <h2 className="min-w-0 text-[15px] font-semibold tracking-tight text-stone-900">{children}</h2>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -206,7 +229,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium leading-none ring-1 ring-inset",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium leading-none ring-1 ring-inset",
         toneClasses[tone],
         className,
       )}

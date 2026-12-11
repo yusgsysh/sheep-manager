@@ -21,7 +21,7 @@ export function SheepCard({ sheep }: { sheep: Sheep }) {
           <SheepStatusBadge status={sheep.status} />
         </div>
         <p className="mt-1 truncate text-base font-semibold text-stone-900">{sheep.name || "未命名"}</p>
-        <div className="mt-1 flex items-center gap-2 text-xs text-stone-500">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500">
           <SexDot sex={sheep.sex} />
           {sexLabels[sheep.sex]}
           <span aria-hidden="true">·</span>
