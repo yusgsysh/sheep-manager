@@ -161,8 +161,8 @@ func TestUploadHEICPhoto(t *testing.T) {
 	if photo.MimeType != "image/heic" || !photo.IsCurrent {
 		t.Fatalf("photo = %+v", photo)
 	}
-	if photo.ThumbnailWidth != 32 || photo.ThumbnailHeight != 16 {
-		t.Fatalf("thumbnail dimensions = %dx%d, want 32x16", photo.ThumbnailWidth, photo.ThumbnailHeight)
+	if photo.ThumbnailWidth != 64 || photo.ThumbnailHeight != 32 {
+		t.Fatalf("thumbnail dimensions = %dx%d, want 64x32", photo.ThumbnailWidth, photo.ThumbnailHeight)
 	}
 	original, _, err := photos.Open(ctx, photo.ID)
 	if err != nil {

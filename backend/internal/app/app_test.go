@@ -455,7 +455,7 @@ func TestLoginAndProtectedRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if heicPhoto.MimeType != "image/heic" || heicPhoto.ThumbnailWidth != 32 || heicPhoto.URL == "" {
+	if heicPhoto.MimeType != "image/heic" || heicPhoto.ThumbnailWidth != 64 || heicPhoto.URL == "" {
 		t.Fatalf("HEIC photo = %+v", heicPhoto)
 	}
 	req, _ = http.NewRequest(http.MethodGet, server.URL+heicPhoto.URL, nil)
