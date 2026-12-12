@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -120,7 +121,7 @@ func check(root string) error {
 		return err
 	}
 	readme, err := fileBytes(filepath.Join(root, "README.md"))
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	if agents > maxAgentsBytes {

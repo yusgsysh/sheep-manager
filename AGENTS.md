@@ -28,5 +28,6 @@ No multi-tenant/RBAC, PostgreSQL, S3, Redis/queues, microservices, Atlas, OpenAP
 ```bash
 cd backend && go test ./...
 cd frontend && bun install && bun test && bun run build
-./deploy/install.sh   # Podman/Quadlet; see README for Docker
+docker compose up -d --build   # Docker; see compose.yaml
+./deploy/install.sh             # Podman/Quadlet
 ```

@@ -76,3 +76,11 @@ func TestCheckRejectsOversizedRootDocs(t *testing.T) {
 		t.Fatalf("check = %v", err)
 	}
 }
+
+func TestCheckAcceptsAgentsOnly(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "AGENTS.md", "# Notes\n\nShort.\n")
+	if err := check(root); err != nil {
+		t.Fatal(err)
+	}
+}
