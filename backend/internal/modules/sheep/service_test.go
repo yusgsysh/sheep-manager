@@ -133,7 +133,17 @@ func TestCreateAndUpdateRejectOverlongNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create 100-character name: %v", err)
 	}
+	// 100 Chinese characters are 300 bytes; the limit is characters, not bytes.
+	if _, err := service.Create(ctx, "", sheep.CreateInput{Sex: "female", Name: strings.Repeat("羊", 100)}); err != nil {
+		t.Fatalf("Create 100-rune name: %v", err)
+	}
 	var update sheep.UpdateInput
+	if err := json.Unmarshal([]byte(`{"name":"`+strings.Repeat("羊", 100)+`"}`), &update); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(ctx, "", created.ID, update); err != nil {
+		t.Fatalf("Update 100-rune name: %v", err)
+	}
 	if err := json.Unmarshal([]byte(`{"name":"`+strings.Repeat("羊", 101)+`"}`), &update); err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@ func (Sheep) Fields() []ent.Field {
 	return append([]ent.Field{
 		uuidID(),
 		field.String("sheep_code").MaxLen(32).NotEmpty().Unique().Immutable(),
-		field.String("name").MaxLen(100).Optional(),
+		field.String("name").MaxRuneLen(100).Optional(),
 		field.Enum("sex").Values("male", "female", "unknown"),
 		optionalDate("birth_date"),
 		field.Enum("status").Values("active", "sold", "deceased", "culled").Default("active"),

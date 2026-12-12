@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -307,7 +308,7 @@ func (s *Service) Update(ctx context.Context, actorID, id string, in UpdateInput
 	if in.Sex != nil && !validSex(*in.Sex) {
 		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"sex": "性别必须是 male、female 或 unknown"}}
 	}
-	if in.Name.Set && in.Name.Value != nil && len(strings.TrimSpace(*in.Name.Value)) > 100 {
+	if in.Name.Set && in.Name.Value != nil && utf8.RuneCountInString(strings.TrimSpace(*in.Name.Value)) > 100 {
 		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"name": "名称不能超过 100 个字符"}}
 	}
 	if in.BirthDate.Set && in.BirthDate.Value != nil {
@@ -481,7 +482,7 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 
 func (s *Service) validateCreate(in CreateInput) error {
 	fields := map[string]string{}
-	if len(strings.TrimSpace(in.Name)) > 100 {
+	if utf8.RuneCountInString(strings.TrimSpace(in.Name)) > 100 {
 		fields["name"] = "名称不能超过 100 个字符"
 	}
 	if !validSex(in.Sex) {

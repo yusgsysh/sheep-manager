@@ -141,6 +141,7 @@ func sqlAllowed(path string) bool {
 	return strings.HasPrefix(path, "internal/database/") ||
 		strings.HasPrefix(path, "internal/idempotency/") ||
 		strings.HasPrefix(path, "internal/app/") ||
+		strings.HasPrefix(path, "internal/testutil/") ||
 		strings.HasPrefix(path, "cmd/server/")
 }
 

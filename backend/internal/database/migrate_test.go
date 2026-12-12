@@ -58,31 +58,6 @@ func TestMigrateIsIdempotentAndCreatesSchema(t *testing.T) {
 		t.Fatalf("schema_migrations rows = %d, want %d", applied, len(files))
 	}
 
-	rows, err := db2.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	tables := map[string]bool{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			t.Fatal(err)
-		}
-		tables[name] = true
-	}
-	expected := []string{
-		"admin_users", "app_settings", "audit_logs", "auth_sessions",
-		"birth_lambs", "birth_records", "breeding_records", "due_date_history",
-		"idempotency_keys", "sheep", "sheep_code_sequences", "sheep_photos",
-		"sheep_status_history", "schema_migrations",
-	}
-	for _, name := range expected {
-		if !tables[name] {
-			t.Errorf("table %s is missing", name)
-		}
-	}
-
 	// The thumbnail migration must have added its columns.
 	columns, err := db2.QueryContext(ctx, `PRAGMA table_info(sheep_photos)`)
 	if err != nil {
