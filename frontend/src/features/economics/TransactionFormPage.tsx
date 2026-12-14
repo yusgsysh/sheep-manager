@@ -284,6 +284,7 @@ export function TransactionFormPage() {
               <Select value={quantityUnit} onChange={(event) => setQuantityUnit(event.target.value)} disabled={readOnly || saving}>
                 <option value="head">只</option>
                 <option value="kg">公斤</option>
+                <option value="jin">斤</option>
                 <option value="g">克</option>
                 <option value="other">其他</option>
               </Select>

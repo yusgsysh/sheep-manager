@@ -10,6 +10,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/internal/api"
 	"github.com/yusgsysh/sheep-manager/backend/internal/auth"
 	"github.com/yusgsysh/sheep-manager/backend/internal/httpx"
+	economicsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/economics"
 	"github.com/yusgsysh/sheep-manager/backend/internal/storage"
 )
 
@@ -54,10 +55,13 @@ type createRequest struct {
 }
 
 type statusRequest struct {
-	Status      string `json:"status"`
-	ChangedDate string `json:"changed_date"`
-	Notes       string `json:"notes"`
-	Force       bool   `json:"force"`
+	Status        string `json:"status"`
+	ChangedDate   string `json:"changed_date"`
+	Notes         string `json:"notes"`
+	Force         bool   `json:"force"`
+	SalePrice     string `json:"sale_price"`
+	SaleWeightJin string `json:"sale_weight_jin"`
+	SaleWeight    string `json:"sale_weight"`
 }
 
 func (h *Handler) list(c *gin.Context) {
@@ -124,7 +128,18 @@ func (h *Handler) changeStatus(c *gin.Context) {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
 		return
 	}
-	detail, err := h.service.ChangeStatus(c.Request.Context(), auth.AdminID(c), c.Param("id"), StatusInput(req))
+	saleWeightJin := req.SaleWeightJin
+	if saleWeightJin == "" {
+		saleWeightJin = req.SaleWeight
+	}
+	detail, err := h.service.ChangeStatus(c.Request.Context(), auth.AdminID(c), c.Param("id"), StatusInput{
+		Status:        req.Status,
+		ChangedDate:   req.ChangedDate,
+		Notes:         req.Notes,
+		Force:         req.Force,
+		SalePrice:     req.SalePrice,
+		SaleWeightJin: saleWeightJin,
+	})
 	if blocking, ok := errors.AsType[*ActiveBreedingError](err); ok {
 		httpx.ErrorWithDetails(c, http.StatusConflict, "active_breeding_records", "该羊只仍有未完成的配种记录，请确认后再变更状态", gin.H{
 			"records": blocking.Records,
@@ -223,6 +238,8 @@ func writeError(c *gin.Context, err error) {
 		httpx.Error(c, http.StatusUnsupportedMediaType, "invalid_image", "仅支持 JPG、HEIC、PNG、WebP、GIF、BMP 或 TIFF 图片")
 	case errors.Is(err, ErrConflict):
 		httpx.Error(c, http.StatusConflict, "conflict", "当前状态不允许该操作")
+	case errors.Is(err, economicsmodule.ErrPeriodClosed):
+		httpx.Error(c, http.StatusConflict, "period_closed", "该会计期间已关账，不能修改或新增记录")
 	case errors.Is(err, storage.ErrInvalidKey):
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "无效的照片路径")
 	default:

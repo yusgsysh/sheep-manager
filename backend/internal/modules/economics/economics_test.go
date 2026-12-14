@@ -510,3 +510,91 @@ func TestCSVImportExportAndFilters(t *testing.T) {
 }
 
 func intPtr(value int) *int { return &value }
+
+func TestSellingSheepCreatesRevenueAndUsesJinWeight(t *testing.T) {
+	ctx := context.Background()
+	client, settingsService, service := newService(t)
+	costCats, _ := categoryIDs(t, service)
+	store, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	photos := sheepmodule.NewPhotoService(client, store, 2<<20)
+	sheepService := sheepmodule.NewService(client, settingsService, photos)
+	created, err := sheepService.Create(ctx, "", sheepmodule.CreateInput{
+		Sex: "female", Name: "出售羊", Breed: "湖羊",
+		BirthWeightGrams: intPtr(3000), CurrentWeightGrams: intPtr(18000),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateTransaction(ctx, "", economics.TransactionInput{
+		Type: "expense", CostCategoryID: costCats["feed"], Amount: "200.00",
+		TransactionDate: "2026-08-01", SheepID: created.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := sheepService.ChangeStatus(ctx, "", created.ID, sheepmodule.StatusInput{
+		Status: "sold", ChangedDate: "2026-08-15",
+		SalePrice: "1500.00", SaleWeightJin: "120.5",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.Status != "sold" {
+		t.Fatalf("status = %s", changed.Status)
+	}
+	if changed.CurrentWeightGrams == nil || *changed.CurrentWeightGrams != 60250 {
+		t.Fatalf("current weight grams = %v, want 60250", changed.CurrentWeightGrams)
+	}
+	sales, total, err := service.ListTransactions(ctx, economics.TransactionListParams{Type: "revenue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(sales) != 1 {
+		t.Fatalf("revenue rows = %d/%d, want 1", len(sales), total)
+	}
+	sale := sales[0]
+	if sale.Amount != "1500.00" || sale.Quantity != "120.5" || sale.QuantityUnit != "jin" {
+		t.Fatalf("sale transaction = %+v", sale)
+	}
+	if sale.RevenueCategory == nil || sale.RevenueCategory.Code != "live_sheep" ||
+		sale.Sheep == nil || sale.Sheep.ID != created.ID ||
+		sale.SourceType != "sheep" || sale.SourceID != created.ID {
+		t.Fatalf("sale linkage = %+v", sale)
+	}
+	summary, err := service.SheepEconomics(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.BookValue != "0.00" || summary.TotalCost != "200.00" || summary.TotalRevenue != "1500.00" || summary.NetProfit != "1300.00" {
+		t.Fatalf("sheep economics after sale = %+v", summary)
+	}
+	dash, err := service.Dashboard(ctx, economics.DashboardParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dash.Summary.TotalRevenue != "1500.00" || dash.Summary.TotalCost != "200.00" || dash.Summary.NetProfit != "1300.00" {
+		t.Fatalf("dashboard summary = %+v", dash.Summary)
+	}
+	// 1500 yuan / (120.5 jin * 0.5 kg/jin) = 24.90 yuan per kg.
+	if dash.Summary.RevenuePerKg == nil || *dash.Summary.RevenuePerKg != "24.90" {
+		t.Fatalf("revenue per kg = %v, want 24.90", dash.Summary.RevenuePerKg)
+	}
+	// Invalid sale fields are rejected without changing status.
+	second, err := sheepService.Create(ctx, "", sheepmodule.CreateInput{Sex: "male"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = sheepService.ChangeStatus(ctx, "", second.ID, sheepmodule.StatusInput{
+		Status: "sold", ChangedDate: "2026-08-15", SalePrice: "0", SaleWeightJin: "100",
+	})
+	var validation *sheepmodule.ValidationError
+	if !errors.As(err, &validation) || validation.Fields["sale_price"] == "" {
+		t.Fatalf("invalid sale price err = %v", err)
+	}
+	stillActive, err := sheepService.Get(ctx, second.ID)
+	if err != nil || stillActive.Status != "active" {
+		t.Fatalf("sheep status changed on validation failure: %+v, %v", stillActive, err)
+	}
+}

@@ -6,7 +6,7 @@ import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { CSVImportResult, EconomicTransaction, TransactionType } from "../../lib/api/types";
 import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
-import { accountingStatusLabels, formatDate, paymentStatusLabels, todayString, transactionStatusLabels, transactionTypeLabels } from "../../lib/format";
+import { accountingStatusLabels, formatDate, paymentStatusLabels, quantityUnitLabels, todayString, transactionStatusLabels, transactionTypeLabels } from "../../lib/format";
 
 const PAGE_SIZE = 30;
 
@@ -281,7 +281,7 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
           <p className="mt-2 text-sm font-semibold text-stone-900">{item.description || category?.name || "未填写摘要"}</p>
           <p className="mt-0.5 text-xs text-stone-500">
             {category?.name} · {target}
-            {item.quantity && item.quantity !== "0" ? ` · ${item.quantity} ${item.quantity_unit === "kg" ? "公斤" : item.quantity_unit === "head" ? "只" : item.quantity_unit ?? ""}` : ""}
+            {item.quantity && item.quantity !== "0" ? ` · ${item.quantity} ${quantityUnitLabels[item.quantity_unit ?? ""] ?? item.quantity_unit ?? ""}` : ""}
             {item.supplier ? ` · 供应商：${item.supplier}` : ""}
             {item.buyer ? ` · 买方：${item.buyer}` : ""}
             {item.document_ref ? ` · 单据：${item.document_ref}` : ""}

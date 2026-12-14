@@ -11,9 +11,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yusgsysh/sheep-manager/backend/ent"
+	"github.com/yusgsysh/sheep-manager/backend/ent/accountingperiod"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/revenuecategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
@@ -21,6 +24,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/internal/audit"
 	"github.com/yusgsysh/sheep-manager/backend/internal/database"
 	"github.com/yusgsysh/sheep-manager/backend/internal/domain"
+	"github.com/yusgsysh/sheep-manager/backend/internal/modules/economics"
 	"github.com/yusgsysh/sheep-manager/backend/internal/modules/settings"
 	"github.com/yusgsysh/sheep-manager/backend/internal/sheepcode"
 	"github.com/yusgsysh/sheep-manager/backend/internal/valuation"
@@ -128,10 +132,12 @@ func (n *nullableInt) UnmarshalJSON(data []byte) error {
 
 // StatusInput changes the lifecycle status.
 type StatusInput struct {
-	Status      string
-	ChangedDate string
-	Notes       string
-	Force       bool
+	Status        string
+	ChangedDate   string
+	Notes         string
+	Force         bool
+	SalePrice     string
+	SaleWeightJin string
 }
 
 // Service implements sheep profile, photo and lifecycle operations.
@@ -527,6 +533,37 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 	}
 	changedAt, _ := domain.ParseDate(changedDate)
 
+	var salePriceCents, saleWeightMilli int64
+	if target == sheep.StatusSold {
+		fields := map[string]string{}
+		priceRaw := strings.TrimSpace(in.SalePrice)
+		weightRaw := strings.TrimSpace(in.SaleWeightJin)
+		if priceRaw != "" {
+			parsed, err := domain.ParseMoney(priceRaw)
+			if err != nil || parsed <= 0 {
+				fields["sale_price"] = "售价格式不正确且必须大于 0，最多两位小数"
+			} else {
+				salePriceCents = int64(parsed)
+			}
+		}
+		if weightRaw != "" {
+			parsed, err := domain.ParseQuantity(weightRaw)
+			if err != nil || parsed <= 0 {
+				fields["sale_weight_jin"] = "体重格式不正确且必须大于 0，最多三位小数"
+			} else {
+				saleWeightMilli = parsed
+			}
+		}
+		if priceRaw == "" && weightRaw != "" {
+			fields["sale_price"] = "填写出售体重时请同时填写售价"
+		}
+		if len(fields) > 0 {
+			return api.SheepDetail{}, &ValidationError{Fields: fields}
+		}
+	} else if strings.TrimSpace(in.SalePrice) != "" || strings.TrimSpace(in.SaleWeightJin) != "" {
+		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"status": "只有已出售状态可以填写售价和体重"}}
+	}
+
 	var blocking []api.BreedingSummary
 	var detail api.SheepDetail
 	err = database.WithTx(ctx, s.client, func(tx *ent.Tx) error {
@@ -579,7 +616,13 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 				}
 			}
 		}
-		if _, err := tx.Sheep.UpdateOneID(sheepID).SetStatus(target).Save(ctx); err != nil {
+		sheepUpdate := tx.Sheep.UpdateOneID(sheepID).SetStatus(target)
+		if target == sheep.StatusSold && saleWeightMilli > 0 {
+			// Convert jin (500g) to stored grams without floating point.
+			grams := int((saleWeightMilli + 1) / 2)
+			sheepUpdate = sheepUpdate.SetCurrentWeightGrams(grams)
+		}
+		if _, err := sheepUpdate.Save(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.SheepStatusHistory.Create().
@@ -597,6 +640,75 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 		if err := valuation.WriteOff(ctx, tx, sheepID, changedDate, "羊只状态变更为"+statusLabel+"，自动核销生物资产"); err != nil {
 			return err
 		}
+		saleTransactionID := ""
+		if target == sheep.StatusSold && salePriceCents > 0 {
+			closed, err := tx.AccountingPeriod.Query().
+				Where(
+					accountingperiod.MonthEQ(changedDate[:7]),
+					accountingperiod.StatusEQ(accountingperiod.StatusClosed),
+				).
+				Exist(ctx)
+			if err != nil {
+				return fmt.Errorf("check accounting period: %w", err)
+			}
+			if closed {
+				return economics.ErrPeriodClosed
+			}
+			category, err := tx.RevenueCategory.Query().Where(revenuecategory.CodeEQ("live_sheep")).Only(ctx)
+			if err != nil {
+				if ent.IsNotFound(err) {
+					category, err = tx.RevenueCategory.Create().
+						SetCode("live_sheep").
+						SetName("活羊销售").
+						SetIsSystem(true).
+						SetSortOrder(10).
+						Save(ctx)
+				}
+				if err != nil {
+					return fmt.Errorf("resolve live sheep revenue category: %w", err)
+				}
+			}
+			description := "出售羊只 " + current.SheepCode
+			if name := strings.TrimSpace(current.Name); name != "" {
+				description += " " + name
+			}
+			txnBuilder := tx.EconomicTransaction.Create().
+				SetType(economictransaction.TypeRevenue).
+				SetRevenueCategoryID(category.ID).
+				SetAmountCents(salePriceCents).
+				SetTransactionDate(changedDate).
+				SetQuantityMilli(saleWeightMilli).
+				SetUnitPriceCents(0).
+				SetDescription(description).
+				SetStatus(economictransaction.StatusActive).
+				SetAccountingStatus(economictransaction.AccountingStatusPosted).
+				SetPaymentStatus(economictransaction.PaymentStatusPaid).
+				SetPaymentDate(changedDate).
+				SetRecurrence(economictransaction.RecurrenceOneTime).
+				SetSheepID(sheepID).
+				SetSourceType("sheep").
+				SetSourceID(sheepID.String())
+			if saleWeightMilli > 0 {
+				txnBuilder = txnBuilder.SetQuantityUnit("jin")
+			}
+			if notes := strings.TrimSpace(in.Notes); notes != "" {
+				txnBuilder = txnBuilder.SetNotes(notes)
+			}
+			saleTxn, err := txnBuilder.Save(ctx)
+			if err != nil {
+				return fmt.Errorf("create sheep sale revenue: %w", err)
+			}
+			saleTransactionID = saleTxn.ID.String()
+			if err := audit.Record(ctx, tx, actorID, "economic_transaction.create", "economic_transaction", saleTransactionID, nil, map[string]any{
+				"type":             string(saleTxn.Type),
+				"amount":           domain.FormatCents(saleTxn.AmountCents),
+				"transaction_date": saleTxn.TransactionDate,
+				"status":           string(saleTxn.Status),
+				"source":           "sheep_sale",
+			}); err != nil {
+				return err
+			}
+		}
 		if err := audit.Record(ctx, tx, actorID, "sheep.status_change", "sheep", id, map[string]any{
 			"status": string(current.Status),
 		}, map[string]any{
@@ -604,6 +716,9 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 			"changed_date":                  changedDate,
 			"notes":                         strings.TrimSpace(in.Notes),
 			"cancelled_breeding_record_ids": cancelledIDs,
+			"sale_price":                    strings.TrimSpace(in.SalePrice),
+			"sale_weight_jin":               strings.TrimSpace(in.SaleWeightJin),
+			"sale_transaction_id":           saleTransactionID,
 		}); err != nil {
 			return err
 		}

@@ -192,6 +192,14 @@ func matchedTransactionCents(txn *ent.EconomicTransaction, sheepByID map[uuid.UU
 	return total
 }
 
+// jinToKgMilli converts thousandths of a jin (500g) to thousandths of a kg.
+func jinToKgMilli(qtyMilli int64) int64 {
+	if qtyMilli >= 0 {
+		return (qtyMilli + 1) / 2
+	}
+	return (qtyMilli - 1) / 2
+}
+
 func scaleQuantity(quantity, matched, total int64) int64 {
 	if quantity == 0 || matched == 0 || total == 0 {
 		return 0
@@ -299,8 +307,12 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 				qty := scaleQuantity(txn.QuantityMilli, matched, txn.AmountCents)
 				acc.salesQty += qty
 				acc.salesAmountWithQty += matched
-				if txn.QuantityUnit == "kg" {
+				switch txn.QuantityUnit {
+				case "kg":
 					acc.kgQty += qty
+					acc.kgRevenue += matched
+				case "jin":
+					acc.kgQty += jinToKgMilli(qty)
 					acc.kgRevenue += matched
 				}
 			}

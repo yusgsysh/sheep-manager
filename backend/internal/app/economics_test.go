@@ -98,8 +98,9 @@ func TestEconomicsHTTPFlow(t *testing.T) {
 	}
 	var dashboard struct {
 		Summary struct {
-			TotalCost string `json:"total_cost"`
-			NetProfit string `json:"net_profit"`
+			TotalRevenue string `json:"total_revenue"`
+			TotalCost    string `json:"total_cost"`
+			NetProfit    string `json:"net_profit"`
 		} `json:"summary"`
 	}
 	if err := json.Unmarshal(payload, &dashboard); err != nil {
@@ -147,6 +148,32 @@ func TestEconomicsHTTPFlow(t *testing.T) {
 	}
 	if imported.Imported != 1 || len(imported.Errors) != 0 {
 		t.Fatalf("imported = %+v", imported)
+	}
+
+	// Selling a sheep with sale price and jin weight records live-sheep revenue.
+	resp, payload = do(http.MethodPost, "/api/v1/sheep", `{"sex":"female","name":"出售测试"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create sheep = %d: %s", resp.StatusCode, payload)
+	}
+	var createdSheep struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(payload, &createdSheep); err != nil {
+		t.Fatal(err)
+	}
+	resp, payload = do(http.MethodPost, "/api/v1/sheep/"+createdSheep.ID+"/status", `{"status":"sold","changed_date":"2026-01-07","sale_price":"1500.00","sale_weight_jin":"120.5"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("sell sheep = %d: %s", resp.StatusCode, payload)
+	}
+	resp, payload = do(http.MethodGet, "/api/v1/economics/dashboard", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("dashboard after sale = %d: %s", resp.StatusCode, payload)
+	}
+	if err := json.Unmarshal(payload, &dashboard); err != nil {
+		t.Fatal(err)
+	}
+	if dashboard.Summary.TotalRevenue != "2400.00" {
+		t.Fatalf("total revenue after sale = %s, want 2400.00", dashboard.Summary.TotalRevenue)
 	}
 
 	// Closing a period blocks subsequent writes with a clear 409 code.

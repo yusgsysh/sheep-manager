@@ -23,6 +23,9 @@ export function SheepDetailPage() {
   const [status, setStatus] = useState<Exclude<SheepStatus, "active">>("sold");
   const [changedDate, setChangedDate] = useState(todayString());
   const [statusNotes, setStatusNotes] = useState("");
+  const [salePrice, setSalePrice] = useState("");
+  const [saleWeight, setSaleWeight] = useState("");
+  const [statusFields, setStatusFields] = useState<Record<string, string>>({});
   const [force, setForce] = useState(false);
   const [blocking, setBlocking] = useState<BreedingSummary[]>([]);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -88,12 +91,16 @@ export function SheepDetailPage() {
         changed_date: changedDate,
         notes: statusNotes.trim(),
         force,
+        ...(status === "sold" ? { sale_price: salePrice.trim(), sale_weight_jin: saleWeight.trim() } : {}),
       }),
     onSuccess: () => {
       setStatusOpen(false);
       setBlocking([]);
       setForce(false);
       setStatusError(null);
+      setStatusFields({});
+      setSalePrice("");
+      setSaleWeight("");
       invalidate();
     },
     onError: (err) => {
@@ -103,7 +110,12 @@ export function SheepDetailPage() {
         setStatusError("仍有未完成的配种记录，请先处理或勾选强制变更。");
         return;
       }
-      setStatusError(err instanceof ApiError ? err.message : "状态变更失败");
+      if (err instanceof ApiError) {
+        setStatusFields(err.fields ?? {});
+        setStatusError(err.message);
+        return;
+      }
+      setStatusError("状态变更失败");
     },
   });
 
@@ -187,6 +199,9 @@ export function SheepDetailPage() {
                 setStatus("sold");
                 setChangedDate(todayString());
                 setStatusNotes("");
+                setSalePrice("");
+                setSaleWeight("");
+                setStatusFields({});
                 setForce(false);
                 setBlocking([]);
                 setStatusError(null);
@@ -386,7 +401,13 @@ export function SheepDetailPage() {
             <Button variant="secondary" size="sm" onClick={() => setStatusOpen(false)} disabled={changeStatus.isPending}>
               取消
             </Button>
-            <Button variant="danger" size="sm" loading={changeStatus.isPending} disabled={!changedDate} onClick={() => changeStatus.mutate()}>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={changeStatus.isPending}
+              disabled={!changedDate || (status === "sold" && (!salePrice.trim() || !saleWeight.trim()))}
+              onClick={() => changeStatus.mutate()}
+            >
               确认变更
             </Button>
           </>
@@ -406,6 +427,21 @@ export function SheepDetailPage() {
           <Field label="发生日期" required>
             <Input type="date" max={todayString()} value={changedDate} onChange={(event) => setChangedDate(event.target.value)} required disabled={changeStatus.isPending} />
           </Field>
+          {status === "sold" && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="售价（元）" required error={statusFields.sale_price}>
+                  <Input value={salePrice} onChange={(event) => setSalePrice(event.target.value)} inputMode="decimal" placeholder="例如 1500.00" disabled={changeStatus.isPending} />
+                </Field>
+                <Field label="体重（斤）" required error={statusFields.sale_weight_jin}>
+                  <Input value={saleWeight} onChange={(event) => setSaleWeight(event.target.value)} inputMode="decimal" placeholder="例如 120.5" disabled={changeStatus.isPending} />
+                </Field>
+              </div>
+              <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs leading-5 text-brand-800">
+                确认出售后将自动登记一笔“活羊销售”收入，并按填写的斤数更新出栏体重；原生物资产账面价值自动核销。
+              </p>
+            </>
+          )}
           <Field label="原因 / 备注">
             <Textarea value={statusNotes} onChange={(event) => setStatusNotes(event.target.value)} />
           </Field>

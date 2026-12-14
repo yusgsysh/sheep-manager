@@ -149,6 +149,7 @@ export const costKindLabels: Record<string, string> = {
 export const quantityUnitLabels: Record<string, string> = {
   head: "只",
   kg: "公斤",
+  jin: "斤",
   g: "克",
   other: "其他",
 };

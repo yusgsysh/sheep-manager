@@ -326,7 +326,14 @@ export function updateSheep(id: string, input: SheepInput): Promise<SheepDetail>
 
 export function changeSheepStatus(
   id: string,
-  input: { status: Exclude<SheepStatus, "active">; changed_date: string; notes?: string; force?: boolean },
+  input: {
+    status: Exclude<SheepStatus, "active">;
+    changed_date: string;
+    notes?: string;
+    force?: boolean;
+    sale_price?: string;
+    sale_weight_jin?: string;
+  },
 ): Promise<SheepDetail> {
   return request<SheepDetail>(`/sheep/${id}/status`, { method: "POST", ...jsonBody(input) });
 }
