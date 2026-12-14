@@ -15,7 +15,12 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
 	"github.com/yusgsysh/sheep-manager/backend/ent/predicate"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
@@ -122,6 +127,120 @@ func (_u *SheepUpdate) ClearNotes() *SheepUpdate {
 	return _u
 }
 
+// SetFlockID sets the "flock_id" field.
+func (_u *SheepUpdate) SetFlockID(v uuid.UUID) *SheepUpdate {
+	_u.mutation.SetFlockID(v)
+	return _u
+}
+
+// SetNillableFlockID sets the "flock_id" field if the given value is not nil.
+func (_u *SheepUpdate) SetNillableFlockID(v *uuid.UUID) *SheepUpdate {
+	if v != nil {
+		_u.SetFlockID(*v)
+	}
+	return _u
+}
+
+// ClearFlockID clears the value of the "flock_id" field.
+func (_u *SheepUpdate) ClearFlockID() *SheepUpdate {
+	_u.mutation.ClearFlockID()
+	return _u
+}
+
+// SetBatchID sets the "batch_id" field.
+func (_u *SheepUpdate) SetBatchID(v uuid.UUID) *SheepUpdate {
+	_u.mutation.SetBatchID(v)
+	return _u
+}
+
+// SetNillableBatchID sets the "batch_id" field if the given value is not nil.
+func (_u *SheepUpdate) SetNillableBatchID(v *uuid.UUID) *SheepUpdate {
+	if v != nil {
+		_u.SetBatchID(*v)
+	}
+	return _u
+}
+
+// ClearBatchID clears the value of the "batch_id" field.
+func (_u *SheepUpdate) ClearBatchID() *SheepUpdate {
+	_u.mutation.ClearBatchID()
+	return _u
+}
+
+// SetBreed sets the "breed" field.
+func (_u *SheepUpdate) SetBreed(v string) *SheepUpdate {
+	_u.mutation.SetBreed(v)
+	return _u
+}
+
+// SetNillableBreed sets the "breed" field if the given value is not nil.
+func (_u *SheepUpdate) SetNillableBreed(v *string) *SheepUpdate {
+	if v != nil {
+		_u.SetBreed(*v)
+	}
+	return _u
+}
+
+// ClearBreed clears the value of the "breed" field.
+func (_u *SheepUpdate) ClearBreed() *SheepUpdate {
+	_u.mutation.ClearBreed()
+	return _u
+}
+
+// SetBirthWeightGrams sets the "birth_weight_grams" field.
+func (_u *SheepUpdate) SetBirthWeightGrams(v int) *SheepUpdate {
+	_u.mutation.ResetBirthWeightGrams()
+	_u.mutation.SetBirthWeightGrams(v)
+	return _u
+}
+
+// SetNillableBirthWeightGrams sets the "birth_weight_grams" field if the given value is not nil.
+func (_u *SheepUpdate) SetNillableBirthWeightGrams(v *int) *SheepUpdate {
+	if v != nil {
+		_u.SetBirthWeightGrams(*v)
+	}
+	return _u
+}
+
+// AddBirthWeightGrams adds value to the "birth_weight_grams" field.
+func (_u *SheepUpdate) AddBirthWeightGrams(v int) *SheepUpdate {
+	_u.mutation.AddBirthWeightGrams(v)
+	return _u
+}
+
+// ClearBirthWeightGrams clears the value of the "birth_weight_grams" field.
+func (_u *SheepUpdate) ClearBirthWeightGrams() *SheepUpdate {
+	_u.mutation.ClearBirthWeightGrams()
+	return _u
+}
+
+// SetCurrentWeightGrams sets the "current_weight_grams" field.
+func (_u *SheepUpdate) SetCurrentWeightGrams(v int) *SheepUpdate {
+	_u.mutation.ResetCurrentWeightGrams()
+	_u.mutation.SetCurrentWeightGrams(v)
+	return _u
+}
+
+// SetNillableCurrentWeightGrams sets the "current_weight_grams" field if the given value is not nil.
+func (_u *SheepUpdate) SetNillableCurrentWeightGrams(v *int) *SheepUpdate {
+	if v != nil {
+		_u.SetCurrentWeightGrams(*v)
+	}
+	return _u
+}
+
+// AddCurrentWeightGrams adds value to the "current_weight_grams" field.
+func (_u *SheepUpdate) AddCurrentWeightGrams(v int) *SheepUpdate {
+	_u.mutation.AddCurrentWeightGrams(v)
+	return _u
+}
+
+// ClearCurrentWeightGrams clears the value of the "current_weight_grams" field.
+func (_u *SheepUpdate) ClearCurrentWeightGrams() *SheepUpdate {
+	_u.mutation.ClearCurrentWeightGrams()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *SheepUpdate) SetUpdatedAt(v time.Time) *SheepUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -201,6 +320,61 @@ func (_u *SheepUpdate) AddBirthLambs(v ...*BirthLamb) *SheepUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBirthLambIDs(ids...)
+}
+
+// SetFlock sets the "flock" edge to the Flock entity.
+func (_u *SheepUpdate) SetFlock(v *Flock) *SheepUpdate {
+	return _u.SetFlockID(v.ID)
+}
+
+// SetBatch sets the "batch" edge to the ProductionBatch entity.
+func (_u *SheepUpdate) SetBatch(v *ProductionBatch) *SheepUpdate {
+	return _u.SetBatchID(v.ID)
+}
+
+// AddEconomicTransactionIDs adds the "economic_transactions" edge to the EconomicTransaction entity by IDs.
+func (_u *SheepUpdate) AddEconomicTransactionIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.AddEconomicTransactionIDs(ids...)
+	return _u
+}
+
+// AddEconomicTransactions adds the "economic_transactions" edges to the EconomicTransaction entity.
+func (_u *SheepUpdate) AddEconomicTransactions(v ...*EconomicTransaction) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEconomicTransactionIDs(ids...)
+}
+
+// AddCostAllocationIDs adds the "cost_allocations" edge to the CostAllocation entity by IDs.
+func (_u *SheepUpdate) AddCostAllocationIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.AddCostAllocationIDs(ids...)
+	return _u
+}
+
+// AddCostAllocations adds the "cost_allocations" edges to the CostAllocation entity.
+func (_u *SheepUpdate) AddCostAllocations(v ...*CostAllocation) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCostAllocationIDs(ids...)
+}
+
+// AddValuationIDs adds the "valuations" edge to the LivestockValuation entity by IDs.
+func (_u *SheepUpdate) AddValuationIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.AddValuationIDs(ids...)
+	return _u
+}
+
+// AddValuations adds the "valuations" edges to the LivestockValuation entity.
+func (_u *SheepUpdate) AddValuations(v ...*LivestockValuation) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddValuationIDs(ids...)
 }
 
 // Mutation returns the SheepMutation object of the builder.
@@ -313,6 +487,81 @@ func (_u *SheepUpdate) RemoveBirthLambs(v ...*BirthLamb) *SheepUpdate {
 	return _u.RemoveBirthLambIDs(ids...)
 }
 
+// ClearFlock clears the "flock" edge to the Flock entity.
+func (_u *SheepUpdate) ClearFlock() *SheepUpdate {
+	_u.mutation.ClearFlock()
+	return _u
+}
+
+// ClearBatch clears the "batch" edge to the ProductionBatch entity.
+func (_u *SheepUpdate) ClearBatch() *SheepUpdate {
+	_u.mutation.ClearBatch()
+	return _u
+}
+
+// ClearEconomicTransactions clears all "economic_transactions" edges to the EconomicTransaction entity.
+func (_u *SheepUpdate) ClearEconomicTransactions() *SheepUpdate {
+	_u.mutation.ClearEconomicTransactions()
+	return _u
+}
+
+// RemoveEconomicTransactionIDs removes the "economic_transactions" edge to EconomicTransaction entities by IDs.
+func (_u *SheepUpdate) RemoveEconomicTransactionIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.RemoveEconomicTransactionIDs(ids...)
+	return _u
+}
+
+// RemoveEconomicTransactions removes "economic_transactions" edges to EconomicTransaction entities.
+func (_u *SheepUpdate) RemoveEconomicTransactions(v ...*EconomicTransaction) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEconomicTransactionIDs(ids...)
+}
+
+// ClearCostAllocations clears all "cost_allocations" edges to the CostAllocation entity.
+func (_u *SheepUpdate) ClearCostAllocations() *SheepUpdate {
+	_u.mutation.ClearCostAllocations()
+	return _u
+}
+
+// RemoveCostAllocationIDs removes the "cost_allocations" edge to CostAllocation entities by IDs.
+func (_u *SheepUpdate) RemoveCostAllocationIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.RemoveCostAllocationIDs(ids...)
+	return _u
+}
+
+// RemoveCostAllocations removes "cost_allocations" edges to CostAllocation entities.
+func (_u *SheepUpdate) RemoveCostAllocations(v ...*CostAllocation) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCostAllocationIDs(ids...)
+}
+
+// ClearValuations clears all "valuations" edges to the LivestockValuation entity.
+func (_u *SheepUpdate) ClearValuations() *SheepUpdate {
+	_u.mutation.ClearValuations()
+	return _u
+}
+
+// RemoveValuationIDs removes the "valuations" edge to LivestockValuation entities by IDs.
+func (_u *SheepUpdate) RemoveValuationIDs(ids ...uuid.UUID) *SheepUpdate {
+	_u.mutation.RemoveValuationIDs(ids...)
+	return _u
+}
+
+// RemoveValuations removes "valuations" edges to LivestockValuation entities.
+func (_u *SheepUpdate) RemoveValuations(v ...*LivestockValuation) *SheepUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveValuationIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *SheepUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -371,6 +620,11 @@ func (_u *SheepUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Sheep.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Breed(); ok {
+		if err := sheep.BreedValidator(v); err != nil {
+			return &ValidationError{Name: "breed", err: fmt.Errorf(`ent: validator failed for field "Sheep.breed": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -409,6 +663,30 @@ func (_u *SheepUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.NotesCleared() {
 		_spec.ClearField(sheep.FieldNotes, field.TypeString)
+	}
+	if value, ok := _u.mutation.Breed(); ok {
+		_spec.SetField(sheep.FieldBreed, field.TypeString, value)
+	}
+	if _u.mutation.BreedCleared() {
+		_spec.ClearField(sheep.FieldBreed, field.TypeString)
+	}
+	if value, ok := _u.mutation.BirthWeightGrams(); ok {
+		_spec.SetField(sheep.FieldBirthWeightGrams, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBirthWeightGrams(); ok {
+		_spec.AddField(sheep.FieldBirthWeightGrams, field.TypeInt, value)
+	}
+	if _u.mutation.BirthWeightGramsCleared() {
+		_spec.ClearField(sheep.FieldBirthWeightGrams, field.TypeInt)
+	}
+	if value, ok := _u.mutation.CurrentWeightGrams(); ok {
+		_spec.SetField(sheep.FieldCurrentWeightGrams, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCurrentWeightGrams(); ok {
+		_spec.AddField(sheep.FieldCurrentWeightGrams, field.TypeInt, value)
+	}
+	if _u.mutation.CurrentWeightGramsCleared() {
+		_spec.ClearField(sheep.FieldCurrentWeightGrams, field.TypeInt)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sheep.FieldUpdatedAt, field.TypeTime, value)
@@ -631,6 +909,199 @@ func (_u *SheepUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(birthlamb.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FlockCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.FlockTable,
+			Columns: []string{sheep.FlockColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(flock.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FlockIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.FlockTable,
+			Columns: []string{sheep.FlockColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(flock.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BatchCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.BatchTable,
+			Columns: []string{sheep.BatchColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productionbatch.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BatchIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.BatchTable,
+			Columns: []string{sheep.BatchColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productionbatch.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EconomicTransactionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEconomicTransactionsIDs(); len(nodes) > 0 && !_u.mutation.EconomicTransactionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EconomicTransactionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CostAllocationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCostAllocationsIDs(); len(nodes) > 0 && !_u.mutation.CostAllocationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CostAllocationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ValuationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedValuationsIDs(); len(nodes) > 0 && !_u.mutation.ValuationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ValuationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -746,6 +1217,120 @@ func (_u *SheepUpdateOne) ClearNotes() *SheepUpdateOne {
 	return _u
 }
 
+// SetFlockID sets the "flock_id" field.
+func (_u *SheepUpdateOne) SetFlockID(v uuid.UUID) *SheepUpdateOne {
+	_u.mutation.SetFlockID(v)
+	return _u
+}
+
+// SetNillableFlockID sets the "flock_id" field if the given value is not nil.
+func (_u *SheepUpdateOne) SetNillableFlockID(v *uuid.UUID) *SheepUpdateOne {
+	if v != nil {
+		_u.SetFlockID(*v)
+	}
+	return _u
+}
+
+// ClearFlockID clears the value of the "flock_id" field.
+func (_u *SheepUpdateOne) ClearFlockID() *SheepUpdateOne {
+	_u.mutation.ClearFlockID()
+	return _u
+}
+
+// SetBatchID sets the "batch_id" field.
+func (_u *SheepUpdateOne) SetBatchID(v uuid.UUID) *SheepUpdateOne {
+	_u.mutation.SetBatchID(v)
+	return _u
+}
+
+// SetNillableBatchID sets the "batch_id" field if the given value is not nil.
+func (_u *SheepUpdateOne) SetNillableBatchID(v *uuid.UUID) *SheepUpdateOne {
+	if v != nil {
+		_u.SetBatchID(*v)
+	}
+	return _u
+}
+
+// ClearBatchID clears the value of the "batch_id" field.
+func (_u *SheepUpdateOne) ClearBatchID() *SheepUpdateOne {
+	_u.mutation.ClearBatchID()
+	return _u
+}
+
+// SetBreed sets the "breed" field.
+func (_u *SheepUpdateOne) SetBreed(v string) *SheepUpdateOne {
+	_u.mutation.SetBreed(v)
+	return _u
+}
+
+// SetNillableBreed sets the "breed" field if the given value is not nil.
+func (_u *SheepUpdateOne) SetNillableBreed(v *string) *SheepUpdateOne {
+	if v != nil {
+		_u.SetBreed(*v)
+	}
+	return _u
+}
+
+// ClearBreed clears the value of the "breed" field.
+func (_u *SheepUpdateOne) ClearBreed() *SheepUpdateOne {
+	_u.mutation.ClearBreed()
+	return _u
+}
+
+// SetBirthWeightGrams sets the "birth_weight_grams" field.
+func (_u *SheepUpdateOne) SetBirthWeightGrams(v int) *SheepUpdateOne {
+	_u.mutation.ResetBirthWeightGrams()
+	_u.mutation.SetBirthWeightGrams(v)
+	return _u
+}
+
+// SetNillableBirthWeightGrams sets the "birth_weight_grams" field if the given value is not nil.
+func (_u *SheepUpdateOne) SetNillableBirthWeightGrams(v *int) *SheepUpdateOne {
+	if v != nil {
+		_u.SetBirthWeightGrams(*v)
+	}
+	return _u
+}
+
+// AddBirthWeightGrams adds value to the "birth_weight_grams" field.
+func (_u *SheepUpdateOne) AddBirthWeightGrams(v int) *SheepUpdateOne {
+	_u.mutation.AddBirthWeightGrams(v)
+	return _u
+}
+
+// ClearBirthWeightGrams clears the value of the "birth_weight_grams" field.
+func (_u *SheepUpdateOne) ClearBirthWeightGrams() *SheepUpdateOne {
+	_u.mutation.ClearBirthWeightGrams()
+	return _u
+}
+
+// SetCurrentWeightGrams sets the "current_weight_grams" field.
+func (_u *SheepUpdateOne) SetCurrentWeightGrams(v int) *SheepUpdateOne {
+	_u.mutation.ResetCurrentWeightGrams()
+	_u.mutation.SetCurrentWeightGrams(v)
+	return _u
+}
+
+// SetNillableCurrentWeightGrams sets the "current_weight_grams" field if the given value is not nil.
+func (_u *SheepUpdateOne) SetNillableCurrentWeightGrams(v *int) *SheepUpdateOne {
+	if v != nil {
+		_u.SetCurrentWeightGrams(*v)
+	}
+	return _u
+}
+
+// AddCurrentWeightGrams adds value to the "current_weight_grams" field.
+func (_u *SheepUpdateOne) AddCurrentWeightGrams(v int) *SheepUpdateOne {
+	_u.mutation.AddCurrentWeightGrams(v)
+	return _u
+}
+
+// ClearCurrentWeightGrams clears the value of the "current_weight_grams" field.
+func (_u *SheepUpdateOne) ClearCurrentWeightGrams() *SheepUpdateOne {
+	_u.mutation.ClearCurrentWeightGrams()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *SheepUpdateOne) SetUpdatedAt(v time.Time) *SheepUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
@@ -825,6 +1410,61 @@ func (_u *SheepUpdateOne) AddBirthLambs(v ...*BirthLamb) *SheepUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBirthLambIDs(ids...)
+}
+
+// SetFlock sets the "flock" edge to the Flock entity.
+func (_u *SheepUpdateOne) SetFlock(v *Flock) *SheepUpdateOne {
+	return _u.SetFlockID(v.ID)
+}
+
+// SetBatch sets the "batch" edge to the ProductionBatch entity.
+func (_u *SheepUpdateOne) SetBatch(v *ProductionBatch) *SheepUpdateOne {
+	return _u.SetBatchID(v.ID)
+}
+
+// AddEconomicTransactionIDs adds the "economic_transactions" edge to the EconomicTransaction entity by IDs.
+func (_u *SheepUpdateOne) AddEconomicTransactionIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.AddEconomicTransactionIDs(ids...)
+	return _u
+}
+
+// AddEconomicTransactions adds the "economic_transactions" edges to the EconomicTransaction entity.
+func (_u *SheepUpdateOne) AddEconomicTransactions(v ...*EconomicTransaction) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEconomicTransactionIDs(ids...)
+}
+
+// AddCostAllocationIDs adds the "cost_allocations" edge to the CostAllocation entity by IDs.
+func (_u *SheepUpdateOne) AddCostAllocationIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.AddCostAllocationIDs(ids...)
+	return _u
+}
+
+// AddCostAllocations adds the "cost_allocations" edges to the CostAllocation entity.
+func (_u *SheepUpdateOne) AddCostAllocations(v ...*CostAllocation) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCostAllocationIDs(ids...)
+}
+
+// AddValuationIDs adds the "valuations" edge to the LivestockValuation entity by IDs.
+func (_u *SheepUpdateOne) AddValuationIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.AddValuationIDs(ids...)
+	return _u
+}
+
+// AddValuations adds the "valuations" edges to the LivestockValuation entity.
+func (_u *SheepUpdateOne) AddValuations(v ...*LivestockValuation) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddValuationIDs(ids...)
 }
 
 // Mutation returns the SheepMutation object of the builder.
@@ -937,6 +1577,81 @@ func (_u *SheepUpdateOne) RemoveBirthLambs(v ...*BirthLamb) *SheepUpdateOne {
 	return _u.RemoveBirthLambIDs(ids...)
 }
 
+// ClearFlock clears the "flock" edge to the Flock entity.
+func (_u *SheepUpdateOne) ClearFlock() *SheepUpdateOne {
+	_u.mutation.ClearFlock()
+	return _u
+}
+
+// ClearBatch clears the "batch" edge to the ProductionBatch entity.
+func (_u *SheepUpdateOne) ClearBatch() *SheepUpdateOne {
+	_u.mutation.ClearBatch()
+	return _u
+}
+
+// ClearEconomicTransactions clears all "economic_transactions" edges to the EconomicTransaction entity.
+func (_u *SheepUpdateOne) ClearEconomicTransactions() *SheepUpdateOne {
+	_u.mutation.ClearEconomicTransactions()
+	return _u
+}
+
+// RemoveEconomicTransactionIDs removes the "economic_transactions" edge to EconomicTransaction entities by IDs.
+func (_u *SheepUpdateOne) RemoveEconomicTransactionIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.RemoveEconomicTransactionIDs(ids...)
+	return _u
+}
+
+// RemoveEconomicTransactions removes "economic_transactions" edges to EconomicTransaction entities.
+func (_u *SheepUpdateOne) RemoveEconomicTransactions(v ...*EconomicTransaction) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEconomicTransactionIDs(ids...)
+}
+
+// ClearCostAllocations clears all "cost_allocations" edges to the CostAllocation entity.
+func (_u *SheepUpdateOne) ClearCostAllocations() *SheepUpdateOne {
+	_u.mutation.ClearCostAllocations()
+	return _u
+}
+
+// RemoveCostAllocationIDs removes the "cost_allocations" edge to CostAllocation entities by IDs.
+func (_u *SheepUpdateOne) RemoveCostAllocationIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.RemoveCostAllocationIDs(ids...)
+	return _u
+}
+
+// RemoveCostAllocations removes "cost_allocations" edges to CostAllocation entities.
+func (_u *SheepUpdateOne) RemoveCostAllocations(v ...*CostAllocation) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCostAllocationIDs(ids...)
+}
+
+// ClearValuations clears all "valuations" edges to the LivestockValuation entity.
+func (_u *SheepUpdateOne) ClearValuations() *SheepUpdateOne {
+	_u.mutation.ClearValuations()
+	return _u
+}
+
+// RemoveValuationIDs removes the "valuations" edge to LivestockValuation entities by IDs.
+func (_u *SheepUpdateOne) RemoveValuationIDs(ids ...uuid.UUID) *SheepUpdateOne {
+	_u.mutation.RemoveValuationIDs(ids...)
+	return _u
+}
+
+// RemoveValuations removes "valuations" edges to LivestockValuation entities.
+func (_u *SheepUpdateOne) RemoveValuations(v ...*LivestockValuation) *SheepUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveValuationIDs(ids...)
+}
+
 // Where appends a list predicates to the SheepUpdate builder.
 func (_u *SheepUpdateOne) Where(ps ...predicate.Sheep) *SheepUpdateOne {
 	_u.mutation.Where(ps...)
@@ -1008,6 +1723,11 @@ func (_u *SheepUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Sheep.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Breed(); ok {
+		if err := sheep.BreedValidator(v); err != nil {
+			return &ValidationError{Name: "breed", err: fmt.Errorf(`ent: validator failed for field "Sheep.breed": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -1063,6 +1783,30 @@ func (_u *SheepUpdateOne) sqlSave(ctx context.Context) (_node *Sheep, err error)
 	}
 	if _u.mutation.NotesCleared() {
 		_spec.ClearField(sheep.FieldNotes, field.TypeString)
+	}
+	if value, ok := _u.mutation.Breed(); ok {
+		_spec.SetField(sheep.FieldBreed, field.TypeString, value)
+	}
+	if _u.mutation.BreedCleared() {
+		_spec.ClearField(sheep.FieldBreed, field.TypeString)
+	}
+	if value, ok := _u.mutation.BirthWeightGrams(); ok {
+		_spec.SetField(sheep.FieldBirthWeightGrams, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBirthWeightGrams(); ok {
+		_spec.AddField(sheep.FieldBirthWeightGrams, field.TypeInt, value)
+	}
+	if _u.mutation.BirthWeightGramsCleared() {
+		_spec.ClearField(sheep.FieldBirthWeightGrams, field.TypeInt)
+	}
+	if value, ok := _u.mutation.CurrentWeightGrams(); ok {
+		_spec.SetField(sheep.FieldCurrentWeightGrams, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCurrentWeightGrams(); ok {
+		_spec.AddField(sheep.FieldCurrentWeightGrams, field.TypeInt, value)
+	}
+	if _u.mutation.CurrentWeightGramsCleared() {
+		_spec.ClearField(sheep.FieldCurrentWeightGrams, field.TypeInt)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sheep.FieldUpdatedAt, field.TypeTime, value)
@@ -1285,6 +2029,199 @@ func (_u *SheepUpdateOne) sqlSave(ctx context.Context) (_node *Sheep, err error)
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(birthlamb.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FlockCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.FlockTable,
+			Columns: []string{sheep.FlockColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(flock.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FlockIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.FlockTable,
+			Columns: []string{sheep.FlockColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(flock.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BatchCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.BatchTable,
+			Columns: []string{sheep.BatchColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productionbatch.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BatchIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.BatchTable,
+			Columns: []string{sheep.BatchColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productionbatch.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EconomicTransactionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEconomicTransactionsIDs(); len(nodes) > 0 && !_u.mutation.EconomicTransactionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EconomicTransactionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CostAllocationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCostAllocationsIDs(); len(nodes) > 0 && !_u.mutation.CostAllocationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CostAllocationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ValuationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedValuationsIDs(); len(nodes) > 0 && !_u.mutation.ValuationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ValuationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

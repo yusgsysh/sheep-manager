@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"github.com/yusgsysh/sheep-manager/backend/ent/accountingperiod"
 	"github.com/yusgsysh/sheep-manager/backend/ent/adminuser"
 	"github.com/yusgsysh/sheep-manager/backend/ent/appsetting"
 	"github.com/yusgsysh/sheep-manager/backend/ent/auditlog"
@@ -19,8 +20,15 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costcategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
 	"github.com/yusgsysh/sheep-manager/backend/ent/predicate"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
+	"github.com/yusgsysh/sheep-manager/backend/ent/revenuecategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
@@ -36,19 +44,670 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAdminUser          = "AdminUser"
-	TypeAppSetting         = "AppSetting"
-	TypeAuditLog           = "AuditLog"
-	TypeAuthSession        = "AuthSession"
-	TypeBirthLamb          = "BirthLamb"
-	TypeBirthRecord        = "BirthRecord"
-	TypeBreedingRecord     = "BreedingRecord"
-	TypeDueDateHistory     = "DueDateHistory"
-	TypeSheep              = "Sheep"
-	TypeSheepCodeSequence  = "SheepCodeSequence"
-	TypeSheepPhoto         = "SheepPhoto"
-	TypeSheepStatusHistory = "SheepStatusHistory"
+	TypeAccountingPeriod    = "AccountingPeriod"
+	TypeAdminUser           = "AdminUser"
+	TypeAppSetting          = "AppSetting"
+	TypeAuditLog            = "AuditLog"
+	TypeAuthSession         = "AuthSession"
+	TypeBirthLamb           = "BirthLamb"
+	TypeBirthRecord         = "BirthRecord"
+	TypeBreedingRecord      = "BreedingRecord"
+	TypeCostAllocation      = "CostAllocation"
+	TypeCostCategory        = "CostCategory"
+	TypeDueDateHistory      = "DueDateHistory"
+	TypeEconomicTransaction = "EconomicTransaction"
+	TypeFlock               = "Flock"
+	TypeLivestockValuation  = "LivestockValuation"
+	TypeProductionBatch     = "ProductionBatch"
+	TypeRevenueCategory     = "RevenueCategory"
+	TypeSheep               = "Sheep"
+	TypeSheepCodeSequence   = "SheepCodeSequence"
+	TypeSheepPhoto          = "SheepPhoto"
+	TypeSheepStatusHistory  = "SheepStatusHistory"
 )
+
+// AccountingPeriodMutation represents an operation that mutates the AccountingPeriod nodes in the graph.
+type AccountingPeriodMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *uuid.UUID
+	month         *string
+	status        *accountingperiod.Status
+	closed_at     *time.Time
+	notes         *string
+	created_at    *time.Time
+	updated_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*AccountingPeriod, error)
+	predicates    []predicate.AccountingPeriod
+}
+
+var _ ent.Mutation = (*AccountingPeriodMutation)(nil)
+
+// accountingperiodOption allows management of the mutation configuration using functional options.
+type accountingperiodOption func(*AccountingPeriodMutation)
+
+// newAccountingPeriodMutation creates new mutation for the AccountingPeriod entity.
+func newAccountingPeriodMutation(c config, op Op, opts ...accountingperiodOption) *AccountingPeriodMutation {
+	m := &AccountingPeriodMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAccountingPeriod,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAccountingPeriodID sets the ID field of the mutation.
+func withAccountingPeriodID(id uuid.UUID) accountingperiodOption {
+	return func(m *AccountingPeriodMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AccountingPeriod
+		)
+		m.oldValue = func(ctx context.Context) (*AccountingPeriod, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AccountingPeriod.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAccountingPeriod sets the old AccountingPeriod of the mutation.
+func withAccountingPeriod(node *AccountingPeriod) accountingperiodOption {
+	return func(m *AccountingPeriodMutation) {
+		m.oldValue = func(context.Context) (*AccountingPeriod, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AccountingPeriodMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AccountingPeriodMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AccountingPeriod entities.
+func (m *AccountingPeriodMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AccountingPeriodMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AccountingPeriodMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AccountingPeriod.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetMonth sets the "month" field.
+func (m *AccountingPeriodMutation) SetMonth(s string) {
+	m.month = &s
+}
+
+// Month returns the value of the "month" field in the mutation.
+func (m *AccountingPeriodMutation) Month() (r string, exists bool) {
+	v := m.month
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMonth returns the old "month" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldMonth(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMonth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMonth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMonth: %w", err)
+	}
+	return oldValue.Month, nil
+}
+
+// ResetMonth resets all changes to the "month" field.
+func (m *AccountingPeriodMutation) ResetMonth() {
+	m.month = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *AccountingPeriodMutation) SetStatus(a accountingperiod.Status) {
+	m.status = &a
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *AccountingPeriodMutation) Status() (r accountingperiod.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldStatus(ctx context.Context) (v accountingperiod.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *AccountingPeriodMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetClosedAt sets the "closed_at" field.
+func (m *AccountingPeriodMutation) SetClosedAt(t time.Time) {
+	m.closed_at = &t
+}
+
+// ClosedAt returns the value of the "closed_at" field in the mutation.
+func (m *AccountingPeriodMutation) ClosedAt() (r time.Time, exists bool) {
+	v := m.closed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClosedAt returns the old "closed_at" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldClosedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClosedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClosedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClosedAt: %w", err)
+	}
+	return oldValue.ClosedAt, nil
+}
+
+// ClearClosedAt clears the value of the "closed_at" field.
+func (m *AccountingPeriodMutation) ClearClosedAt() {
+	m.closed_at = nil
+	m.clearedFields[accountingperiod.FieldClosedAt] = struct{}{}
+}
+
+// ClosedAtCleared returns if the "closed_at" field was cleared in this mutation.
+func (m *AccountingPeriodMutation) ClosedAtCleared() bool {
+	_, ok := m.clearedFields[accountingperiod.FieldClosedAt]
+	return ok
+}
+
+// ResetClosedAt resets all changes to the "closed_at" field.
+func (m *AccountingPeriodMutation) ResetClosedAt() {
+	m.closed_at = nil
+	delete(m.clearedFields, accountingperiod.FieldClosedAt)
+}
+
+// SetNotes sets the "notes" field.
+func (m *AccountingPeriodMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *AccountingPeriodMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (m *AccountingPeriodMutation) ClearNotes() {
+	m.notes = nil
+	m.clearedFields[accountingperiod.FieldNotes] = struct{}{}
+}
+
+// NotesCleared returns if the "notes" field was cleared in this mutation.
+func (m *AccountingPeriodMutation) NotesCleared() bool {
+	_, ok := m.clearedFields[accountingperiod.FieldNotes]
+	return ok
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *AccountingPeriodMutation) ResetNotes() {
+	m.notes = nil
+	delete(m.clearedFields, accountingperiod.FieldNotes)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AccountingPeriodMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AccountingPeriodMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AccountingPeriodMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *AccountingPeriodMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *AccountingPeriodMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the AccountingPeriod entity.
+// If the AccountingPeriod object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountingPeriodMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *AccountingPeriodMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the AccountingPeriodMutation builder.
+func (m *AccountingPeriodMutation) Where(ps ...predicate.AccountingPeriod) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AccountingPeriodMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AccountingPeriodMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AccountingPeriod, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AccountingPeriodMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AccountingPeriodMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AccountingPeriod).
+func (m *AccountingPeriodMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AccountingPeriodMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.month != nil {
+		fields = append(fields, accountingperiod.FieldMonth)
+	}
+	if m.status != nil {
+		fields = append(fields, accountingperiod.FieldStatus)
+	}
+	if m.closed_at != nil {
+		fields = append(fields, accountingperiod.FieldClosedAt)
+	}
+	if m.notes != nil {
+		fields = append(fields, accountingperiod.FieldNotes)
+	}
+	if m.created_at != nil {
+		fields = append(fields, accountingperiod.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, accountingperiod.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AccountingPeriodMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case accountingperiod.FieldMonth:
+		return m.Month()
+	case accountingperiod.FieldStatus:
+		return m.Status()
+	case accountingperiod.FieldClosedAt:
+		return m.ClosedAt()
+	case accountingperiod.FieldNotes:
+		return m.Notes()
+	case accountingperiod.FieldCreatedAt:
+		return m.CreatedAt()
+	case accountingperiod.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AccountingPeriodMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case accountingperiod.FieldMonth:
+		return m.OldMonth(ctx)
+	case accountingperiod.FieldStatus:
+		return m.OldStatus(ctx)
+	case accountingperiod.FieldClosedAt:
+		return m.OldClosedAt(ctx)
+	case accountingperiod.FieldNotes:
+		return m.OldNotes(ctx)
+	case accountingperiod.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case accountingperiod.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AccountingPeriod field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AccountingPeriodMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case accountingperiod.FieldMonth:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMonth(v)
+		return nil
+	case accountingperiod.FieldStatus:
+		v, ok := value.(accountingperiod.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case accountingperiod.FieldClosedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClosedAt(v)
+		return nil
+	case accountingperiod.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case accountingperiod.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case accountingperiod.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AccountingPeriod field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AccountingPeriodMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AccountingPeriodMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AccountingPeriodMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown AccountingPeriod numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AccountingPeriodMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(accountingperiod.FieldClosedAt) {
+		fields = append(fields, accountingperiod.FieldClosedAt)
+	}
+	if m.FieldCleared(accountingperiod.FieldNotes) {
+		fields = append(fields, accountingperiod.FieldNotes)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AccountingPeriodMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AccountingPeriodMutation) ClearField(name string) error {
+	switch name {
+	case accountingperiod.FieldClosedAt:
+		m.ClearClosedAt()
+		return nil
+	case accountingperiod.FieldNotes:
+		m.ClearNotes()
+		return nil
+	}
+	return fmt.Errorf("unknown AccountingPeriod nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AccountingPeriodMutation) ResetField(name string) error {
+	switch name {
+	case accountingperiod.FieldMonth:
+		m.ResetMonth()
+		return nil
+	case accountingperiod.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case accountingperiod.FieldClosedAt:
+		m.ResetClosedAt()
+		return nil
+	case accountingperiod.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case accountingperiod.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case accountingperiod.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AccountingPeriod field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AccountingPeriodMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AccountingPeriodMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AccountingPeriodMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AccountingPeriodMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AccountingPeriodMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AccountingPeriodMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AccountingPeriodMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown AccountingPeriod unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AccountingPeriodMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown AccountingPeriod edge %s", name)
+}
 
 // AdminUserMutation represents an operation that mutates the AdminUser nodes in the graph.
 type AdminUserMutation struct {
@@ -5539,6 +6198,1862 @@ func (m *BreedingRecordMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown BreedingRecord edge %s", name)
 }
 
+// CostAllocationMutation represents an operation that mutates the CostAllocation nodes in the graph.
+type CostAllocationMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *uuid.UUID
+	target_type        *costallocation.TargetType
+	amount_cents       *int64
+	addamount_cents    *int64
+	note               *string
+	created_at         *time.Time
+	clearedFields      map[string]struct{}
+	transaction        *uuid.UUID
+	clearedtransaction bool
+	sheep              *uuid.UUID
+	clearedsheep       bool
+	flock              *uuid.UUID
+	clearedflock       bool
+	batch              *uuid.UUID
+	clearedbatch       bool
+	done               bool
+	oldValue           func(context.Context) (*CostAllocation, error)
+	predicates         []predicate.CostAllocation
+}
+
+var _ ent.Mutation = (*CostAllocationMutation)(nil)
+
+// costallocationOption allows management of the mutation configuration using functional options.
+type costallocationOption func(*CostAllocationMutation)
+
+// newCostAllocationMutation creates new mutation for the CostAllocation entity.
+func newCostAllocationMutation(c config, op Op, opts ...costallocationOption) *CostAllocationMutation {
+	m := &CostAllocationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCostAllocation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCostAllocationID sets the ID field of the mutation.
+func withCostAllocationID(id uuid.UUID) costallocationOption {
+	return func(m *CostAllocationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CostAllocation
+		)
+		m.oldValue = func(ctx context.Context) (*CostAllocation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CostAllocation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCostAllocation sets the old CostAllocation of the mutation.
+func withCostAllocation(node *CostAllocation) costallocationOption {
+	return func(m *CostAllocationMutation) {
+		m.oldValue = func(context.Context) (*CostAllocation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CostAllocationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CostAllocationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CostAllocation entities.
+func (m *CostAllocationMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CostAllocationMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CostAllocationMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CostAllocation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTransactionID sets the "transaction_id" field.
+func (m *CostAllocationMutation) SetTransactionID(u uuid.UUID) {
+	m.transaction = &u
+}
+
+// TransactionID returns the value of the "transaction_id" field in the mutation.
+func (m *CostAllocationMutation) TransactionID() (r uuid.UUID, exists bool) {
+	v := m.transaction
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransactionID returns the old "transaction_id" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldTransactionID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransactionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransactionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransactionID: %w", err)
+	}
+	return oldValue.TransactionID, nil
+}
+
+// ResetTransactionID resets all changes to the "transaction_id" field.
+func (m *CostAllocationMutation) ResetTransactionID() {
+	m.transaction = nil
+}
+
+// SetTargetType sets the "target_type" field.
+func (m *CostAllocationMutation) SetTargetType(ct costallocation.TargetType) {
+	m.target_type = &ct
+}
+
+// TargetType returns the value of the "target_type" field in the mutation.
+func (m *CostAllocationMutation) TargetType() (r costallocation.TargetType, exists bool) {
+	v := m.target_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetType returns the old "target_type" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldTargetType(ctx context.Context) (v costallocation.TargetType, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetType: %w", err)
+	}
+	return oldValue.TargetType, nil
+}
+
+// ResetTargetType resets all changes to the "target_type" field.
+func (m *CostAllocationMutation) ResetTargetType() {
+	m.target_type = nil
+}
+
+// SetSheepID sets the "sheep_id" field.
+func (m *CostAllocationMutation) SetSheepID(u uuid.UUID) {
+	m.sheep = &u
+}
+
+// SheepID returns the value of the "sheep_id" field in the mutation.
+func (m *CostAllocationMutation) SheepID() (r uuid.UUID, exists bool) {
+	v := m.sheep
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSheepID returns the old "sheep_id" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldSheepID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSheepID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSheepID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSheepID: %w", err)
+	}
+	return oldValue.SheepID, nil
+}
+
+// ClearSheepID clears the value of the "sheep_id" field.
+func (m *CostAllocationMutation) ClearSheepID() {
+	m.sheep = nil
+	m.clearedFields[costallocation.FieldSheepID] = struct{}{}
+}
+
+// SheepIDCleared returns if the "sheep_id" field was cleared in this mutation.
+func (m *CostAllocationMutation) SheepIDCleared() bool {
+	_, ok := m.clearedFields[costallocation.FieldSheepID]
+	return ok
+}
+
+// ResetSheepID resets all changes to the "sheep_id" field.
+func (m *CostAllocationMutation) ResetSheepID() {
+	m.sheep = nil
+	delete(m.clearedFields, costallocation.FieldSheepID)
+}
+
+// SetFlockID sets the "flock_id" field.
+func (m *CostAllocationMutation) SetFlockID(u uuid.UUID) {
+	m.flock = &u
+}
+
+// FlockID returns the value of the "flock_id" field in the mutation.
+func (m *CostAllocationMutation) FlockID() (r uuid.UUID, exists bool) {
+	v := m.flock
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFlockID returns the old "flock_id" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldFlockID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFlockID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFlockID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFlockID: %w", err)
+	}
+	return oldValue.FlockID, nil
+}
+
+// ClearFlockID clears the value of the "flock_id" field.
+func (m *CostAllocationMutation) ClearFlockID() {
+	m.flock = nil
+	m.clearedFields[costallocation.FieldFlockID] = struct{}{}
+}
+
+// FlockIDCleared returns if the "flock_id" field was cleared in this mutation.
+func (m *CostAllocationMutation) FlockIDCleared() bool {
+	_, ok := m.clearedFields[costallocation.FieldFlockID]
+	return ok
+}
+
+// ResetFlockID resets all changes to the "flock_id" field.
+func (m *CostAllocationMutation) ResetFlockID() {
+	m.flock = nil
+	delete(m.clearedFields, costallocation.FieldFlockID)
+}
+
+// SetBatchID sets the "batch_id" field.
+func (m *CostAllocationMutation) SetBatchID(u uuid.UUID) {
+	m.batch = &u
+}
+
+// BatchID returns the value of the "batch_id" field in the mutation.
+func (m *CostAllocationMutation) BatchID() (r uuid.UUID, exists bool) {
+	v := m.batch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBatchID returns the old "batch_id" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldBatchID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBatchID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBatchID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBatchID: %w", err)
+	}
+	return oldValue.BatchID, nil
+}
+
+// ClearBatchID clears the value of the "batch_id" field.
+func (m *CostAllocationMutation) ClearBatchID() {
+	m.batch = nil
+	m.clearedFields[costallocation.FieldBatchID] = struct{}{}
+}
+
+// BatchIDCleared returns if the "batch_id" field was cleared in this mutation.
+func (m *CostAllocationMutation) BatchIDCleared() bool {
+	_, ok := m.clearedFields[costallocation.FieldBatchID]
+	return ok
+}
+
+// ResetBatchID resets all changes to the "batch_id" field.
+func (m *CostAllocationMutation) ResetBatchID() {
+	m.batch = nil
+	delete(m.clearedFields, costallocation.FieldBatchID)
+}
+
+// SetAmountCents sets the "amount_cents" field.
+func (m *CostAllocationMutation) SetAmountCents(i int64) {
+	m.amount_cents = &i
+	m.addamount_cents = nil
+}
+
+// AmountCents returns the value of the "amount_cents" field in the mutation.
+func (m *CostAllocationMutation) AmountCents() (r int64, exists bool) {
+	v := m.amount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountCents returns the old "amount_cents" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldAmountCents(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountCents is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountCents requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountCents: %w", err)
+	}
+	return oldValue.AmountCents, nil
+}
+
+// AddAmountCents adds i to the "amount_cents" field.
+func (m *CostAllocationMutation) AddAmountCents(i int64) {
+	if m.addamount_cents != nil {
+		*m.addamount_cents += i
+	} else {
+		m.addamount_cents = &i
+	}
+}
+
+// AddedAmountCents returns the value that was added to the "amount_cents" field in this mutation.
+func (m *CostAllocationMutation) AddedAmountCents() (r int64, exists bool) {
+	v := m.addamount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountCents resets all changes to the "amount_cents" field.
+func (m *CostAllocationMutation) ResetAmountCents() {
+	m.amount_cents = nil
+	m.addamount_cents = nil
+}
+
+// SetNote sets the "note" field.
+func (m *CostAllocationMutation) SetNote(s string) {
+	m.note = &s
+}
+
+// Note returns the value of the "note" field in the mutation.
+func (m *CostAllocationMutation) Note() (r string, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNote returns the old "note" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNote: %w", err)
+	}
+	return oldValue.Note, nil
+}
+
+// ClearNote clears the value of the "note" field.
+func (m *CostAllocationMutation) ClearNote() {
+	m.note = nil
+	m.clearedFields[costallocation.FieldNote] = struct{}{}
+}
+
+// NoteCleared returns if the "note" field was cleared in this mutation.
+func (m *CostAllocationMutation) NoteCleared() bool {
+	_, ok := m.clearedFields[costallocation.FieldNote]
+	return ok
+}
+
+// ResetNote resets all changes to the "note" field.
+func (m *CostAllocationMutation) ResetNote() {
+	m.note = nil
+	delete(m.clearedFields, costallocation.FieldNote)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *CostAllocationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *CostAllocationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the CostAllocation entity.
+// If the CostAllocation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostAllocationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *CostAllocationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearTransaction clears the "transaction" edge to the EconomicTransaction entity.
+func (m *CostAllocationMutation) ClearTransaction() {
+	m.clearedtransaction = true
+	m.clearedFields[costallocation.FieldTransactionID] = struct{}{}
+}
+
+// TransactionCleared reports if the "transaction" edge to the EconomicTransaction entity was cleared.
+func (m *CostAllocationMutation) TransactionCleared() bool {
+	return m.clearedtransaction
+}
+
+// TransactionIDs returns the "transaction" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TransactionID instead. It exists only for internal usage by the builders.
+func (m *CostAllocationMutation) TransactionIDs() (ids []uuid.UUID) {
+	if id := m.transaction; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTransaction resets all changes to the "transaction" edge.
+func (m *CostAllocationMutation) ResetTransaction() {
+	m.transaction = nil
+	m.clearedtransaction = false
+}
+
+// ClearSheep clears the "sheep" edge to the Sheep entity.
+func (m *CostAllocationMutation) ClearSheep() {
+	m.clearedsheep = true
+	m.clearedFields[costallocation.FieldSheepID] = struct{}{}
+}
+
+// SheepCleared reports if the "sheep" edge to the Sheep entity was cleared.
+func (m *CostAllocationMutation) SheepCleared() bool {
+	return m.SheepIDCleared() || m.clearedsheep
+}
+
+// SheepIDs returns the "sheep" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SheepID instead. It exists only for internal usage by the builders.
+func (m *CostAllocationMutation) SheepIDs() (ids []uuid.UUID) {
+	if id := m.sheep; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSheep resets all changes to the "sheep" edge.
+func (m *CostAllocationMutation) ResetSheep() {
+	m.sheep = nil
+	m.clearedsheep = false
+}
+
+// ClearFlock clears the "flock" edge to the Flock entity.
+func (m *CostAllocationMutation) ClearFlock() {
+	m.clearedflock = true
+	m.clearedFields[costallocation.FieldFlockID] = struct{}{}
+}
+
+// FlockCleared reports if the "flock" edge to the Flock entity was cleared.
+func (m *CostAllocationMutation) FlockCleared() bool {
+	return m.FlockIDCleared() || m.clearedflock
+}
+
+// FlockIDs returns the "flock" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FlockID instead. It exists only for internal usage by the builders.
+func (m *CostAllocationMutation) FlockIDs() (ids []uuid.UUID) {
+	if id := m.flock; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFlock resets all changes to the "flock" edge.
+func (m *CostAllocationMutation) ResetFlock() {
+	m.flock = nil
+	m.clearedflock = false
+}
+
+// ClearBatch clears the "batch" edge to the ProductionBatch entity.
+func (m *CostAllocationMutation) ClearBatch() {
+	m.clearedbatch = true
+	m.clearedFields[costallocation.FieldBatchID] = struct{}{}
+}
+
+// BatchCleared reports if the "batch" edge to the ProductionBatch entity was cleared.
+func (m *CostAllocationMutation) BatchCleared() bool {
+	return m.BatchIDCleared() || m.clearedbatch
+}
+
+// BatchIDs returns the "batch" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BatchID instead. It exists only for internal usage by the builders.
+func (m *CostAllocationMutation) BatchIDs() (ids []uuid.UUID) {
+	if id := m.batch; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetBatch resets all changes to the "batch" edge.
+func (m *CostAllocationMutation) ResetBatch() {
+	m.batch = nil
+	m.clearedbatch = false
+}
+
+// Where appends a list predicates to the CostAllocationMutation builder.
+func (m *CostAllocationMutation) Where(ps ...predicate.CostAllocation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CostAllocationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CostAllocationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CostAllocation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CostAllocationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CostAllocationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CostAllocation).
+func (m *CostAllocationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CostAllocationMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.transaction != nil {
+		fields = append(fields, costallocation.FieldTransactionID)
+	}
+	if m.target_type != nil {
+		fields = append(fields, costallocation.FieldTargetType)
+	}
+	if m.sheep != nil {
+		fields = append(fields, costallocation.FieldSheepID)
+	}
+	if m.flock != nil {
+		fields = append(fields, costallocation.FieldFlockID)
+	}
+	if m.batch != nil {
+		fields = append(fields, costallocation.FieldBatchID)
+	}
+	if m.amount_cents != nil {
+		fields = append(fields, costallocation.FieldAmountCents)
+	}
+	if m.note != nil {
+		fields = append(fields, costallocation.FieldNote)
+	}
+	if m.created_at != nil {
+		fields = append(fields, costallocation.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CostAllocationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case costallocation.FieldTransactionID:
+		return m.TransactionID()
+	case costallocation.FieldTargetType:
+		return m.TargetType()
+	case costallocation.FieldSheepID:
+		return m.SheepID()
+	case costallocation.FieldFlockID:
+		return m.FlockID()
+	case costallocation.FieldBatchID:
+		return m.BatchID()
+	case costallocation.FieldAmountCents:
+		return m.AmountCents()
+	case costallocation.FieldNote:
+		return m.Note()
+	case costallocation.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CostAllocationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case costallocation.FieldTransactionID:
+		return m.OldTransactionID(ctx)
+	case costallocation.FieldTargetType:
+		return m.OldTargetType(ctx)
+	case costallocation.FieldSheepID:
+		return m.OldSheepID(ctx)
+	case costallocation.FieldFlockID:
+		return m.OldFlockID(ctx)
+	case costallocation.FieldBatchID:
+		return m.OldBatchID(ctx)
+	case costallocation.FieldAmountCents:
+		return m.OldAmountCents(ctx)
+	case costallocation.FieldNote:
+		return m.OldNote(ctx)
+	case costallocation.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown CostAllocation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CostAllocationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case costallocation.FieldTransactionID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransactionID(v)
+		return nil
+	case costallocation.FieldTargetType:
+		v, ok := value.(costallocation.TargetType)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetType(v)
+		return nil
+	case costallocation.FieldSheepID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSheepID(v)
+		return nil
+	case costallocation.FieldFlockID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFlockID(v)
+		return nil
+	case costallocation.FieldBatchID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBatchID(v)
+		return nil
+	case costallocation.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountCents(v)
+		return nil
+	case costallocation.FieldNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNote(v)
+		return nil
+	case costallocation.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CostAllocationMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount_cents != nil {
+		fields = append(fields, costallocation.FieldAmountCents)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CostAllocationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case costallocation.FieldAmountCents:
+		return m.AddedAmountCents()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CostAllocationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case costallocation.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountCents(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CostAllocationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(costallocation.FieldSheepID) {
+		fields = append(fields, costallocation.FieldSheepID)
+	}
+	if m.FieldCleared(costallocation.FieldFlockID) {
+		fields = append(fields, costallocation.FieldFlockID)
+	}
+	if m.FieldCleared(costallocation.FieldBatchID) {
+		fields = append(fields, costallocation.FieldBatchID)
+	}
+	if m.FieldCleared(costallocation.FieldNote) {
+		fields = append(fields, costallocation.FieldNote)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CostAllocationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CostAllocationMutation) ClearField(name string) error {
+	switch name {
+	case costallocation.FieldSheepID:
+		m.ClearSheepID()
+		return nil
+	case costallocation.FieldFlockID:
+		m.ClearFlockID()
+		return nil
+	case costallocation.FieldBatchID:
+		m.ClearBatchID()
+		return nil
+	case costallocation.FieldNote:
+		m.ClearNote()
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CostAllocationMutation) ResetField(name string) error {
+	switch name {
+	case costallocation.FieldTransactionID:
+		m.ResetTransactionID()
+		return nil
+	case costallocation.FieldTargetType:
+		m.ResetTargetType()
+		return nil
+	case costallocation.FieldSheepID:
+		m.ResetSheepID()
+		return nil
+	case costallocation.FieldFlockID:
+		m.ResetFlockID()
+		return nil
+	case costallocation.FieldBatchID:
+		m.ResetBatchID()
+		return nil
+	case costallocation.FieldAmountCents:
+		m.ResetAmountCents()
+		return nil
+	case costallocation.FieldNote:
+		m.ResetNote()
+		return nil
+	case costallocation.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CostAllocationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.transaction != nil {
+		edges = append(edges, costallocation.EdgeTransaction)
+	}
+	if m.sheep != nil {
+		edges = append(edges, costallocation.EdgeSheep)
+	}
+	if m.flock != nil {
+		edges = append(edges, costallocation.EdgeFlock)
+	}
+	if m.batch != nil {
+		edges = append(edges, costallocation.EdgeBatch)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CostAllocationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case costallocation.EdgeTransaction:
+		if id := m.transaction; id != nil {
+			return []ent.Value{*id}
+		}
+	case costallocation.EdgeSheep:
+		if id := m.sheep; id != nil {
+			return []ent.Value{*id}
+		}
+	case costallocation.EdgeFlock:
+		if id := m.flock; id != nil {
+			return []ent.Value{*id}
+		}
+	case costallocation.EdgeBatch:
+		if id := m.batch; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CostAllocationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 4)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CostAllocationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CostAllocationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.clearedtransaction {
+		edges = append(edges, costallocation.EdgeTransaction)
+	}
+	if m.clearedsheep {
+		edges = append(edges, costallocation.EdgeSheep)
+	}
+	if m.clearedflock {
+		edges = append(edges, costallocation.EdgeFlock)
+	}
+	if m.clearedbatch {
+		edges = append(edges, costallocation.EdgeBatch)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CostAllocationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case costallocation.EdgeTransaction:
+		return m.clearedtransaction
+	case costallocation.EdgeSheep:
+		return m.clearedsheep
+	case costallocation.EdgeFlock:
+		return m.clearedflock
+	case costallocation.EdgeBatch:
+		return m.clearedbatch
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CostAllocationMutation) ClearEdge(name string) error {
+	switch name {
+	case costallocation.EdgeTransaction:
+		m.ClearTransaction()
+		return nil
+	case costallocation.EdgeSheep:
+		m.ClearSheep()
+		return nil
+	case costallocation.EdgeFlock:
+		m.ClearFlock()
+		return nil
+	case costallocation.EdgeBatch:
+		m.ClearBatch()
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CostAllocationMutation) ResetEdge(name string) error {
+	switch name {
+	case costallocation.EdgeTransaction:
+		m.ResetTransaction()
+		return nil
+	case costallocation.EdgeSheep:
+		m.ResetSheep()
+		return nil
+	case costallocation.EdgeFlock:
+		m.ResetFlock()
+		return nil
+	case costallocation.EdgeBatch:
+		m.ResetBatch()
+		return nil
+	}
+	return fmt.Errorf("unknown CostAllocation edge %s", name)
+}
+
+// CostCategoryMutation represents an operation that mutates the CostCategory nodes in the graph.
+type CostCategoryMutation struct {
+	config
+	op                          Op
+	typ                         string
+	id                          *uuid.UUID
+	code                        *string
+	name                        *string
+	kind                        *costcategory.Kind
+	is_system                   *bool
+	active                      *bool
+	sort_order                  *int
+	addsort_order               *int
+	created_at                  *time.Time
+	updated_at                  *time.Time
+	clearedFields               map[string]struct{}
+	expense_transactions        map[uuid.UUID]struct{}
+	removedexpense_transactions map[uuid.UUID]struct{}
+	clearedexpense_transactions bool
+	done                        bool
+	oldValue                    func(context.Context) (*CostCategory, error)
+	predicates                  []predicate.CostCategory
+}
+
+var _ ent.Mutation = (*CostCategoryMutation)(nil)
+
+// costcategoryOption allows management of the mutation configuration using functional options.
+type costcategoryOption func(*CostCategoryMutation)
+
+// newCostCategoryMutation creates new mutation for the CostCategory entity.
+func newCostCategoryMutation(c config, op Op, opts ...costcategoryOption) *CostCategoryMutation {
+	m := &CostCategoryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCostCategory,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCostCategoryID sets the ID field of the mutation.
+func withCostCategoryID(id uuid.UUID) costcategoryOption {
+	return func(m *CostCategoryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CostCategory
+		)
+		m.oldValue = func(ctx context.Context) (*CostCategory, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CostCategory.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCostCategory sets the old CostCategory of the mutation.
+func withCostCategory(node *CostCategory) costcategoryOption {
+	return func(m *CostCategoryMutation) {
+		m.oldValue = func(context.Context) (*CostCategory, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CostCategoryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CostCategoryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CostCategory entities.
+func (m *CostCategoryMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CostCategoryMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CostCategoryMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CostCategory.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCode sets the "code" field.
+func (m *CostCategoryMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *CostCategoryMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *CostCategoryMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetName sets the "name" field.
+func (m *CostCategoryMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *CostCategoryMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *CostCategoryMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *CostCategoryMutation) SetKind(c costcategory.Kind) {
+	m.kind = &c
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *CostCategoryMutation) Kind() (r costcategory.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldKind(ctx context.Context) (v costcategory.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *CostCategoryMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetIsSystem sets the "is_system" field.
+func (m *CostCategoryMutation) SetIsSystem(b bool) {
+	m.is_system = &b
+}
+
+// IsSystem returns the value of the "is_system" field in the mutation.
+func (m *CostCategoryMutation) IsSystem() (r bool, exists bool) {
+	v := m.is_system
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsSystem returns the old "is_system" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldIsSystem(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsSystem is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsSystem requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsSystem: %w", err)
+	}
+	return oldValue.IsSystem, nil
+}
+
+// ResetIsSystem resets all changes to the "is_system" field.
+func (m *CostCategoryMutation) ResetIsSystem() {
+	m.is_system = nil
+}
+
+// SetActive sets the "active" field.
+func (m *CostCategoryMutation) SetActive(b bool) {
+	m.active = &b
+}
+
+// Active returns the value of the "active" field in the mutation.
+func (m *CostCategoryMutation) Active() (r bool, exists bool) {
+	v := m.active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActive returns the old "active" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActive: %w", err)
+	}
+	return oldValue.Active, nil
+}
+
+// ResetActive resets all changes to the "active" field.
+func (m *CostCategoryMutation) ResetActive() {
+	m.active = nil
+}
+
+// SetSortOrder sets the "sort_order" field.
+func (m *CostCategoryMutation) SetSortOrder(i int) {
+	m.sort_order = &i
+	m.addsort_order = nil
+}
+
+// SortOrder returns the value of the "sort_order" field in the mutation.
+func (m *CostCategoryMutation) SortOrder() (r int, exists bool) {
+	v := m.sort_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSortOrder returns the old "sort_order" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldSortOrder(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSortOrder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSortOrder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSortOrder: %w", err)
+	}
+	return oldValue.SortOrder, nil
+}
+
+// AddSortOrder adds i to the "sort_order" field.
+func (m *CostCategoryMutation) AddSortOrder(i int) {
+	if m.addsort_order != nil {
+		*m.addsort_order += i
+	} else {
+		m.addsort_order = &i
+	}
+}
+
+// AddedSortOrder returns the value that was added to the "sort_order" field in this mutation.
+func (m *CostCategoryMutation) AddedSortOrder() (r int, exists bool) {
+	v := m.addsort_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSortOrder resets all changes to the "sort_order" field.
+func (m *CostCategoryMutation) ResetSortOrder() {
+	m.sort_order = nil
+	m.addsort_order = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *CostCategoryMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *CostCategoryMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *CostCategoryMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *CostCategoryMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *CostCategoryMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the CostCategory entity.
+// If the CostCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CostCategoryMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *CostCategoryMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// AddExpenseTransactionIDs adds the "expense_transactions" edge to the EconomicTransaction entity by ids.
+func (m *CostCategoryMutation) AddExpenseTransactionIDs(ids ...uuid.UUID) {
+	if m.expense_transactions == nil {
+		m.expense_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.expense_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearExpenseTransactions clears the "expense_transactions" edge to the EconomicTransaction entity.
+func (m *CostCategoryMutation) ClearExpenseTransactions() {
+	m.clearedexpense_transactions = true
+}
+
+// ExpenseTransactionsCleared reports if the "expense_transactions" edge to the EconomicTransaction entity was cleared.
+func (m *CostCategoryMutation) ExpenseTransactionsCleared() bool {
+	return m.clearedexpense_transactions
+}
+
+// RemoveExpenseTransactionIDs removes the "expense_transactions" edge to the EconomicTransaction entity by IDs.
+func (m *CostCategoryMutation) RemoveExpenseTransactionIDs(ids ...uuid.UUID) {
+	if m.removedexpense_transactions == nil {
+		m.removedexpense_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.expense_transactions, ids[i])
+		m.removedexpense_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedExpenseTransactions returns the removed IDs of the "expense_transactions" edge to the EconomicTransaction entity.
+func (m *CostCategoryMutation) RemovedExpenseTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.removedexpense_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ExpenseTransactionsIDs returns the "expense_transactions" edge IDs in the mutation.
+func (m *CostCategoryMutation) ExpenseTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.expense_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetExpenseTransactions resets all changes to the "expense_transactions" edge.
+func (m *CostCategoryMutation) ResetExpenseTransactions() {
+	m.expense_transactions = nil
+	m.clearedexpense_transactions = false
+	m.removedexpense_transactions = nil
+}
+
+// Where appends a list predicates to the CostCategoryMutation builder.
+func (m *CostCategoryMutation) Where(ps ...predicate.CostCategory) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CostCategoryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CostCategoryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CostCategory, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CostCategoryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CostCategoryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CostCategory).
+func (m *CostCategoryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CostCategoryMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.code != nil {
+		fields = append(fields, costcategory.FieldCode)
+	}
+	if m.name != nil {
+		fields = append(fields, costcategory.FieldName)
+	}
+	if m.kind != nil {
+		fields = append(fields, costcategory.FieldKind)
+	}
+	if m.is_system != nil {
+		fields = append(fields, costcategory.FieldIsSystem)
+	}
+	if m.active != nil {
+		fields = append(fields, costcategory.FieldActive)
+	}
+	if m.sort_order != nil {
+		fields = append(fields, costcategory.FieldSortOrder)
+	}
+	if m.created_at != nil {
+		fields = append(fields, costcategory.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, costcategory.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CostCategoryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case costcategory.FieldCode:
+		return m.Code()
+	case costcategory.FieldName:
+		return m.Name()
+	case costcategory.FieldKind:
+		return m.Kind()
+	case costcategory.FieldIsSystem:
+		return m.IsSystem()
+	case costcategory.FieldActive:
+		return m.Active()
+	case costcategory.FieldSortOrder:
+		return m.SortOrder()
+	case costcategory.FieldCreatedAt:
+		return m.CreatedAt()
+	case costcategory.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CostCategoryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case costcategory.FieldCode:
+		return m.OldCode(ctx)
+	case costcategory.FieldName:
+		return m.OldName(ctx)
+	case costcategory.FieldKind:
+		return m.OldKind(ctx)
+	case costcategory.FieldIsSystem:
+		return m.OldIsSystem(ctx)
+	case costcategory.FieldActive:
+		return m.OldActive(ctx)
+	case costcategory.FieldSortOrder:
+		return m.OldSortOrder(ctx)
+	case costcategory.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case costcategory.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown CostCategory field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CostCategoryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case costcategory.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case costcategory.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case costcategory.FieldKind:
+		v, ok := value.(costcategory.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case costcategory.FieldIsSystem:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsSystem(v)
+		return nil
+	case costcategory.FieldActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActive(v)
+		return nil
+	case costcategory.FieldSortOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSortOrder(v)
+		return nil
+	case costcategory.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case costcategory.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CostCategory field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CostCategoryMutation) AddedFields() []string {
+	var fields []string
+	if m.addsort_order != nil {
+		fields = append(fields, costcategory.FieldSortOrder)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CostCategoryMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case costcategory.FieldSortOrder:
+		return m.AddedSortOrder()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CostCategoryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case costcategory.FieldSortOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSortOrder(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CostCategory numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CostCategoryMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CostCategoryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CostCategoryMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CostCategory nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CostCategoryMutation) ResetField(name string) error {
+	switch name {
+	case costcategory.FieldCode:
+		m.ResetCode()
+		return nil
+	case costcategory.FieldName:
+		m.ResetName()
+		return nil
+	case costcategory.FieldKind:
+		m.ResetKind()
+		return nil
+	case costcategory.FieldIsSystem:
+		m.ResetIsSystem()
+		return nil
+	case costcategory.FieldActive:
+		m.ResetActive()
+		return nil
+	case costcategory.FieldSortOrder:
+		m.ResetSortOrder()
+		return nil
+	case costcategory.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case costcategory.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown CostCategory field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CostCategoryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.expense_transactions != nil {
+		edges = append(edges, costcategory.EdgeExpenseTransactions)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CostCategoryMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case costcategory.EdgeExpenseTransactions:
+		ids := make([]ent.Value, 0, len(m.expense_transactions))
+		for id := range m.expense_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CostCategoryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedexpense_transactions != nil {
+		edges = append(edges, costcategory.EdgeExpenseTransactions)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CostCategoryMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case costcategory.EdgeExpenseTransactions:
+		ids := make([]ent.Value, 0, len(m.removedexpense_transactions))
+		for id := range m.removedexpense_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CostCategoryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedexpense_transactions {
+		edges = append(edges, costcategory.EdgeExpenseTransactions)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CostCategoryMutation) EdgeCleared(name string) bool {
+	switch name {
+	case costcategory.EdgeExpenseTransactions:
+		return m.clearedexpense_transactions
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CostCategoryMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown CostCategory unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CostCategoryMutation) ResetEdge(name string) error {
+	switch name {
+	case costcategory.EdgeExpenseTransactions:
+		m.ResetExpenseTransactions()
+		return nil
+	}
+	return fmt.Errorf("unknown CostCategory edge %s", name)
+}
+
 // DueDateHistoryMutation represents an operation that mutates the DueDateHistory nodes in the graph.
 type DueDateHistoryMutation struct {
 	config
@@ -6163,39 +8678,6537 @@ func (m *DueDateHistoryMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown DueDateHistory edge %s", name)
 }
 
-// SheepMutation represents an operation that mutates the Sheep nodes in the graph.
-type SheepMutation struct {
+// EconomicTransactionMutation represents an operation that mutates the EconomicTransaction nodes in the graph.
+type EconomicTransactionMutation struct {
 	config
 	op                      Op
 	typ                     string
 	id                      *uuid.UUID
-	sheep_code              *string
-	name                    *string
-	sex                     *sheep.Sex
-	birth_date              *string
-	status                  *sheep.Status
+	_type                   *economictransaction.Type
+	amount_cents            *int64
+	addamount_cents         *int64
+	transaction_date        *string
+	quantity_milli          *int64
+	addquantity_milli       *int64
+	quantity_unit           *string
+	unit_price_cents        *int64
+	addunit_price_cents     *int64
+	description             *string
 	notes                   *string
+	supplier                *string
+	buyer                   *string
+	document_ref            *string
+	status                  *economictransaction.Status
+	accounting_status       *economictransaction.AccountingStatus
+	payment_status          *economictransaction.PaymentStatus
+	payment_date            *string
+	recurrence              *economictransaction.Recurrence
+	recurrence_group_id     *uuid.UUID
+	recurrence_end_date     *string
+	reversal_of_id          *uuid.UUID
+	source_type             *string
+	source_id               *string
+	reversed_at             *time.Time
 	created_at              *time.Time
 	updated_at              *time.Time
 	clearedFields           map[string]struct{}
-	photos                  map[uuid.UUID]struct{}
-	removedphotos           map[uuid.UUID]struct{}
-	clearedphotos           bool
-	breeding_records        map[uuid.UUID]struct{}
-	removedbreeding_records map[uuid.UUID]struct{}
-	clearedbreeding_records bool
-	birth_records           map[uuid.UUID]struct{}
-	removedbirth_records    map[uuid.UUID]struct{}
-	clearedbirth_records    bool
-	status_history          map[uuid.UUID]struct{}
-	removedstatus_history   map[uuid.UUID]struct{}
-	clearedstatus_history   bool
-	birth_lambs             map[uuid.UUID]struct{}
-	removedbirth_lambs      map[uuid.UUID]struct{}
-	clearedbirth_lambs      bool
+	cost_category           *uuid.UUID
+	clearedcost_category    bool
+	revenue_category        *uuid.UUID
+	clearedrevenue_category bool
+	sheep                   *uuid.UUID
+	clearedsheep            bool
+	flock                   *uuid.UUID
+	clearedflock            bool
+	batch                   *uuid.UUID
+	clearedbatch            bool
+	allocations             map[uuid.UUID]struct{}
+	removedallocations      map[uuid.UUID]struct{}
+	clearedallocations      bool
+	valuations              map[uuid.UUID]struct{}
+	removedvaluations       map[uuid.UUID]struct{}
+	clearedvaluations       bool
 	done                    bool
-	oldValue                func(context.Context) (*Sheep, error)
-	predicates              []predicate.Sheep
+	oldValue                func(context.Context) (*EconomicTransaction, error)
+	predicates              []predicate.EconomicTransaction
+}
+
+var _ ent.Mutation = (*EconomicTransactionMutation)(nil)
+
+// economictransactionOption allows management of the mutation configuration using functional options.
+type economictransactionOption func(*EconomicTransactionMutation)
+
+// newEconomicTransactionMutation creates new mutation for the EconomicTransaction entity.
+func newEconomicTransactionMutation(c config, op Op, opts ...economictransactionOption) *EconomicTransactionMutation {
+	m := &EconomicTransactionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeEconomicTransaction,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withEconomicTransactionID sets the ID field of the mutation.
+func withEconomicTransactionID(id uuid.UUID) economictransactionOption {
+	return func(m *EconomicTransactionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *EconomicTransaction
+		)
+		m.oldValue = func(ctx context.Context) (*EconomicTransaction, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().EconomicTransaction.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withEconomicTransaction sets the old EconomicTransaction of the mutation.
+func withEconomicTransaction(node *EconomicTransaction) economictransactionOption {
+	return func(m *EconomicTransactionMutation) {
+		m.oldValue = func(context.Context) (*EconomicTransaction, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m EconomicTransactionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m EconomicTransactionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of EconomicTransaction entities.
+func (m *EconomicTransactionMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *EconomicTransactionMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *EconomicTransactionMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().EconomicTransaction.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetType sets the "type" field.
+func (m *EconomicTransactionMutation) SetType(e economictransaction.Type) {
+	m._type = &e
+}
+
+// GetType returns the value of the "type" field in the mutation.
+func (m *EconomicTransactionMutation) GetType() (r economictransaction.Type, exists bool) {
+	v := m._type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldType returns the old "type" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldType(ctx context.Context) (v economictransaction.Type, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldType: %w", err)
+	}
+	return oldValue.Type, nil
+}
+
+// ResetType resets all changes to the "type" field.
+func (m *EconomicTransactionMutation) ResetType() {
+	m._type = nil
+}
+
+// SetCostCategoryID sets the "cost_category_id" field.
+func (m *EconomicTransactionMutation) SetCostCategoryID(u uuid.UUID) {
+	m.cost_category = &u
+}
+
+// CostCategoryID returns the value of the "cost_category_id" field in the mutation.
+func (m *EconomicTransactionMutation) CostCategoryID() (r uuid.UUID, exists bool) {
+	v := m.cost_category
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostCategoryID returns the old "cost_category_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldCostCategoryID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostCategoryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostCategoryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostCategoryID: %w", err)
+	}
+	return oldValue.CostCategoryID, nil
+}
+
+// ClearCostCategoryID clears the value of the "cost_category_id" field.
+func (m *EconomicTransactionMutation) ClearCostCategoryID() {
+	m.cost_category = nil
+	m.clearedFields[economictransaction.FieldCostCategoryID] = struct{}{}
+}
+
+// CostCategoryIDCleared returns if the "cost_category_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) CostCategoryIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldCostCategoryID]
+	return ok
+}
+
+// ResetCostCategoryID resets all changes to the "cost_category_id" field.
+func (m *EconomicTransactionMutation) ResetCostCategoryID() {
+	m.cost_category = nil
+	delete(m.clearedFields, economictransaction.FieldCostCategoryID)
+}
+
+// SetRevenueCategoryID sets the "revenue_category_id" field.
+func (m *EconomicTransactionMutation) SetRevenueCategoryID(u uuid.UUID) {
+	m.revenue_category = &u
+}
+
+// RevenueCategoryID returns the value of the "revenue_category_id" field in the mutation.
+func (m *EconomicTransactionMutation) RevenueCategoryID() (r uuid.UUID, exists bool) {
+	v := m.revenue_category
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevenueCategoryID returns the old "revenue_category_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldRevenueCategoryID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevenueCategoryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevenueCategoryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevenueCategoryID: %w", err)
+	}
+	return oldValue.RevenueCategoryID, nil
+}
+
+// ClearRevenueCategoryID clears the value of the "revenue_category_id" field.
+func (m *EconomicTransactionMutation) ClearRevenueCategoryID() {
+	m.revenue_category = nil
+	m.clearedFields[economictransaction.FieldRevenueCategoryID] = struct{}{}
+}
+
+// RevenueCategoryIDCleared returns if the "revenue_category_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) RevenueCategoryIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldRevenueCategoryID]
+	return ok
+}
+
+// ResetRevenueCategoryID resets all changes to the "revenue_category_id" field.
+func (m *EconomicTransactionMutation) ResetRevenueCategoryID() {
+	m.revenue_category = nil
+	delete(m.clearedFields, economictransaction.FieldRevenueCategoryID)
+}
+
+// SetAmountCents sets the "amount_cents" field.
+func (m *EconomicTransactionMutation) SetAmountCents(i int64) {
+	m.amount_cents = &i
+	m.addamount_cents = nil
+}
+
+// AmountCents returns the value of the "amount_cents" field in the mutation.
+func (m *EconomicTransactionMutation) AmountCents() (r int64, exists bool) {
+	v := m.amount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountCents returns the old "amount_cents" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldAmountCents(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountCents is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountCents requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountCents: %w", err)
+	}
+	return oldValue.AmountCents, nil
+}
+
+// AddAmountCents adds i to the "amount_cents" field.
+func (m *EconomicTransactionMutation) AddAmountCents(i int64) {
+	if m.addamount_cents != nil {
+		*m.addamount_cents += i
+	} else {
+		m.addamount_cents = &i
+	}
+}
+
+// AddedAmountCents returns the value that was added to the "amount_cents" field in this mutation.
+func (m *EconomicTransactionMutation) AddedAmountCents() (r int64, exists bool) {
+	v := m.addamount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountCents resets all changes to the "amount_cents" field.
+func (m *EconomicTransactionMutation) ResetAmountCents() {
+	m.amount_cents = nil
+	m.addamount_cents = nil
+}
+
+// SetTransactionDate sets the "transaction_date" field.
+func (m *EconomicTransactionMutation) SetTransactionDate(s string) {
+	m.transaction_date = &s
+}
+
+// TransactionDate returns the value of the "transaction_date" field in the mutation.
+func (m *EconomicTransactionMutation) TransactionDate() (r string, exists bool) {
+	v := m.transaction_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransactionDate returns the old "transaction_date" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldTransactionDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransactionDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransactionDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransactionDate: %w", err)
+	}
+	return oldValue.TransactionDate, nil
+}
+
+// ResetTransactionDate resets all changes to the "transaction_date" field.
+func (m *EconomicTransactionMutation) ResetTransactionDate() {
+	m.transaction_date = nil
+}
+
+// SetQuantityMilli sets the "quantity_milli" field.
+func (m *EconomicTransactionMutation) SetQuantityMilli(i int64) {
+	m.quantity_milli = &i
+	m.addquantity_milli = nil
+}
+
+// QuantityMilli returns the value of the "quantity_milli" field in the mutation.
+func (m *EconomicTransactionMutation) QuantityMilli() (r int64, exists bool) {
+	v := m.quantity_milli
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuantityMilli returns the old "quantity_milli" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldQuantityMilli(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuantityMilli is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuantityMilli requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuantityMilli: %w", err)
+	}
+	return oldValue.QuantityMilli, nil
+}
+
+// AddQuantityMilli adds i to the "quantity_milli" field.
+func (m *EconomicTransactionMutation) AddQuantityMilli(i int64) {
+	if m.addquantity_milli != nil {
+		*m.addquantity_milli += i
+	} else {
+		m.addquantity_milli = &i
+	}
+}
+
+// AddedQuantityMilli returns the value that was added to the "quantity_milli" field in this mutation.
+func (m *EconomicTransactionMutation) AddedQuantityMilli() (r int64, exists bool) {
+	v := m.addquantity_milli
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuantityMilli resets all changes to the "quantity_milli" field.
+func (m *EconomicTransactionMutation) ResetQuantityMilli() {
+	m.quantity_milli = nil
+	m.addquantity_milli = nil
+}
+
+// SetQuantityUnit sets the "quantity_unit" field.
+func (m *EconomicTransactionMutation) SetQuantityUnit(s string) {
+	m.quantity_unit = &s
+}
+
+// QuantityUnit returns the value of the "quantity_unit" field in the mutation.
+func (m *EconomicTransactionMutation) QuantityUnit() (r string, exists bool) {
+	v := m.quantity_unit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuantityUnit returns the old "quantity_unit" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldQuantityUnit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuantityUnit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuantityUnit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuantityUnit: %w", err)
+	}
+	return oldValue.QuantityUnit, nil
+}
+
+// ClearQuantityUnit clears the value of the "quantity_unit" field.
+func (m *EconomicTransactionMutation) ClearQuantityUnit() {
+	m.quantity_unit = nil
+	m.clearedFields[economictransaction.FieldQuantityUnit] = struct{}{}
+}
+
+// QuantityUnitCleared returns if the "quantity_unit" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) QuantityUnitCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldQuantityUnit]
+	return ok
+}
+
+// ResetQuantityUnit resets all changes to the "quantity_unit" field.
+func (m *EconomicTransactionMutation) ResetQuantityUnit() {
+	m.quantity_unit = nil
+	delete(m.clearedFields, economictransaction.FieldQuantityUnit)
+}
+
+// SetUnitPriceCents sets the "unit_price_cents" field.
+func (m *EconomicTransactionMutation) SetUnitPriceCents(i int64) {
+	m.unit_price_cents = &i
+	m.addunit_price_cents = nil
+}
+
+// UnitPriceCents returns the value of the "unit_price_cents" field in the mutation.
+func (m *EconomicTransactionMutation) UnitPriceCents() (r int64, exists bool) {
+	v := m.unit_price_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnitPriceCents returns the old "unit_price_cents" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldUnitPriceCents(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnitPriceCents is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnitPriceCents requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnitPriceCents: %w", err)
+	}
+	return oldValue.UnitPriceCents, nil
+}
+
+// AddUnitPriceCents adds i to the "unit_price_cents" field.
+func (m *EconomicTransactionMutation) AddUnitPriceCents(i int64) {
+	if m.addunit_price_cents != nil {
+		*m.addunit_price_cents += i
+	} else {
+		m.addunit_price_cents = &i
+	}
+}
+
+// AddedUnitPriceCents returns the value that was added to the "unit_price_cents" field in this mutation.
+func (m *EconomicTransactionMutation) AddedUnitPriceCents() (r int64, exists bool) {
+	v := m.addunit_price_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUnitPriceCents resets all changes to the "unit_price_cents" field.
+func (m *EconomicTransactionMutation) ResetUnitPriceCents() {
+	m.unit_price_cents = nil
+	m.addunit_price_cents = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *EconomicTransactionMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *EconomicTransactionMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ClearDescription clears the value of the "description" field.
+func (m *EconomicTransactionMutation) ClearDescription() {
+	m.description = nil
+	m.clearedFields[economictransaction.FieldDescription] = struct{}{}
+}
+
+// DescriptionCleared returns if the "description" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) DescriptionCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldDescription]
+	return ok
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *EconomicTransactionMutation) ResetDescription() {
+	m.description = nil
+	delete(m.clearedFields, economictransaction.FieldDescription)
+}
+
+// SetNotes sets the "notes" field.
+func (m *EconomicTransactionMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *EconomicTransactionMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (m *EconomicTransactionMutation) ClearNotes() {
+	m.notes = nil
+	m.clearedFields[economictransaction.FieldNotes] = struct{}{}
+}
+
+// NotesCleared returns if the "notes" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) NotesCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldNotes]
+	return ok
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *EconomicTransactionMutation) ResetNotes() {
+	m.notes = nil
+	delete(m.clearedFields, economictransaction.FieldNotes)
+}
+
+// SetSupplier sets the "supplier" field.
+func (m *EconomicTransactionMutation) SetSupplier(s string) {
+	m.supplier = &s
+}
+
+// Supplier returns the value of the "supplier" field in the mutation.
+func (m *EconomicTransactionMutation) Supplier() (r string, exists bool) {
+	v := m.supplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSupplier returns the old "supplier" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldSupplier(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSupplier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSupplier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSupplier: %w", err)
+	}
+	return oldValue.Supplier, nil
+}
+
+// ClearSupplier clears the value of the "supplier" field.
+func (m *EconomicTransactionMutation) ClearSupplier() {
+	m.supplier = nil
+	m.clearedFields[economictransaction.FieldSupplier] = struct{}{}
+}
+
+// SupplierCleared returns if the "supplier" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) SupplierCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldSupplier]
+	return ok
+}
+
+// ResetSupplier resets all changes to the "supplier" field.
+func (m *EconomicTransactionMutation) ResetSupplier() {
+	m.supplier = nil
+	delete(m.clearedFields, economictransaction.FieldSupplier)
+}
+
+// SetBuyer sets the "buyer" field.
+func (m *EconomicTransactionMutation) SetBuyer(s string) {
+	m.buyer = &s
+}
+
+// Buyer returns the value of the "buyer" field in the mutation.
+func (m *EconomicTransactionMutation) Buyer() (r string, exists bool) {
+	v := m.buyer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBuyer returns the old "buyer" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldBuyer(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBuyer is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBuyer requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBuyer: %w", err)
+	}
+	return oldValue.Buyer, nil
+}
+
+// ClearBuyer clears the value of the "buyer" field.
+func (m *EconomicTransactionMutation) ClearBuyer() {
+	m.buyer = nil
+	m.clearedFields[economictransaction.FieldBuyer] = struct{}{}
+}
+
+// BuyerCleared returns if the "buyer" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) BuyerCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldBuyer]
+	return ok
+}
+
+// ResetBuyer resets all changes to the "buyer" field.
+func (m *EconomicTransactionMutation) ResetBuyer() {
+	m.buyer = nil
+	delete(m.clearedFields, economictransaction.FieldBuyer)
+}
+
+// SetDocumentRef sets the "document_ref" field.
+func (m *EconomicTransactionMutation) SetDocumentRef(s string) {
+	m.document_ref = &s
+}
+
+// DocumentRef returns the value of the "document_ref" field in the mutation.
+func (m *EconomicTransactionMutation) DocumentRef() (r string, exists bool) {
+	v := m.document_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocumentRef returns the old "document_ref" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldDocumentRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocumentRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocumentRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocumentRef: %w", err)
+	}
+	return oldValue.DocumentRef, nil
+}
+
+// ClearDocumentRef clears the value of the "document_ref" field.
+func (m *EconomicTransactionMutation) ClearDocumentRef() {
+	m.document_ref = nil
+	m.clearedFields[economictransaction.FieldDocumentRef] = struct{}{}
+}
+
+// DocumentRefCleared returns if the "document_ref" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) DocumentRefCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldDocumentRef]
+	return ok
+}
+
+// ResetDocumentRef resets all changes to the "document_ref" field.
+func (m *EconomicTransactionMutation) ResetDocumentRef() {
+	m.document_ref = nil
+	delete(m.clearedFields, economictransaction.FieldDocumentRef)
+}
+
+// SetStatus sets the "status" field.
+func (m *EconomicTransactionMutation) SetStatus(e economictransaction.Status) {
+	m.status = &e
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *EconomicTransactionMutation) Status() (r economictransaction.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldStatus(ctx context.Context) (v economictransaction.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *EconomicTransactionMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetAccountingStatus sets the "accounting_status" field.
+func (m *EconomicTransactionMutation) SetAccountingStatus(es economictransaction.AccountingStatus) {
+	m.accounting_status = &es
+}
+
+// AccountingStatus returns the value of the "accounting_status" field in the mutation.
+func (m *EconomicTransactionMutation) AccountingStatus() (r economictransaction.AccountingStatus, exists bool) {
+	v := m.accounting_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountingStatus returns the old "accounting_status" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldAccountingStatus(ctx context.Context) (v economictransaction.AccountingStatus, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountingStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountingStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountingStatus: %w", err)
+	}
+	return oldValue.AccountingStatus, nil
+}
+
+// ResetAccountingStatus resets all changes to the "accounting_status" field.
+func (m *EconomicTransactionMutation) ResetAccountingStatus() {
+	m.accounting_status = nil
+}
+
+// SetPaymentStatus sets the "payment_status" field.
+func (m *EconomicTransactionMutation) SetPaymentStatus(es economictransaction.PaymentStatus) {
+	m.payment_status = &es
+}
+
+// PaymentStatus returns the value of the "payment_status" field in the mutation.
+func (m *EconomicTransactionMutation) PaymentStatus() (r economictransaction.PaymentStatus, exists bool) {
+	v := m.payment_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPaymentStatus returns the old "payment_status" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldPaymentStatus(ctx context.Context) (v economictransaction.PaymentStatus, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPaymentStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPaymentStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPaymentStatus: %w", err)
+	}
+	return oldValue.PaymentStatus, nil
+}
+
+// ResetPaymentStatus resets all changes to the "payment_status" field.
+func (m *EconomicTransactionMutation) ResetPaymentStatus() {
+	m.payment_status = nil
+}
+
+// SetPaymentDate sets the "payment_date" field.
+func (m *EconomicTransactionMutation) SetPaymentDate(s string) {
+	m.payment_date = &s
+}
+
+// PaymentDate returns the value of the "payment_date" field in the mutation.
+func (m *EconomicTransactionMutation) PaymentDate() (r string, exists bool) {
+	v := m.payment_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPaymentDate returns the old "payment_date" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldPaymentDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPaymentDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPaymentDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPaymentDate: %w", err)
+	}
+	return oldValue.PaymentDate, nil
+}
+
+// ClearPaymentDate clears the value of the "payment_date" field.
+func (m *EconomicTransactionMutation) ClearPaymentDate() {
+	m.payment_date = nil
+	m.clearedFields[economictransaction.FieldPaymentDate] = struct{}{}
+}
+
+// PaymentDateCleared returns if the "payment_date" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) PaymentDateCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldPaymentDate]
+	return ok
+}
+
+// ResetPaymentDate resets all changes to the "payment_date" field.
+func (m *EconomicTransactionMutation) ResetPaymentDate() {
+	m.payment_date = nil
+	delete(m.clearedFields, economictransaction.FieldPaymentDate)
+}
+
+// SetRecurrence sets the "recurrence" field.
+func (m *EconomicTransactionMutation) SetRecurrence(e economictransaction.Recurrence) {
+	m.recurrence = &e
+}
+
+// Recurrence returns the value of the "recurrence" field in the mutation.
+func (m *EconomicTransactionMutation) Recurrence() (r economictransaction.Recurrence, exists bool) {
+	v := m.recurrence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurrence returns the old "recurrence" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldRecurrence(ctx context.Context) (v economictransaction.Recurrence, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurrence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurrence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurrence: %w", err)
+	}
+	return oldValue.Recurrence, nil
+}
+
+// ResetRecurrence resets all changes to the "recurrence" field.
+func (m *EconomicTransactionMutation) ResetRecurrence() {
+	m.recurrence = nil
+}
+
+// SetRecurrenceGroupID sets the "recurrence_group_id" field.
+func (m *EconomicTransactionMutation) SetRecurrenceGroupID(u uuid.UUID) {
+	m.recurrence_group_id = &u
+}
+
+// RecurrenceGroupID returns the value of the "recurrence_group_id" field in the mutation.
+func (m *EconomicTransactionMutation) RecurrenceGroupID() (r uuid.UUID, exists bool) {
+	v := m.recurrence_group_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurrenceGroupID returns the old "recurrence_group_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldRecurrenceGroupID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurrenceGroupID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurrenceGroupID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurrenceGroupID: %w", err)
+	}
+	return oldValue.RecurrenceGroupID, nil
+}
+
+// ClearRecurrenceGroupID clears the value of the "recurrence_group_id" field.
+func (m *EconomicTransactionMutation) ClearRecurrenceGroupID() {
+	m.recurrence_group_id = nil
+	m.clearedFields[economictransaction.FieldRecurrenceGroupID] = struct{}{}
+}
+
+// RecurrenceGroupIDCleared returns if the "recurrence_group_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) RecurrenceGroupIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldRecurrenceGroupID]
+	return ok
+}
+
+// ResetRecurrenceGroupID resets all changes to the "recurrence_group_id" field.
+func (m *EconomicTransactionMutation) ResetRecurrenceGroupID() {
+	m.recurrence_group_id = nil
+	delete(m.clearedFields, economictransaction.FieldRecurrenceGroupID)
+}
+
+// SetRecurrenceEndDate sets the "recurrence_end_date" field.
+func (m *EconomicTransactionMutation) SetRecurrenceEndDate(s string) {
+	m.recurrence_end_date = &s
+}
+
+// RecurrenceEndDate returns the value of the "recurrence_end_date" field in the mutation.
+func (m *EconomicTransactionMutation) RecurrenceEndDate() (r string, exists bool) {
+	v := m.recurrence_end_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurrenceEndDate returns the old "recurrence_end_date" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldRecurrenceEndDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurrenceEndDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurrenceEndDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurrenceEndDate: %w", err)
+	}
+	return oldValue.RecurrenceEndDate, nil
+}
+
+// ClearRecurrenceEndDate clears the value of the "recurrence_end_date" field.
+func (m *EconomicTransactionMutation) ClearRecurrenceEndDate() {
+	m.recurrence_end_date = nil
+	m.clearedFields[economictransaction.FieldRecurrenceEndDate] = struct{}{}
+}
+
+// RecurrenceEndDateCleared returns if the "recurrence_end_date" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) RecurrenceEndDateCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldRecurrenceEndDate]
+	return ok
+}
+
+// ResetRecurrenceEndDate resets all changes to the "recurrence_end_date" field.
+func (m *EconomicTransactionMutation) ResetRecurrenceEndDate() {
+	m.recurrence_end_date = nil
+	delete(m.clearedFields, economictransaction.FieldRecurrenceEndDate)
+}
+
+// SetReversalOfID sets the "reversal_of_id" field.
+func (m *EconomicTransactionMutation) SetReversalOfID(u uuid.UUID) {
+	m.reversal_of_id = &u
+}
+
+// ReversalOfID returns the value of the "reversal_of_id" field in the mutation.
+func (m *EconomicTransactionMutation) ReversalOfID() (r uuid.UUID, exists bool) {
+	v := m.reversal_of_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReversalOfID returns the old "reversal_of_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldReversalOfID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReversalOfID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReversalOfID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReversalOfID: %w", err)
+	}
+	return oldValue.ReversalOfID, nil
+}
+
+// ClearReversalOfID clears the value of the "reversal_of_id" field.
+func (m *EconomicTransactionMutation) ClearReversalOfID() {
+	m.reversal_of_id = nil
+	m.clearedFields[economictransaction.FieldReversalOfID] = struct{}{}
+}
+
+// ReversalOfIDCleared returns if the "reversal_of_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) ReversalOfIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldReversalOfID]
+	return ok
+}
+
+// ResetReversalOfID resets all changes to the "reversal_of_id" field.
+func (m *EconomicTransactionMutation) ResetReversalOfID() {
+	m.reversal_of_id = nil
+	delete(m.clearedFields, economictransaction.FieldReversalOfID)
+}
+
+// SetSheepID sets the "sheep_id" field.
+func (m *EconomicTransactionMutation) SetSheepID(u uuid.UUID) {
+	m.sheep = &u
+}
+
+// SheepID returns the value of the "sheep_id" field in the mutation.
+func (m *EconomicTransactionMutation) SheepID() (r uuid.UUID, exists bool) {
+	v := m.sheep
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSheepID returns the old "sheep_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldSheepID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSheepID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSheepID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSheepID: %w", err)
+	}
+	return oldValue.SheepID, nil
+}
+
+// ClearSheepID clears the value of the "sheep_id" field.
+func (m *EconomicTransactionMutation) ClearSheepID() {
+	m.sheep = nil
+	m.clearedFields[economictransaction.FieldSheepID] = struct{}{}
+}
+
+// SheepIDCleared returns if the "sheep_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) SheepIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldSheepID]
+	return ok
+}
+
+// ResetSheepID resets all changes to the "sheep_id" field.
+func (m *EconomicTransactionMutation) ResetSheepID() {
+	m.sheep = nil
+	delete(m.clearedFields, economictransaction.FieldSheepID)
+}
+
+// SetFlockID sets the "flock_id" field.
+func (m *EconomicTransactionMutation) SetFlockID(u uuid.UUID) {
+	m.flock = &u
+}
+
+// FlockID returns the value of the "flock_id" field in the mutation.
+func (m *EconomicTransactionMutation) FlockID() (r uuid.UUID, exists bool) {
+	v := m.flock
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFlockID returns the old "flock_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldFlockID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFlockID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFlockID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFlockID: %w", err)
+	}
+	return oldValue.FlockID, nil
+}
+
+// ClearFlockID clears the value of the "flock_id" field.
+func (m *EconomicTransactionMutation) ClearFlockID() {
+	m.flock = nil
+	m.clearedFields[economictransaction.FieldFlockID] = struct{}{}
+}
+
+// FlockIDCleared returns if the "flock_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) FlockIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldFlockID]
+	return ok
+}
+
+// ResetFlockID resets all changes to the "flock_id" field.
+func (m *EconomicTransactionMutation) ResetFlockID() {
+	m.flock = nil
+	delete(m.clearedFields, economictransaction.FieldFlockID)
+}
+
+// SetBatchID sets the "batch_id" field.
+func (m *EconomicTransactionMutation) SetBatchID(u uuid.UUID) {
+	m.batch = &u
+}
+
+// BatchID returns the value of the "batch_id" field in the mutation.
+func (m *EconomicTransactionMutation) BatchID() (r uuid.UUID, exists bool) {
+	v := m.batch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBatchID returns the old "batch_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldBatchID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBatchID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBatchID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBatchID: %w", err)
+	}
+	return oldValue.BatchID, nil
+}
+
+// ClearBatchID clears the value of the "batch_id" field.
+func (m *EconomicTransactionMutation) ClearBatchID() {
+	m.batch = nil
+	m.clearedFields[economictransaction.FieldBatchID] = struct{}{}
+}
+
+// BatchIDCleared returns if the "batch_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) BatchIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldBatchID]
+	return ok
+}
+
+// ResetBatchID resets all changes to the "batch_id" field.
+func (m *EconomicTransactionMutation) ResetBatchID() {
+	m.batch = nil
+	delete(m.clearedFields, economictransaction.FieldBatchID)
+}
+
+// SetSourceType sets the "source_type" field.
+func (m *EconomicTransactionMutation) SetSourceType(s string) {
+	m.source_type = &s
+}
+
+// SourceType returns the value of the "source_type" field in the mutation.
+func (m *EconomicTransactionMutation) SourceType() (r string, exists bool) {
+	v := m.source_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceType returns the old "source_type" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldSourceType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceType: %w", err)
+	}
+	return oldValue.SourceType, nil
+}
+
+// ClearSourceType clears the value of the "source_type" field.
+func (m *EconomicTransactionMutation) ClearSourceType() {
+	m.source_type = nil
+	m.clearedFields[economictransaction.FieldSourceType] = struct{}{}
+}
+
+// SourceTypeCleared returns if the "source_type" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) SourceTypeCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldSourceType]
+	return ok
+}
+
+// ResetSourceType resets all changes to the "source_type" field.
+func (m *EconomicTransactionMutation) ResetSourceType() {
+	m.source_type = nil
+	delete(m.clearedFields, economictransaction.FieldSourceType)
+}
+
+// SetSourceID sets the "source_id" field.
+func (m *EconomicTransactionMutation) SetSourceID(s string) {
+	m.source_id = &s
+}
+
+// SourceID returns the value of the "source_id" field in the mutation.
+func (m *EconomicTransactionMutation) SourceID() (r string, exists bool) {
+	v := m.source_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceID returns the old "source_id" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldSourceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceID: %w", err)
+	}
+	return oldValue.SourceID, nil
+}
+
+// ClearSourceID clears the value of the "source_id" field.
+func (m *EconomicTransactionMutation) ClearSourceID() {
+	m.source_id = nil
+	m.clearedFields[economictransaction.FieldSourceID] = struct{}{}
+}
+
+// SourceIDCleared returns if the "source_id" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) SourceIDCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldSourceID]
+	return ok
+}
+
+// ResetSourceID resets all changes to the "source_id" field.
+func (m *EconomicTransactionMutation) ResetSourceID() {
+	m.source_id = nil
+	delete(m.clearedFields, economictransaction.FieldSourceID)
+}
+
+// SetReversedAt sets the "reversed_at" field.
+func (m *EconomicTransactionMutation) SetReversedAt(t time.Time) {
+	m.reversed_at = &t
+}
+
+// ReversedAt returns the value of the "reversed_at" field in the mutation.
+func (m *EconomicTransactionMutation) ReversedAt() (r time.Time, exists bool) {
+	v := m.reversed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReversedAt returns the old "reversed_at" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldReversedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReversedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReversedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReversedAt: %w", err)
+	}
+	return oldValue.ReversedAt, nil
+}
+
+// ClearReversedAt clears the value of the "reversed_at" field.
+func (m *EconomicTransactionMutation) ClearReversedAt() {
+	m.reversed_at = nil
+	m.clearedFields[economictransaction.FieldReversedAt] = struct{}{}
+}
+
+// ReversedAtCleared returns if the "reversed_at" field was cleared in this mutation.
+func (m *EconomicTransactionMutation) ReversedAtCleared() bool {
+	_, ok := m.clearedFields[economictransaction.FieldReversedAt]
+	return ok
+}
+
+// ResetReversedAt resets all changes to the "reversed_at" field.
+func (m *EconomicTransactionMutation) ResetReversedAt() {
+	m.reversed_at = nil
+	delete(m.clearedFields, economictransaction.FieldReversedAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *EconomicTransactionMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *EconomicTransactionMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *EconomicTransactionMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *EconomicTransactionMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *EconomicTransactionMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the EconomicTransaction entity.
+// If the EconomicTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EconomicTransactionMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *EconomicTransactionMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// ClearCostCategory clears the "cost_category" edge to the CostCategory entity.
+func (m *EconomicTransactionMutation) ClearCostCategory() {
+	m.clearedcost_category = true
+	m.clearedFields[economictransaction.FieldCostCategoryID] = struct{}{}
+}
+
+// CostCategoryCleared reports if the "cost_category" edge to the CostCategory entity was cleared.
+func (m *EconomicTransactionMutation) CostCategoryCleared() bool {
+	return m.CostCategoryIDCleared() || m.clearedcost_category
+}
+
+// CostCategoryIDs returns the "cost_category" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CostCategoryID instead. It exists only for internal usage by the builders.
+func (m *EconomicTransactionMutation) CostCategoryIDs() (ids []uuid.UUID) {
+	if id := m.cost_category; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCostCategory resets all changes to the "cost_category" edge.
+func (m *EconomicTransactionMutation) ResetCostCategory() {
+	m.cost_category = nil
+	m.clearedcost_category = false
+}
+
+// ClearRevenueCategory clears the "revenue_category" edge to the RevenueCategory entity.
+func (m *EconomicTransactionMutation) ClearRevenueCategory() {
+	m.clearedrevenue_category = true
+	m.clearedFields[economictransaction.FieldRevenueCategoryID] = struct{}{}
+}
+
+// RevenueCategoryCleared reports if the "revenue_category" edge to the RevenueCategory entity was cleared.
+func (m *EconomicTransactionMutation) RevenueCategoryCleared() bool {
+	return m.RevenueCategoryIDCleared() || m.clearedrevenue_category
+}
+
+// RevenueCategoryIDs returns the "revenue_category" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RevenueCategoryID instead. It exists only for internal usage by the builders.
+func (m *EconomicTransactionMutation) RevenueCategoryIDs() (ids []uuid.UUID) {
+	if id := m.revenue_category; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRevenueCategory resets all changes to the "revenue_category" edge.
+func (m *EconomicTransactionMutation) ResetRevenueCategory() {
+	m.revenue_category = nil
+	m.clearedrevenue_category = false
+}
+
+// ClearSheep clears the "sheep" edge to the Sheep entity.
+func (m *EconomicTransactionMutation) ClearSheep() {
+	m.clearedsheep = true
+	m.clearedFields[economictransaction.FieldSheepID] = struct{}{}
+}
+
+// SheepCleared reports if the "sheep" edge to the Sheep entity was cleared.
+func (m *EconomicTransactionMutation) SheepCleared() bool {
+	return m.SheepIDCleared() || m.clearedsheep
+}
+
+// SheepIDs returns the "sheep" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SheepID instead. It exists only for internal usage by the builders.
+func (m *EconomicTransactionMutation) SheepIDs() (ids []uuid.UUID) {
+	if id := m.sheep; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSheep resets all changes to the "sheep" edge.
+func (m *EconomicTransactionMutation) ResetSheep() {
+	m.sheep = nil
+	m.clearedsheep = false
+}
+
+// ClearFlock clears the "flock" edge to the Flock entity.
+func (m *EconomicTransactionMutation) ClearFlock() {
+	m.clearedflock = true
+	m.clearedFields[economictransaction.FieldFlockID] = struct{}{}
+}
+
+// FlockCleared reports if the "flock" edge to the Flock entity was cleared.
+func (m *EconomicTransactionMutation) FlockCleared() bool {
+	return m.FlockIDCleared() || m.clearedflock
+}
+
+// FlockIDs returns the "flock" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FlockID instead. It exists only for internal usage by the builders.
+func (m *EconomicTransactionMutation) FlockIDs() (ids []uuid.UUID) {
+	if id := m.flock; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFlock resets all changes to the "flock" edge.
+func (m *EconomicTransactionMutation) ResetFlock() {
+	m.flock = nil
+	m.clearedflock = false
+}
+
+// ClearBatch clears the "batch" edge to the ProductionBatch entity.
+func (m *EconomicTransactionMutation) ClearBatch() {
+	m.clearedbatch = true
+	m.clearedFields[economictransaction.FieldBatchID] = struct{}{}
+}
+
+// BatchCleared reports if the "batch" edge to the ProductionBatch entity was cleared.
+func (m *EconomicTransactionMutation) BatchCleared() bool {
+	return m.BatchIDCleared() || m.clearedbatch
+}
+
+// BatchIDs returns the "batch" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BatchID instead. It exists only for internal usage by the builders.
+func (m *EconomicTransactionMutation) BatchIDs() (ids []uuid.UUID) {
+	if id := m.batch; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetBatch resets all changes to the "batch" edge.
+func (m *EconomicTransactionMutation) ResetBatch() {
+	m.batch = nil
+	m.clearedbatch = false
+}
+
+// AddAllocationIDs adds the "allocations" edge to the CostAllocation entity by ids.
+func (m *EconomicTransactionMutation) AddAllocationIDs(ids ...uuid.UUID) {
+	if m.allocations == nil {
+		m.allocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.allocations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAllocations clears the "allocations" edge to the CostAllocation entity.
+func (m *EconomicTransactionMutation) ClearAllocations() {
+	m.clearedallocations = true
+}
+
+// AllocationsCleared reports if the "allocations" edge to the CostAllocation entity was cleared.
+func (m *EconomicTransactionMutation) AllocationsCleared() bool {
+	return m.clearedallocations
+}
+
+// RemoveAllocationIDs removes the "allocations" edge to the CostAllocation entity by IDs.
+func (m *EconomicTransactionMutation) RemoveAllocationIDs(ids ...uuid.UUID) {
+	if m.removedallocations == nil {
+		m.removedallocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.allocations, ids[i])
+		m.removedallocations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAllocations returns the removed IDs of the "allocations" edge to the CostAllocation entity.
+func (m *EconomicTransactionMutation) RemovedAllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedallocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AllocationsIDs returns the "allocations" edge IDs in the mutation.
+func (m *EconomicTransactionMutation) AllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.allocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAllocations resets all changes to the "allocations" edge.
+func (m *EconomicTransactionMutation) ResetAllocations() {
+	m.allocations = nil
+	m.clearedallocations = false
+	m.removedallocations = nil
+}
+
+// AddValuationIDs adds the "valuations" edge to the LivestockValuation entity by ids.
+func (m *EconomicTransactionMutation) AddValuationIDs(ids ...uuid.UUID) {
+	if m.valuations == nil {
+		m.valuations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.valuations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearValuations clears the "valuations" edge to the LivestockValuation entity.
+func (m *EconomicTransactionMutation) ClearValuations() {
+	m.clearedvaluations = true
+}
+
+// ValuationsCleared reports if the "valuations" edge to the LivestockValuation entity was cleared.
+func (m *EconomicTransactionMutation) ValuationsCleared() bool {
+	return m.clearedvaluations
+}
+
+// RemoveValuationIDs removes the "valuations" edge to the LivestockValuation entity by IDs.
+func (m *EconomicTransactionMutation) RemoveValuationIDs(ids ...uuid.UUID) {
+	if m.removedvaluations == nil {
+		m.removedvaluations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.valuations, ids[i])
+		m.removedvaluations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedValuations returns the removed IDs of the "valuations" edge to the LivestockValuation entity.
+func (m *EconomicTransactionMutation) RemovedValuationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedvaluations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ValuationsIDs returns the "valuations" edge IDs in the mutation.
+func (m *EconomicTransactionMutation) ValuationsIDs() (ids []uuid.UUID) {
+	for id := range m.valuations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetValuations resets all changes to the "valuations" edge.
+func (m *EconomicTransactionMutation) ResetValuations() {
+	m.valuations = nil
+	m.clearedvaluations = false
+	m.removedvaluations = nil
+}
+
+// Where appends a list predicates to the EconomicTransactionMutation builder.
+func (m *EconomicTransactionMutation) Where(ps ...predicate.EconomicTransaction) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the EconomicTransactionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *EconomicTransactionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.EconomicTransaction, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *EconomicTransactionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *EconomicTransactionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (EconomicTransaction).
+func (m *EconomicTransactionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *EconomicTransactionMutation) Fields() []string {
+	fields := make([]string, 0, 29)
+	if m._type != nil {
+		fields = append(fields, economictransaction.FieldType)
+	}
+	if m.cost_category != nil {
+		fields = append(fields, economictransaction.FieldCostCategoryID)
+	}
+	if m.revenue_category != nil {
+		fields = append(fields, economictransaction.FieldRevenueCategoryID)
+	}
+	if m.amount_cents != nil {
+		fields = append(fields, economictransaction.FieldAmountCents)
+	}
+	if m.transaction_date != nil {
+		fields = append(fields, economictransaction.FieldTransactionDate)
+	}
+	if m.quantity_milli != nil {
+		fields = append(fields, economictransaction.FieldQuantityMilli)
+	}
+	if m.quantity_unit != nil {
+		fields = append(fields, economictransaction.FieldQuantityUnit)
+	}
+	if m.unit_price_cents != nil {
+		fields = append(fields, economictransaction.FieldUnitPriceCents)
+	}
+	if m.description != nil {
+		fields = append(fields, economictransaction.FieldDescription)
+	}
+	if m.notes != nil {
+		fields = append(fields, economictransaction.FieldNotes)
+	}
+	if m.supplier != nil {
+		fields = append(fields, economictransaction.FieldSupplier)
+	}
+	if m.buyer != nil {
+		fields = append(fields, economictransaction.FieldBuyer)
+	}
+	if m.document_ref != nil {
+		fields = append(fields, economictransaction.FieldDocumentRef)
+	}
+	if m.status != nil {
+		fields = append(fields, economictransaction.FieldStatus)
+	}
+	if m.accounting_status != nil {
+		fields = append(fields, economictransaction.FieldAccountingStatus)
+	}
+	if m.payment_status != nil {
+		fields = append(fields, economictransaction.FieldPaymentStatus)
+	}
+	if m.payment_date != nil {
+		fields = append(fields, economictransaction.FieldPaymentDate)
+	}
+	if m.recurrence != nil {
+		fields = append(fields, economictransaction.FieldRecurrence)
+	}
+	if m.recurrence_group_id != nil {
+		fields = append(fields, economictransaction.FieldRecurrenceGroupID)
+	}
+	if m.recurrence_end_date != nil {
+		fields = append(fields, economictransaction.FieldRecurrenceEndDate)
+	}
+	if m.reversal_of_id != nil {
+		fields = append(fields, economictransaction.FieldReversalOfID)
+	}
+	if m.sheep != nil {
+		fields = append(fields, economictransaction.FieldSheepID)
+	}
+	if m.flock != nil {
+		fields = append(fields, economictransaction.FieldFlockID)
+	}
+	if m.batch != nil {
+		fields = append(fields, economictransaction.FieldBatchID)
+	}
+	if m.source_type != nil {
+		fields = append(fields, economictransaction.FieldSourceType)
+	}
+	if m.source_id != nil {
+		fields = append(fields, economictransaction.FieldSourceID)
+	}
+	if m.reversed_at != nil {
+		fields = append(fields, economictransaction.FieldReversedAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, economictransaction.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, economictransaction.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *EconomicTransactionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case economictransaction.FieldType:
+		return m.GetType()
+	case economictransaction.FieldCostCategoryID:
+		return m.CostCategoryID()
+	case economictransaction.FieldRevenueCategoryID:
+		return m.RevenueCategoryID()
+	case economictransaction.FieldAmountCents:
+		return m.AmountCents()
+	case economictransaction.FieldTransactionDate:
+		return m.TransactionDate()
+	case economictransaction.FieldQuantityMilli:
+		return m.QuantityMilli()
+	case economictransaction.FieldQuantityUnit:
+		return m.QuantityUnit()
+	case economictransaction.FieldUnitPriceCents:
+		return m.UnitPriceCents()
+	case economictransaction.FieldDescription:
+		return m.Description()
+	case economictransaction.FieldNotes:
+		return m.Notes()
+	case economictransaction.FieldSupplier:
+		return m.Supplier()
+	case economictransaction.FieldBuyer:
+		return m.Buyer()
+	case economictransaction.FieldDocumentRef:
+		return m.DocumentRef()
+	case economictransaction.FieldStatus:
+		return m.Status()
+	case economictransaction.FieldAccountingStatus:
+		return m.AccountingStatus()
+	case economictransaction.FieldPaymentStatus:
+		return m.PaymentStatus()
+	case economictransaction.FieldPaymentDate:
+		return m.PaymentDate()
+	case economictransaction.FieldRecurrence:
+		return m.Recurrence()
+	case economictransaction.FieldRecurrenceGroupID:
+		return m.RecurrenceGroupID()
+	case economictransaction.FieldRecurrenceEndDate:
+		return m.RecurrenceEndDate()
+	case economictransaction.FieldReversalOfID:
+		return m.ReversalOfID()
+	case economictransaction.FieldSheepID:
+		return m.SheepID()
+	case economictransaction.FieldFlockID:
+		return m.FlockID()
+	case economictransaction.FieldBatchID:
+		return m.BatchID()
+	case economictransaction.FieldSourceType:
+		return m.SourceType()
+	case economictransaction.FieldSourceID:
+		return m.SourceID()
+	case economictransaction.FieldReversedAt:
+		return m.ReversedAt()
+	case economictransaction.FieldCreatedAt:
+		return m.CreatedAt()
+	case economictransaction.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *EconomicTransactionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case economictransaction.FieldType:
+		return m.OldType(ctx)
+	case economictransaction.FieldCostCategoryID:
+		return m.OldCostCategoryID(ctx)
+	case economictransaction.FieldRevenueCategoryID:
+		return m.OldRevenueCategoryID(ctx)
+	case economictransaction.FieldAmountCents:
+		return m.OldAmountCents(ctx)
+	case economictransaction.FieldTransactionDate:
+		return m.OldTransactionDate(ctx)
+	case economictransaction.FieldQuantityMilli:
+		return m.OldQuantityMilli(ctx)
+	case economictransaction.FieldQuantityUnit:
+		return m.OldQuantityUnit(ctx)
+	case economictransaction.FieldUnitPriceCents:
+		return m.OldUnitPriceCents(ctx)
+	case economictransaction.FieldDescription:
+		return m.OldDescription(ctx)
+	case economictransaction.FieldNotes:
+		return m.OldNotes(ctx)
+	case economictransaction.FieldSupplier:
+		return m.OldSupplier(ctx)
+	case economictransaction.FieldBuyer:
+		return m.OldBuyer(ctx)
+	case economictransaction.FieldDocumentRef:
+		return m.OldDocumentRef(ctx)
+	case economictransaction.FieldStatus:
+		return m.OldStatus(ctx)
+	case economictransaction.FieldAccountingStatus:
+		return m.OldAccountingStatus(ctx)
+	case economictransaction.FieldPaymentStatus:
+		return m.OldPaymentStatus(ctx)
+	case economictransaction.FieldPaymentDate:
+		return m.OldPaymentDate(ctx)
+	case economictransaction.FieldRecurrence:
+		return m.OldRecurrence(ctx)
+	case economictransaction.FieldRecurrenceGroupID:
+		return m.OldRecurrenceGroupID(ctx)
+	case economictransaction.FieldRecurrenceEndDate:
+		return m.OldRecurrenceEndDate(ctx)
+	case economictransaction.FieldReversalOfID:
+		return m.OldReversalOfID(ctx)
+	case economictransaction.FieldSheepID:
+		return m.OldSheepID(ctx)
+	case economictransaction.FieldFlockID:
+		return m.OldFlockID(ctx)
+	case economictransaction.FieldBatchID:
+		return m.OldBatchID(ctx)
+	case economictransaction.FieldSourceType:
+		return m.OldSourceType(ctx)
+	case economictransaction.FieldSourceID:
+		return m.OldSourceID(ctx)
+	case economictransaction.FieldReversedAt:
+		return m.OldReversedAt(ctx)
+	case economictransaction.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case economictransaction.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown EconomicTransaction field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EconomicTransactionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case economictransaction.FieldType:
+		v, ok := value.(economictransaction.Type)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetType(v)
+		return nil
+	case economictransaction.FieldCostCategoryID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostCategoryID(v)
+		return nil
+	case economictransaction.FieldRevenueCategoryID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevenueCategoryID(v)
+		return nil
+	case economictransaction.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountCents(v)
+		return nil
+	case economictransaction.FieldTransactionDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransactionDate(v)
+		return nil
+	case economictransaction.FieldQuantityMilli:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuantityMilli(v)
+		return nil
+	case economictransaction.FieldQuantityUnit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuantityUnit(v)
+		return nil
+	case economictransaction.FieldUnitPriceCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnitPriceCents(v)
+		return nil
+	case economictransaction.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case economictransaction.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case economictransaction.FieldSupplier:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSupplier(v)
+		return nil
+	case economictransaction.FieldBuyer:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBuyer(v)
+		return nil
+	case economictransaction.FieldDocumentRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocumentRef(v)
+		return nil
+	case economictransaction.FieldStatus:
+		v, ok := value.(economictransaction.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case economictransaction.FieldAccountingStatus:
+		v, ok := value.(economictransaction.AccountingStatus)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountingStatus(v)
+		return nil
+	case economictransaction.FieldPaymentStatus:
+		v, ok := value.(economictransaction.PaymentStatus)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPaymentStatus(v)
+		return nil
+	case economictransaction.FieldPaymentDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPaymentDate(v)
+		return nil
+	case economictransaction.FieldRecurrence:
+		v, ok := value.(economictransaction.Recurrence)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurrence(v)
+		return nil
+	case economictransaction.FieldRecurrenceGroupID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurrenceGroupID(v)
+		return nil
+	case economictransaction.FieldRecurrenceEndDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurrenceEndDate(v)
+		return nil
+	case economictransaction.FieldReversalOfID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReversalOfID(v)
+		return nil
+	case economictransaction.FieldSheepID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSheepID(v)
+		return nil
+	case economictransaction.FieldFlockID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFlockID(v)
+		return nil
+	case economictransaction.FieldBatchID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBatchID(v)
+		return nil
+	case economictransaction.FieldSourceType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceType(v)
+		return nil
+	case economictransaction.FieldSourceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceID(v)
+		return nil
+	case economictransaction.FieldReversedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReversedAt(v)
+		return nil
+	case economictransaction.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case economictransaction.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *EconomicTransactionMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount_cents != nil {
+		fields = append(fields, economictransaction.FieldAmountCents)
+	}
+	if m.addquantity_milli != nil {
+		fields = append(fields, economictransaction.FieldQuantityMilli)
+	}
+	if m.addunit_price_cents != nil {
+		fields = append(fields, economictransaction.FieldUnitPriceCents)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *EconomicTransactionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case economictransaction.FieldAmountCents:
+		return m.AddedAmountCents()
+	case economictransaction.FieldQuantityMilli:
+		return m.AddedQuantityMilli()
+	case economictransaction.FieldUnitPriceCents:
+		return m.AddedUnitPriceCents()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EconomicTransactionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case economictransaction.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountCents(v)
+		return nil
+	case economictransaction.FieldQuantityMilli:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuantityMilli(v)
+		return nil
+	case economictransaction.FieldUnitPriceCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUnitPriceCents(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *EconomicTransactionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(economictransaction.FieldCostCategoryID) {
+		fields = append(fields, economictransaction.FieldCostCategoryID)
+	}
+	if m.FieldCleared(economictransaction.FieldRevenueCategoryID) {
+		fields = append(fields, economictransaction.FieldRevenueCategoryID)
+	}
+	if m.FieldCleared(economictransaction.FieldQuantityUnit) {
+		fields = append(fields, economictransaction.FieldQuantityUnit)
+	}
+	if m.FieldCleared(economictransaction.FieldDescription) {
+		fields = append(fields, economictransaction.FieldDescription)
+	}
+	if m.FieldCleared(economictransaction.FieldNotes) {
+		fields = append(fields, economictransaction.FieldNotes)
+	}
+	if m.FieldCleared(economictransaction.FieldSupplier) {
+		fields = append(fields, economictransaction.FieldSupplier)
+	}
+	if m.FieldCleared(economictransaction.FieldBuyer) {
+		fields = append(fields, economictransaction.FieldBuyer)
+	}
+	if m.FieldCleared(economictransaction.FieldDocumentRef) {
+		fields = append(fields, economictransaction.FieldDocumentRef)
+	}
+	if m.FieldCleared(economictransaction.FieldPaymentDate) {
+		fields = append(fields, economictransaction.FieldPaymentDate)
+	}
+	if m.FieldCleared(economictransaction.FieldRecurrenceGroupID) {
+		fields = append(fields, economictransaction.FieldRecurrenceGroupID)
+	}
+	if m.FieldCleared(economictransaction.FieldRecurrenceEndDate) {
+		fields = append(fields, economictransaction.FieldRecurrenceEndDate)
+	}
+	if m.FieldCleared(economictransaction.FieldReversalOfID) {
+		fields = append(fields, economictransaction.FieldReversalOfID)
+	}
+	if m.FieldCleared(economictransaction.FieldSheepID) {
+		fields = append(fields, economictransaction.FieldSheepID)
+	}
+	if m.FieldCleared(economictransaction.FieldFlockID) {
+		fields = append(fields, economictransaction.FieldFlockID)
+	}
+	if m.FieldCleared(economictransaction.FieldBatchID) {
+		fields = append(fields, economictransaction.FieldBatchID)
+	}
+	if m.FieldCleared(economictransaction.FieldSourceType) {
+		fields = append(fields, economictransaction.FieldSourceType)
+	}
+	if m.FieldCleared(economictransaction.FieldSourceID) {
+		fields = append(fields, economictransaction.FieldSourceID)
+	}
+	if m.FieldCleared(economictransaction.FieldReversedAt) {
+		fields = append(fields, economictransaction.FieldReversedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *EconomicTransactionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *EconomicTransactionMutation) ClearField(name string) error {
+	switch name {
+	case economictransaction.FieldCostCategoryID:
+		m.ClearCostCategoryID()
+		return nil
+	case economictransaction.FieldRevenueCategoryID:
+		m.ClearRevenueCategoryID()
+		return nil
+	case economictransaction.FieldQuantityUnit:
+		m.ClearQuantityUnit()
+		return nil
+	case economictransaction.FieldDescription:
+		m.ClearDescription()
+		return nil
+	case economictransaction.FieldNotes:
+		m.ClearNotes()
+		return nil
+	case economictransaction.FieldSupplier:
+		m.ClearSupplier()
+		return nil
+	case economictransaction.FieldBuyer:
+		m.ClearBuyer()
+		return nil
+	case economictransaction.FieldDocumentRef:
+		m.ClearDocumentRef()
+		return nil
+	case economictransaction.FieldPaymentDate:
+		m.ClearPaymentDate()
+		return nil
+	case economictransaction.FieldRecurrenceGroupID:
+		m.ClearRecurrenceGroupID()
+		return nil
+	case economictransaction.FieldRecurrenceEndDate:
+		m.ClearRecurrenceEndDate()
+		return nil
+	case economictransaction.FieldReversalOfID:
+		m.ClearReversalOfID()
+		return nil
+	case economictransaction.FieldSheepID:
+		m.ClearSheepID()
+		return nil
+	case economictransaction.FieldFlockID:
+		m.ClearFlockID()
+		return nil
+	case economictransaction.FieldBatchID:
+		m.ClearBatchID()
+		return nil
+	case economictransaction.FieldSourceType:
+		m.ClearSourceType()
+		return nil
+	case economictransaction.FieldSourceID:
+		m.ClearSourceID()
+		return nil
+	case economictransaction.FieldReversedAt:
+		m.ClearReversedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *EconomicTransactionMutation) ResetField(name string) error {
+	switch name {
+	case economictransaction.FieldType:
+		m.ResetType()
+		return nil
+	case economictransaction.FieldCostCategoryID:
+		m.ResetCostCategoryID()
+		return nil
+	case economictransaction.FieldRevenueCategoryID:
+		m.ResetRevenueCategoryID()
+		return nil
+	case economictransaction.FieldAmountCents:
+		m.ResetAmountCents()
+		return nil
+	case economictransaction.FieldTransactionDate:
+		m.ResetTransactionDate()
+		return nil
+	case economictransaction.FieldQuantityMilli:
+		m.ResetQuantityMilli()
+		return nil
+	case economictransaction.FieldQuantityUnit:
+		m.ResetQuantityUnit()
+		return nil
+	case economictransaction.FieldUnitPriceCents:
+		m.ResetUnitPriceCents()
+		return nil
+	case economictransaction.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case economictransaction.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case economictransaction.FieldSupplier:
+		m.ResetSupplier()
+		return nil
+	case economictransaction.FieldBuyer:
+		m.ResetBuyer()
+		return nil
+	case economictransaction.FieldDocumentRef:
+		m.ResetDocumentRef()
+		return nil
+	case economictransaction.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case economictransaction.FieldAccountingStatus:
+		m.ResetAccountingStatus()
+		return nil
+	case economictransaction.FieldPaymentStatus:
+		m.ResetPaymentStatus()
+		return nil
+	case economictransaction.FieldPaymentDate:
+		m.ResetPaymentDate()
+		return nil
+	case economictransaction.FieldRecurrence:
+		m.ResetRecurrence()
+		return nil
+	case economictransaction.FieldRecurrenceGroupID:
+		m.ResetRecurrenceGroupID()
+		return nil
+	case economictransaction.FieldRecurrenceEndDate:
+		m.ResetRecurrenceEndDate()
+		return nil
+	case economictransaction.FieldReversalOfID:
+		m.ResetReversalOfID()
+		return nil
+	case economictransaction.FieldSheepID:
+		m.ResetSheepID()
+		return nil
+	case economictransaction.FieldFlockID:
+		m.ResetFlockID()
+		return nil
+	case economictransaction.FieldBatchID:
+		m.ResetBatchID()
+		return nil
+	case economictransaction.FieldSourceType:
+		m.ResetSourceType()
+		return nil
+	case economictransaction.FieldSourceID:
+		m.ResetSourceID()
+		return nil
+	case economictransaction.FieldReversedAt:
+		m.ResetReversedAt()
+		return nil
+	case economictransaction.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case economictransaction.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *EconomicTransactionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 7)
+	if m.cost_category != nil {
+		edges = append(edges, economictransaction.EdgeCostCategory)
+	}
+	if m.revenue_category != nil {
+		edges = append(edges, economictransaction.EdgeRevenueCategory)
+	}
+	if m.sheep != nil {
+		edges = append(edges, economictransaction.EdgeSheep)
+	}
+	if m.flock != nil {
+		edges = append(edges, economictransaction.EdgeFlock)
+	}
+	if m.batch != nil {
+		edges = append(edges, economictransaction.EdgeBatch)
+	}
+	if m.allocations != nil {
+		edges = append(edges, economictransaction.EdgeAllocations)
+	}
+	if m.valuations != nil {
+		edges = append(edges, economictransaction.EdgeValuations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *EconomicTransactionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case economictransaction.EdgeCostCategory:
+		if id := m.cost_category; id != nil {
+			return []ent.Value{*id}
+		}
+	case economictransaction.EdgeRevenueCategory:
+		if id := m.revenue_category; id != nil {
+			return []ent.Value{*id}
+		}
+	case economictransaction.EdgeSheep:
+		if id := m.sheep; id != nil {
+			return []ent.Value{*id}
+		}
+	case economictransaction.EdgeFlock:
+		if id := m.flock; id != nil {
+			return []ent.Value{*id}
+		}
+	case economictransaction.EdgeBatch:
+		if id := m.batch; id != nil {
+			return []ent.Value{*id}
+		}
+	case economictransaction.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.allocations))
+		for id := range m.allocations {
+			ids = append(ids, id)
+		}
+		return ids
+	case economictransaction.EdgeValuations:
+		ids := make([]ent.Value, 0, len(m.valuations))
+		for id := range m.valuations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *EconomicTransactionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 7)
+	if m.removedallocations != nil {
+		edges = append(edges, economictransaction.EdgeAllocations)
+	}
+	if m.removedvaluations != nil {
+		edges = append(edges, economictransaction.EdgeValuations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *EconomicTransactionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case economictransaction.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.removedallocations))
+		for id := range m.removedallocations {
+			ids = append(ids, id)
+		}
+		return ids
+	case economictransaction.EdgeValuations:
+		ids := make([]ent.Value, 0, len(m.removedvaluations))
+		for id := range m.removedvaluations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *EconomicTransactionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 7)
+	if m.clearedcost_category {
+		edges = append(edges, economictransaction.EdgeCostCategory)
+	}
+	if m.clearedrevenue_category {
+		edges = append(edges, economictransaction.EdgeRevenueCategory)
+	}
+	if m.clearedsheep {
+		edges = append(edges, economictransaction.EdgeSheep)
+	}
+	if m.clearedflock {
+		edges = append(edges, economictransaction.EdgeFlock)
+	}
+	if m.clearedbatch {
+		edges = append(edges, economictransaction.EdgeBatch)
+	}
+	if m.clearedallocations {
+		edges = append(edges, economictransaction.EdgeAllocations)
+	}
+	if m.clearedvaluations {
+		edges = append(edges, economictransaction.EdgeValuations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *EconomicTransactionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case economictransaction.EdgeCostCategory:
+		return m.clearedcost_category
+	case economictransaction.EdgeRevenueCategory:
+		return m.clearedrevenue_category
+	case economictransaction.EdgeSheep:
+		return m.clearedsheep
+	case economictransaction.EdgeFlock:
+		return m.clearedflock
+	case economictransaction.EdgeBatch:
+		return m.clearedbatch
+	case economictransaction.EdgeAllocations:
+		return m.clearedallocations
+	case economictransaction.EdgeValuations:
+		return m.clearedvaluations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *EconomicTransactionMutation) ClearEdge(name string) error {
+	switch name {
+	case economictransaction.EdgeCostCategory:
+		m.ClearCostCategory()
+		return nil
+	case economictransaction.EdgeRevenueCategory:
+		m.ClearRevenueCategory()
+		return nil
+	case economictransaction.EdgeSheep:
+		m.ClearSheep()
+		return nil
+	case economictransaction.EdgeFlock:
+		m.ClearFlock()
+		return nil
+	case economictransaction.EdgeBatch:
+		m.ClearBatch()
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *EconomicTransactionMutation) ResetEdge(name string) error {
+	switch name {
+	case economictransaction.EdgeCostCategory:
+		m.ResetCostCategory()
+		return nil
+	case economictransaction.EdgeRevenueCategory:
+		m.ResetRevenueCategory()
+		return nil
+	case economictransaction.EdgeSheep:
+		m.ResetSheep()
+		return nil
+	case economictransaction.EdgeFlock:
+		m.ResetFlock()
+		return nil
+	case economictransaction.EdgeBatch:
+		m.ResetBatch()
+		return nil
+	case economictransaction.EdgeAllocations:
+		m.ResetAllocations()
+		return nil
+	case economictransaction.EdgeValuations:
+		m.ResetValuations()
+		return nil
+	}
+	return fmt.Errorf("unknown EconomicTransaction edge %s", name)
+}
+
+// FlockMutation represents an operation that mutates the Flock nodes in the graph.
+type FlockMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	name                *string
+	location            *string
+	notes               *string
+	active              *bool
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	sheep               map[uuid.UUID]struct{}
+	removedsheep        map[uuid.UUID]struct{}
+	clearedsheep        bool
+	transactions        map[uuid.UUID]struct{}
+	removedtransactions map[uuid.UUID]struct{}
+	clearedtransactions bool
+	allocations         map[uuid.UUID]struct{}
+	removedallocations  map[uuid.UUID]struct{}
+	clearedallocations  bool
+	done                bool
+	oldValue            func(context.Context) (*Flock, error)
+	predicates          []predicate.Flock
+}
+
+var _ ent.Mutation = (*FlockMutation)(nil)
+
+// flockOption allows management of the mutation configuration using functional options.
+type flockOption func(*FlockMutation)
+
+// newFlockMutation creates new mutation for the Flock entity.
+func newFlockMutation(c config, op Op, opts ...flockOption) *FlockMutation {
+	m := &FlockMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeFlock,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withFlockID sets the ID field of the mutation.
+func withFlockID(id uuid.UUID) flockOption {
+	return func(m *FlockMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Flock
+		)
+		m.oldValue = func(ctx context.Context) (*Flock, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Flock.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withFlock sets the old Flock of the mutation.
+func withFlock(node *Flock) flockOption {
+	return func(m *FlockMutation) {
+		m.oldValue = func(context.Context) (*Flock, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m FlockMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m FlockMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Flock entities.
+func (m *FlockMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *FlockMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *FlockMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Flock.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *FlockMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *FlockMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *FlockMutation) ResetName() {
+	m.name = nil
+}
+
+// SetLocation sets the "location" field.
+func (m *FlockMutation) SetLocation(s string) {
+	m.location = &s
+}
+
+// Location returns the value of the "location" field in the mutation.
+func (m *FlockMutation) Location() (r string, exists bool) {
+	v := m.location
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocation returns the old "location" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldLocation(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocation: %w", err)
+	}
+	return oldValue.Location, nil
+}
+
+// ClearLocation clears the value of the "location" field.
+func (m *FlockMutation) ClearLocation() {
+	m.location = nil
+	m.clearedFields[flock.FieldLocation] = struct{}{}
+}
+
+// LocationCleared returns if the "location" field was cleared in this mutation.
+func (m *FlockMutation) LocationCleared() bool {
+	_, ok := m.clearedFields[flock.FieldLocation]
+	return ok
+}
+
+// ResetLocation resets all changes to the "location" field.
+func (m *FlockMutation) ResetLocation() {
+	m.location = nil
+	delete(m.clearedFields, flock.FieldLocation)
+}
+
+// SetNotes sets the "notes" field.
+func (m *FlockMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *FlockMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (m *FlockMutation) ClearNotes() {
+	m.notes = nil
+	m.clearedFields[flock.FieldNotes] = struct{}{}
+}
+
+// NotesCleared returns if the "notes" field was cleared in this mutation.
+func (m *FlockMutation) NotesCleared() bool {
+	_, ok := m.clearedFields[flock.FieldNotes]
+	return ok
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *FlockMutation) ResetNotes() {
+	m.notes = nil
+	delete(m.clearedFields, flock.FieldNotes)
+}
+
+// SetActive sets the "active" field.
+func (m *FlockMutation) SetActive(b bool) {
+	m.active = &b
+}
+
+// Active returns the value of the "active" field in the mutation.
+func (m *FlockMutation) Active() (r bool, exists bool) {
+	v := m.active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActive returns the old "active" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActive: %w", err)
+	}
+	return oldValue.Active, nil
+}
+
+// ResetActive resets all changes to the "active" field.
+func (m *FlockMutation) ResetActive() {
+	m.active = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *FlockMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *FlockMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *FlockMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *FlockMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *FlockMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Flock entity.
+// If the Flock object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlockMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *FlockMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// AddSheepIDs adds the "sheep" edge to the Sheep entity by ids.
+func (m *FlockMutation) AddSheepIDs(ids ...uuid.UUID) {
+	if m.sheep == nil {
+		m.sheep = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.sheep[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSheep clears the "sheep" edge to the Sheep entity.
+func (m *FlockMutation) ClearSheep() {
+	m.clearedsheep = true
+}
+
+// SheepCleared reports if the "sheep" edge to the Sheep entity was cleared.
+func (m *FlockMutation) SheepCleared() bool {
+	return m.clearedsheep
+}
+
+// RemoveSheepIDs removes the "sheep" edge to the Sheep entity by IDs.
+func (m *FlockMutation) RemoveSheepIDs(ids ...uuid.UUID) {
+	if m.removedsheep == nil {
+		m.removedsheep = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.sheep, ids[i])
+		m.removedsheep[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSheep returns the removed IDs of the "sheep" edge to the Sheep entity.
+func (m *FlockMutation) RemovedSheepIDs() (ids []uuid.UUID) {
+	for id := range m.removedsheep {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SheepIDs returns the "sheep" edge IDs in the mutation.
+func (m *FlockMutation) SheepIDs() (ids []uuid.UUID) {
+	for id := range m.sheep {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSheep resets all changes to the "sheep" edge.
+func (m *FlockMutation) ResetSheep() {
+	m.sheep = nil
+	m.clearedsheep = false
+	m.removedsheep = nil
+}
+
+// AddTransactionIDs adds the "transactions" edge to the EconomicTransaction entity by ids.
+func (m *FlockMutation) AddTransactionIDs(ids ...uuid.UUID) {
+	if m.transactions == nil {
+		m.transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.transactions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTransactions clears the "transactions" edge to the EconomicTransaction entity.
+func (m *FlockMutation) ClearTransactions() {
+	m.clearedtransactions = true
+}
+
+// TransactionsCleared reports if the "transactions" edge to the EconomicTransaction entity was cleared.
+func (m *FlockMutation) TransactionsCleared() bool {
+	return m.clearedtransactions
+}
+
+// RemoveTransactionIDs removes the "transactions" edge to the EconomicTransaction entity by IDs.
+func (m *FlockMutation) RemoveTransactionIDs(ids ...uuid.UUID) {
+	if m.removedtransactions == nil {
+		m.removedtransactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.transactions, ids[i])
+		m.removedtransactions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTransactions returns the removed IDs of the "transactions" edge to the EconomicTransaction entity.
+func (m *FlockMutation) RemovedTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.removedtransactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TransactionsIDs returns the "transactions" edge IDs in the mutation.
+func (m *FlockMutation) TransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTransactions resets all changes to the "transactions" edge.
+func (m *FlockMutation) ResetTransactions() {
+	m.transactions = nil
+	m.clearedtransactions = false
+	m.removedtransactions = nil
+}
+
+// AddAllocationIDs adds the "allocations" edge to the CostAllocation entity by ids.
+func (m *FlockMutation) AddAllocationIDs(ids ...uuid.UUID) {
+	if m.allocations == nil {
+		m.allocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.allocations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAllocations clears the "allocations" edge to the CostAllocation entity.
+func (m *FlockMutation) ClearAllocations() {
+	m.clearedallocations = true
+}
+
+// AllocationsCleared reports if the "allocations" edge to the CostAllocation entity was cleared.
+func (m *FlockMutation) AllocationsCleared() bool {
+	return m.clearedallocations
+}
+
+// RemoveAllocationIDs removes the "allocations" edge to the CostAllocation entity by IDs.
+func (m *FlockMutation) RemoveAllocationIDs(ids ...uuid.UUID) {
+	if m.removedallocations == nil {
+		m.removedallocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.allocations, ids[i])
+		m.removedallocations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAllocations returns the removed IDs of the "allocations" edge to the CostAllocation entity.
+func (m *FlockMutation) RemovedAllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedallocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AllocationsIDs returns the "allocations" edge IDs in the mutation.
+func (m *FlockMutation) AllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.allocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAllocations resets all changes to the "allocations" edge.
+func (m *FlockMutation) ResetAllocations() {
+	m.allocations = nil
+	m.clearedallocations = false
+	m.removedallocations = nil
+}
+
+// Where appends a list predicates to the FlockMutation builder.
+func (m *FlockMutation) Where(ps ...predicate.Flock) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the FlockMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *FlockMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Flock, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *FlockMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *FlockMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Flock).
+func (m *FlockMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *FlockMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.name != nil {
+		fields = append(fields, flock.FieldName)
+	}
+	if m.location != nil {
+		fields = append(fields, flock.FieldLocation)
+	}
+	if m.notes != nil {
+		fields = append(fields, flock.FieldNotes)
+	}
+	if m.active != nil {
+		fields = append(fields, flock.FieldActive)
+	}
+	if m.created_at != nil {
+		fields = append(fields, flock.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, flock.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *FlockMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case flock.FieldName:
+		return m.Name()
+	case flock.FieldLocation:
+		return m.Location()
+	case flock.FieldNotes:
+		return m.Notes()
+	case flock.FieldActive:
+		return m.Active()
+	case flock.FieldCreatedAt:
+		return m.CreatedAt()
+	case flock.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *FlockMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case flock.FieldName:
+		return m.OldName(ctx)
+	case flock.FieldLocation:
+		return m.OldLocation(ctx)
+	case flock.FieldNotes:
+		return m.OldNotes(ctx)
+	case flock.FieldActive:
+		return m.OldActive(ctx)
+	case flock.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case flock.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Flock field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlockMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case flock.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case flock.FieldLocation:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocation(v)
+		return nil
+	case flock.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case flock.FieldActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActive(v)
+		return nil
+	case flock.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case flock.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Flock field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *FlockMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *FlockMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlockMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Flock numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *FlockMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(flock.FieldLocation) {
+		fields = append(fields, flock.FieldLocation)
+	}
+	if m.FieldCleared(flock.FieldNotes) {
+		fields = append(fields, flock.FieldNotes)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *FlockMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *FlockMutation) ClearField(name string) error {
+	switch name {
+	case flock.FieldLocation:
+		m.ClearLocation()
+		return nil
+	case flock.FieldNotes:
+		m.ClearNotes()
+		return nil
+	}
+	return fmt.Errorf("unknown Flock nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *FlockMutation) ResetField(name string) error {
+	switch name {
+	case flock.FieldName:
+		m.ResetName()
+		return nil
+	case flock.FieldLocation:
+		m.ResetLocation()
+		return nil
+	case flock.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case flock.FieldActive:
+		m.ResetActive()
+		return nil
+	case flock.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case flock.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Flock field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *FlockMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.sheep != nil {
+		edges = append(edges, flock.EdgeSheep)
+	}
+	if m.transactions != nil {
+		edges = append(edges, flock.EdgeTransactions)
+	}
+	if m.allocations != nil {
+		edges = append(edges, flock.EdgeAllocations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *FlockMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case flock.EdgeSheep:
+		ids := make([]ent.Value, 0, len(m.sheep))
+		for id := range m.sheep {
+			ids = append(ids, id)
+		}
+		return ids
+	case flock.EdgeTransactions:
+		ids := make([]ent.Value, 0, len(m.transactions))
+		for id := range m.transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case flock.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.allocations))
+		for id := range m.allocations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *FlockMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.removedsheep != nil {
+		edges = append(edges, flock.EdgeSheep)
+	}
+	if m.removedtransactions != nil {
+		edges = append(edges, flock.EdgeTransactions)
+	}
+	if m.removedallocations != nil {
+		edges = append(edges, flock.EdgeAllocations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *FlockMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case flock.EdgeSheep:
+		ids := make([]ent.Value, 0, len(m.removedsheep))
+		for id := range m.removedsheep {
+			ids = append(ids, id)
+		}
+		return ids
+	case flock.EdgeTransactions:
+		ids := make([]ent.Value, 0, len(m.removedtransactions))
+		for id := range m.removedtransactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case flock.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.removedallocations))
+		for id := range m.removedallocations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *FlockMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedsheep {
+		edges = append(edges, flock.EdgeSheep)
+	}
+	if m.clearedtransactions {
+		edges = append(edges, flock.EdgeTransactions)
+	}
+	if m.clearedallocations {
+		edges = append(edges, flock.EdgeAllocations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *FlockMutation) EdgeCleared(name string) bool {
+	switch name {
+	case flock.EdgeSheep:
+		return m.clearedsheep
+	case flock.EdgeTransactions:
+		return m.clearedtransactions
+	case flock.EdgeAllocations:
+		return m.clearedallocations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *FlockMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Flock unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *FlockMutation) ResetEdge(name string) error {
+	switch name {
+	case flock.EdgeSheep:
+		m.ResetSheep()
+		return nil
+	case flock.EdgeTransactions:
+		m.ResetTransactions()
+		return nil
+	case flock.EdgeAllocations:
+		m.ResetAllocations()
+		return nil
+	}
+	return fmt.Errorf("unknown Flock edge %s", name)
+}
+
+// LivestockValuationMutation represents an operation that mutates the LivestockValuation nodes in the graph.
+type LivestockValuationMutation struct {
+	config
+	op                            Op
+	typ                           string
+	id                            *uuid.UUID
+	valuation_date                *string
+	entry_type                    *livestockvaluation.EntryType
+	amount_cents                  *int64
+	addamount_cents               *int64
+	estimated_sale_value_cents    *int64
+	addestimated_sale_value_cents *int64
+	basis                         *string
+	source_type                   *string
+	source_id                     *string
+	created_at                    *time.Time
+	clearedFields                 map[string]struct{}
+	sheep                         *uuid.UUID
+	clearedsheep                  bool
+	transaction                   *uuid.UUID
+	clearedtransaction            bool
+	done                          bool
+	oldValue                      func(context.Context) (*LivestockValuation, error)
+	predicates                    []predicate.LivestockValuation
+}
+
+var _ ent.Mutation = (*LivestockValuationMutation)(nil)
+
+// livestockvaluationOption allows management of the mutation configuration using functional options.
+type livestockvaluationOption func(*LivestockValuationMutation)
+
+// newLivestockValuationMutation creates new mutation for the LivestockValuation entity.
+func newLivestockValuationMutation(c config, op Op, opts ...livestockvaluationOption) *LivestockValuationMutation {
+	m := &LivestockValuationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLivestockValuation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLivestockValuationID sets the ID field of the mutation.
+func withLivestockValuationID(id uuid.UUID) livestockvaluationOption {
+	return func(m *LivestockValuationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LivestockValuation
+		)
+		m.oldValue = func(ctx context.Context) (*LivestockValuation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LivestockValuation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLivestockValuation sets the old LivestockValuation of the mutation.
+func withLivestockValuation(node *LivestockValuation) livestockvaluationOption {
+	return func(m *LivestockValuationMutation) {
+		m.oldValue = func(context.Context) (*LivestockValuation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LivestockValuationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LivestockValuationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LivestockValuation entities.
+func (m *LivestockValuationMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LivestockValuationMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LivestockValuationMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LivestockValuation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSheepID sets the "sheep_id" field.
+func (m *LivestockValuationMutation) SetSheepID(u uuid.UUID) {
+	m.sheep = &u
+}
+
+// SheepID returns the value of the "sheep_id" field in the mutation.
+func (m *LivestockValuationMutation) SheepID() (r uuid.UUID, exists bool) {
+	v := m.sheep
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSheepID returns the old "sheep_id" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldSheepID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSheepID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSheepID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSheepID: %w", err)
+	}
+	return oldValue.SheepID, nil
+}
+
+// ResetSheepID resets all changes to the "sheep_id" field.
+func (m *LivestockValuationMutation) ResetSheepID() {
+	m.sheep = nil
+}
+
+// SetValuationDate sets the "valuation_date" field.
+func (m *LivestockValuationMutation) SetValuationDate(s string) {
+	m.valuation_date = &s
+}
+
+// ValuationDate returns the value of the "valuation_date" field in the mutation.
+func (m *LivestockValuationMutation) ValuationDate() (r string, exists bool) {
+	v := m.valuation_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldValuationDate returns the old "valuation_date" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldValuationDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldValuationDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldValuationDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldValuationDate: %w", err)
+	}
+	return oldValue.ValuationDate, nil
+}
+
+// ResetValuationDate resets all changes to the "valuation_date" field.
+func (m *LivestockValuationMutation) ResetValuationDate() {
+	m.valuation_date = nil
+}
+
+// SetEntryType sets the "entry_type" field.
+func (m *LivestockValuationMutation) SetEntryType(lt livestockvaluation.EntryType) {
+	m.entry_type = &lt
+}
+
+// EntryType returns the value of the "entry_type" field in the mutation.
+func (m *LivestockValuationMutation) EntryType() (r livestockvaluation.EntryType, exists bool) {
+	v := m.entry_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEntryType returns the old "entry_type" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldEntryType(ctx context.Context) (v livestockvaluation.EntryType, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEntryType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEntryType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEntryType: %w", err)
+	}
+	return oldValue.EntryType, nil
+}
+
+// ResetEntryType resets all changes to the "entry_type" field.
+func (m *LivestockValuationMutation) ResetEntryType() {
+	m.entry_type = nil
+}
+
+// SetAmountCents sets the "amount_cents" field.
+func (m *LivestockValuationMutation) SetAmountCents(i int64) {
+	m.amount_cents = &i
+	m.addamount_cents = nil
+}
+
+// AmountCents returns the value of the "amount_cents" field in the mutation.
+func (m *LivestockValuationMutation) AmountCents() (r int64, exists bool) {
+	v := m.amount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountCents returns the old "amount_cents" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldAmountCents(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountCents is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountCents requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountCents: %w", err)
+	}
+	return oldValue.AmountCents, nil
+}
+
+// AddAmountCents adds i to the "amount_cents" field.
+func (m *LivestockValuationMutation) AddAmountCents(i int64) {
+	if m.addamount_cents != nil {
+		*m.addamount_cents += i
+	} else {
+		m.addamount_cents = &i
+	}
+}
+
+// AddedAmountCents returns the value that was added to the "amount_cents" field in this mutation.
+func (m *LivestockValuationMutation) AddedAmountCents() (r int64, exists bool) {
+	v := m.addamount_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountCents resets all changes to the "amount_cents" field.
+func (m *LivestockValuationMutation) ResetAmountCents() {
+	m.amount_cents = nil
+	m.addamount_cents = nil
+}
+
+// SetEstimatedSaleValueCents sets the "estimated_sale_value_cents" field.
+func (m *LivestockValuationMutation) SetEstimatedSaleValueCents(i int64) {
+	m.estimated_sale_value_cents = &i
+	m.addestimated_sale_value_cents = nil
+}
+
+// EstimatedSaleValueCents returns the value of the "estimated_sale_value_cents" field in the mutation.
+func (m *LivestockValuationMutation) EstimatedSaleValueCents() (r int64, exists bool) {
+	v := m.estimated_sale_value_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEstimatedSaleValueCents returns the old "estimated_sale_value_cents" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldEstimatedSaleValueCents(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEstimatedSaleValueCents is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEstimatedSaleValueCents requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEstimatedSaleValueCents: %w", err)
+	}
+	return oldValue.EstimatedSaleValueCents, nil
+}
+
+// AddEstimatedSaleValueCents adds i to the "estimated_sale_value_cents" field.
+func (m *LivestockValuationMutation) AddEstimatedSaleValueCents(i int64) {
+	if m.addestimated_sale_value_cents != nil {
+		*m.addestimated_sale_value_cents += i
+	} else {
+		m.addestimated_sale_value_cents = &i
+	}
+}
+
+// AddedEstimatedSaleValueCents returns the value that was added to the "estimated_sale_value_cents" field in this mutation.
+func (m *LivestockValuationMutation) AddedEstimatedSaleValueCents() (r int64, exists bool) {
+	v := m.addestimated_sale_value_cents
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearEstimatedSaleValueCents clears the value of the "estimated_sale_value_cents" field.
+func (m *LivestockValuationMutation) ClearEstimatedSaleValueCents() {
+	m.estimated_sale_value_cents = nil
+	m.addestimated_sale_value_cents = nil
+	m.clearedFields[livestockvaluation.FieldEstimatedSaleValueCents] = struct{}{}
+}
+
+// EstimatedSaleValueCentsCleared returns if the "estimated_sale_value_cents" field was cleared in this mutation.
+func (m *LivestockValuationMutation) EstimatedSaleValueCentsCleared() bool {
+	_, ok := m.clearedFields[livestockvaluation.FieldEstimatedSaleValueCents]
+	return ok
+}
+
+// ResetEstimatedSaleValueCents resets all changes to the "estimated_sale_value_cents" field.
+func (m *LivestockValuationMutation) ResetEstimatedSaleValueCents() {
+	m.estimated_sale_value_cents = nil
+	m.addestimated_sale_value_cents = nil
+	delete(m.clearedFields, livestockvaluation.FieldEstimatedSaleValueCents)
+}
+
+// SetBasis sets the "basis" field.
+func (m *LivestockValuationMutation) SetBasis(s string) {
+	m.basis = &s
+}
+
+// Basis returns the value of the "basis" field in the mutation.
+func (m *LivestockValuationMutation) Basis() (r string, exists bool) {
+	v := m.basis
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBasis returns the old "basis" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldBasis(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBasis is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBasis requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBasis: %w", err)
+	}
+	return oldValue.Basis, nil
+}
+
+// ClearBasis clears the value of the "basis" field.
+func (m *LivestockValuationMutation) ClearBasis() {
+	m.basis = nil
+	m.clearedFields[livestockvaluation.FieldBasis] = struct{}{}
+}
+
+// BasisCleared returns if the "basis" field was cleared in this mutation.
+func (m *LivestockValuationMutation) BasisCleared() bool {
+	_, ok := m.clearedFields[livestockvaluation.FieldBasis]
+	return ok
+}
+
+// ResetBasis resets all changes to the "basis" field.
+func (m *LivestockValuationMutation) ResetBasis() {
+	m.basis = nil
+	delete(m.clearedFields, livestockvaluation.FieldBasis)
+}
+
+// SetSourceType sets the "source_type" field.
+func (m *LivestockValuationMutation) SetSourceType(s string) {
+	m.source_type = &s
+}
+
+// SourceType returns the value of the "source_type" field in the mutation.
+func (m *LivestockValuationMutation) SourceType() (r string, exists bool) {
+	v := m.source_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceType returns the old "source_type" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldSourceType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceType: %w", err)
+	}
+	return oldValue.SourceType, nil
+}
+
+// ClearSourceType clears the value of the "source_type" field.
+func (m *LivestockValuationMutation) ClearSourceType() {
+	m.source_type = nil
+	m.clearedFields[livestockvaluation.FieldSourceType] = struct{}{}
+}
+
+// SourceTypeCleared returns if the "source_type" field was cleared in this mutation.
+func (m *LivestockValuationMutation) SourceTypeCleared() bool {
+	_, ok := m.clearedFields[livestockvaluation.FieldSourceType]
+	return ok
+}
+
+// ResetSourceType resets all changes to the "source_type" field.
+func (m *LivestockValuationMutation) ResetSourceType() {
+	m.source_type = nil
+	delete(m.clearedFields, livestockvaluation.FieldSourceType)
+}
+
+// SetSourceID sets the "source_id" field.
+func (m *LivestockValuationMutation) SetSourceID(s string) {
+	m.source_id = &s
+}
+
+// SourceID returns the value of the "source_id" field in the mutation.
+func (m *LivestockValuationMutation) SourceID() (r string, exists bool) {
+	v := m.source_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceID returns the old "source_id" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldSourceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceID: %w", err)
+	}
+	return oldValue.SourceID, nil
+}
+
+// ClearSourceID clears the value of the "source_id" field.
+func (m *LivestockValuationMutation) ClearSourceID() {
+	m.source_id = nil
+	m.clearedFields[livestockvaluation.FieldSourceID] = struct{}{}
+}
+
+// SourceIDCleared returns if the "source_id" field was cleared in this mutation.
+func (m *LivestockValuationMutation) SourceIDCleared() bool {
+	_, ok := m.clearedFields[livestockvaluation.FieldSourceID]
+	return ok
+}
+
+// ResetSourceID resets all changes to the "source_id" field.
+func (m *LivestockValuationMutation) ResetSourceID() {
+	m.source_id = nil
+	delete(m.clearedFields, livestockvaluation.FieldSourceID)
+}
+
+// SetTransactionID sets the "transaction_id" field.
+func (m *LivestockValuationMutation) SetTransactionID(u uuid.UUID) {
+	m.transaction = &u
+}
+
+// TransactionID returns the value of the "transaction_id" field in the mutation.
+func (m *LivestockValuationMutation) TransactionID() (r uuid.UUID, exists bool) {
+	v := m.transaction
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransactionID returns the old "transaction_id" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldTransactionID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransactionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransactionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransactionID: %w", err)
+	}
+	return oldValue.TransactionID, nil
+}
+
+// ClearTransactionID clears the value of the "transaction_id" field.
+func (m *LivestockValuationMutation) ClearTransactionID() {
+	m.transaction = nil
+	m.clearedFields[livestockvaluation.FieldTransactionID] = struct{}{}
+}
+
+// TransactionIDCleared returns if the "transaction_id" field was cleared in this mutation.
+func (m *LivestockValuationMutation) TransactionIDCleared() bool {
+	_, ok := m.clearedFields[livestockvaluation.FieldTransactionID]
+	return ok
+}
+
+// ResetTransactionID resets all changes to the "transaction_id" field.
+func (m *LivestockValuationMutation) ResetTransactionID() {
+	m.transaction = nil
+	delete(m.clearedFields, livestockvaluation.FieldTransactionID)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *LivestockValuationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *LivestockValuationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the LivestockValuation entity.
+// If the LivestockValuation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LivestockValuationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *LivestockValuationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearSheep clears the "sheep" edge to the Sheep entity.
+func (m *LivestockValuationMutation) ClearSheep() {
+	m.clearedsheep = true
+	m.clearedFields[livestockvaluation.FieldSheepID] = struct{}{}
+}
+
+// SheepCleared reports if the "sheep" edge to the Sheep entity was cleared.
+func (m *LivestockValuationMutation) SheepCleared() bool {
+	return m.clearedsheep
+}
+
+// SheepIDs returns the "sheep" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SheepID instead. It exists only for internal usage by the builders.
+func (m *LivestockValuationMutation) SheepIDs() (ids []uuid.UUID) {
+	if id := m.sheep; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSheep resets all changes to the "sheep" edge.
+func (m *LivestockValuationMutation) ResetSheep() {
+	m.sheep = nil
+	m.clearedsheep = false
+}
+
+// ClearTransaction clears the "transaction" edge to the EconomicTransaction entity.
+func (m *LivestockValuationMutation) ClearTransaction() {
+	m.clearedtransaction = true
+	m.clearedFields[livestockvaluation.FieldTransactionID] = struct{}{}
+}
+
+// TransactionCleared reports if the "transaction" edge to the EconomicTransaction entity was cleared.
+func (m *LivestockValuationMutation) TransactionCleared() bool {
+	return m.TransactionIDCleared() || m.clearedtransaction
+}
+
+// TransactionIDs returns the "transaction" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TransactionID instead. It exists only for internal usage by the builders.
+func (m *LivestockValuationMutation) TransactionIDs() (ids []uuid.UUID) {
+	if id := m.transaction; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTransaction resets all changes to the "transaction" edge.
+func (m *LivestockValuationMutation) ResetTransaction() {
+	m.transaction = nil
+	m.clearedtransaction = false
+}
+
+// Where appends a list predicates to the LivestockValuationMutation builder.
+func (m *LivestockValuationMutation) Where(ps ...predicate.LivestockValuation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LivestockValuationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LivestockValuationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LivestockValuation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LivestockValuationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LivestockValuationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LivestockValuation).
+func (m *LivestockValuationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LivestockValuationMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.sheep != nil {
+		fields = append(fields, livestockvaluation.FieldSheepID)
+	}
+	if m.valuation_date != nil {
+		fields = append(fields, livestockvaluation.FieldValuationDate)
+	}
+	if m.entry_type != nil {
+		fields = append(fields, livestockvaluation.FieldEntryType)
+	}
+	if m.amount_cents != nil {
+		fields = append(fields, livestockvaluation.FieldAmountCents)
+	}
+	if m.estimated_sale_value_cents != nil {
+		fields = append(fields, livestockvaluation.FieldEstimatedSaleValueCents)
+	}
+	if m.basis != nil {
+		fields = append(fields, livestockvaluation.FieldBasis)
+	}
+	if m.source_type != nil {
+		fields = append(fields, livestockvaluation.FieldSourceType)
+	}
+	if m.source_id != nil {
+		fields = append(fields, livestockvaluation.FieldSourceID)
+	}
+	if m.transaction != nil {
+		fields = append(fields, livestockvaluation.FieldTransactionID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, livestockvaluation.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LivestockValuationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case livestockvaluation.FieldSheepID:
+		return m.SheepID()
+	case livestockvaluation.FieldValuationDate:
+		return m.ValuationDate()
+	case livestockvaluation.FieldEntryType:
+		return m.EntryType()
+	case livestockvaluation.FieldAmountCents:
+		return m.AmountCents()
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		return m.EstimatedSaleValueCents()
+	case livestockvaluation.FieldBasis:
+		return m.Basis()
+	case livestockvaluation.FieldSourceType:
+		return m.SourceType()
+	case livestockvaluation.FieldSourceID:
+		return m.SourceID()
+	case livestockvaluation.FieldTransactionID:
+		return m.TransactionID()
+	case livestockvaluation.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LivestockValuationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case livestockvaluation.FieldSheepID:
+		return m.OldSheepID(ctx)
+	case livestockvaluation.FieldValuationDate:
+		return m.OldValuationDate(ctx)
+	case livestockvaluation.FieldEntryType:
+		return m.OldEntryType(ctx)
+	case livestockvaluation.FieldAmountCents:
+		return m.OldAmountCents(ctx)
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		return m.OldEstimatedSaleValueCents(ctx)
+	case livestockvaluation.FieldBasis:
+		return m.OldBasis(ctx)
+	case livestockvaluation.FieldSourceType:
+		return m.OldSourceType(ctx)
+	case livestockvaluation.FieldSourceID:
+		return m.OldSourceID(ctx)
+	case livestockvaluation.FieldTransactionID:
+		return m.OldTransactionID(ctx)
+	case livestockvaluation.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown LivestockValuation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LivestockValuationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case livestockvaluation.FieldSheepID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSheepID(v)
+		return nil
+	case livestockvaluation.FieldValuationDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetValuationDate(v)
+		return nil
+	case livestockvaluation.FieldEntryType:
+		v, ok := value.(livestockvaluation.EntryType)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEntryType(v)
+		return nil
+	case livestockvaluation.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountCents(v)
+		return nil
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEstimatedSaleValueCents(v)
+		return nil
+	case livestockvaluation.FieldBasis:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBasis(v)
+		return nil
+	case livestockvaluation.FieldSourceType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceType(v)
+		return nil
+	case livestockvaluation.FieldSourceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceID(v)
+		return nil
+	case livestockvaluation.FieldTransactionID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransactionID(v)
+		return nil
+	case livestockvaluation.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LivestockValuationMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount_cents != nil {
+		fields = append(fields, livestockvaluation.FieldAmountCents)
+	}
+	if m.addestimated_sale_value_cents != nil {
+		fields = append(fields, livestockvaluation.FieldEstimatedSaleValueCents)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LivestockValuationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case livestockvaluation.FieldAmountCents:
+		return m.AddedAmountCents()
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		return m.AddedEstimatedSaleValueCents()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LivestockValuationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case livestockvaluation.FieldAmountCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountCents(v)
+		return nil
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEstimatedSaleValueCents(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LivestockValuationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(livestockvaluation.FieldEstimatedSaleValueCents) {
+		fields = append(fields, livestockvaluation.FieldEstimatedSaleValueCents)
+	}
+	if m.FieldCleared(livestockvaluation.FieldBasis) {
+		fields = append(fields, livestockvaluation.FieldBasis)
+	}
+	if m.FieldCleared(livestockvaluation.FieldSourceType) {
+		fields = append(fields, livestockvaluation.FieldSourceType)
+	}
+	if m.FieldCleared(livestockvaluation.FieldSourceID) {
+		fields = append(fields, livestockvaluation.FieldSourceID)
+	}
+	if m.FieldCleared(livestockvaluation.FieldTransactionID) {
+		fields = append(fields, livestockvaluation.FieldTransactionID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LivestockValuationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LivestockValuationMutation) ClearField(name string) error {
+	switch name {
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		m.ClearEstimatedSaleValueCents()
+		return nil
+	case livestockvaluation.FieldBasis:
+		m.ClearBasis()
+		return nil
+	case livestockvaluation.FieldSourceType:
+		m.ClearSourceType()
+		return nil
+	case livestockvaluation.FieldSourceID:
+		m.ClearSourceID()
+		return nil
+	case livestockvaluation.FieldTransactionID:
+		m.ClearTransactionID()
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LivestockValuationMutation) ResetField(name string) error {
+	switch name {
+	case livestockvaluation.FieldSheepID:
+		m.ResetSheepID()
+		return nil
+	case livestockvaluation.FieldValuationDate:
+		m.ResetValuationDate()
+		return nil
+	case livestockvaluation.FieldEntryType:
+		m.ResetEntryType()
+		return nil
+	case livestockvaluation.FieldAmountCents:
+		m.ResetAmountCents()
+		return nil
+	case livestockvaluation.FieldEstimatedSaleValueCents:
+		m.ResetEstimatedSaleValueCents()
+		return nil
+	case livestockvaluation.FieldBasis:
+		m.ResetBasis()
+		return nil
+	case livestockvaluation.FieldSourceType:
+		m.ResetSourceType()
+		return nil
+	case livestockvaluation.FieldSourceID:
+		m.ResetSourceID()
+		return nil
+	case livestockvaluation.FieldTransactionID:
+		m.ResetTransactionID()
+		return nil
+	case livestockvaluation.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LivestockValuationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.sheep != nil {
+		edges = append(edges, livestockvaluation.EdgeSheep)
+	}
+	if m.transaction != nil {
+		edges = append(edges, livestockvaluation.EdgeTransaction)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LivestockValuationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case livestockvaluation.EdgeSheep:
+		if id := m.sheep; id != nil {
+			return []ent.Value{*id}
+		}
+	case livestockvaluation.EdgeTransaction:
+		if id := m.transaction; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LivestockValuationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LivestockValuationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LivestockValuationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedsheep {
+		edges = append(edges, livestockvaluation.EdgeSheep)
+	}
+	if m.clearedtransaction {
+		edges = append(edges, livestockvaluation.EdgeTransaction)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LivestockValuationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case livestockvaluation.EdgeSheep:
+		return m.clearedsheep
+	case livestockvaluation.EdgeTransaction:
+		return m.clearedtransaction
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LivestockValuationMutation) ClearEdge(name string) error {
+	switch name {
+	case livestockvaluation.EdgeSheep:
+		m.ClearSheep()
+		return nil
+	case livestockvaluation.EdgeTransaction:
+		m.ClearTransaction()
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LivestockValuationMutation) ResetEdge(name string) error {
+	switch name {
+	case livestockvaluation.EdgeSheep:
+		m.ResetSheep()
+		return nil
+	case livestockvaluation.EdgeTransaction:
+		m.ResetTransaction()
+		return nil
+	}
+	return fmt.Errorf("unknown LivestockValuation edge %s", name)
+}
+
+// ProductionBatchMutation represents an operation that mutates the ProductionBatch nodes in the graph.
+type ProductionBatchMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	code                *string
+	name                *string
+	start_date          *string
+	end_date            *string
+	status              *productionbatch.Status
+	notes               *string
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	sheep               map[uuid.UUID]struct{}
+	removedsheep        map[uuid.UUID]struct{}
+	clearedsheep        bool
+	transactions        map[uuid.UUID]struct{}
+	removedtransactions map[uuid.UUID]struct{}
+	clearedtransactions bool
+	allocations         map[uuid.UUID]struct{}
+	removedallocations  map[uuid.UUID]struct{}
+	clearedallocations  bool
+	done                bool
+	oldValue            func(context.Context) (*ProductionBatch, error)
+	predicates          []predicate.ProductionBatch
+}
+
+var _ ent.Mutation = (*ProductionBatchMutation)(nil)
+
+// productionbatchOption allows management of the mutation configuration using functional options.
+type productionbatchOption func(*ProductionBatchMutation)
+
+// newProductionBatchMutation creates new mutation for the ProductionBatch entity.
+func newProductionBatchMutation(c config, op Op, opts ...productionbatchOption) *ProductionBatchMutation {
+	m := &ProductionBatchMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProductionBatch,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProductionBatchID sets the ID field of the mutation.
+func withProductionBatchID(id uuid.UUID) productionbatchOption {
+	return func(m *ProductionBatchMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProductionBatch
+		)
+		m.oldValue = func(ctx context.Context) (*ProductionBatch, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProductionBatch.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProductionBatch sets the old ProductionBatch of the mutation.
+func withProductionBatch(node *ProductionBatch) productionbatchOption {
+	return func(m *ProductionBatchMutation) {
+		m.oldValue = func(context.Context) (*ProductionBatch, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProductionBatchMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProductionBatchMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProductionBatch entities.
+func (m *ProductionBatchMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProductionBatchMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProductionBatchMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProductionBatch.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCode sets the "code" field.
+func (m *ProductionBatchMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *ProductionBatchMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *ProductionBatchMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetName sets the "name" field.
+func (m *ProductionBatchMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *ProductionBatchMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *ProductionBatchMutation) ResetName() {
+	m.name = nil
+}
+
+// SetStartDate sets the "start_date" field.
+func (m *ProductionBatchMutation) SetStartDate(s string) {
+	m.start_date = &s
+}
+
+// StartDate returns the value of the "start_date" field in the mutation.
+func (m *ProductionBatchMutation) StartDate() (r string, exists bool) {
+	v := m.start_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartDate returns the old "start_date" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldStartDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartDate: %w", err)
+	}
+	return oldValue.StartDate, nil
+}
+
+// ResetStartDate resets all changes to the "start_date" field.
+func (m *ProductionBatchMutation) ResetStartDate() {
+	m.start_date = nil
+}
+
+// SetEndDate sets the "end_date" field.
+func (m *ProductionBatchMutation) SetEndDate(s string) {
+	m.end_date = &s
+}
+
+// EndDate returns the value of the "end_date" field in the mutation.
+func (m *ProductionBatchMutation) EndDate() (r string, exists bool) {
+	v := m.end_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndDate returns the old "end_date" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldEndDate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndDate: %w", err)
+	}
+	return oldValue.EndDate, nil
+}
+
+// ClearEndDate clears the value of the "end_date" field.
+func (m *ProductionBatchMutation) ClearEndDate() {
+	m.end_date = nil
+	m.clearedFields[productionbatch.FieldEndDate] = struct{}{}
+}
+
+// EndDateCleared returns if the "end_date" field was cleared in this mutation.
+func (m *ProductionBatchMutation) EndDateCleared() bool {
+	_, ok := m.clearedFields[productionbatch.FieldEndDate]
+	return ok
+}
+
+// ResetEndDate resets all changes to the "end_date" field.
+func (m *ProductionBatchMutation) ResetEndDate() {
+	m.end_date = nil
+	delete(m.clearedFields, productionbatch.FieldEndDate)
+}
+
+// SetStatus sets the "status" field.
+func (m *ProductionBatchMutation) SetStatus(pr productionbatch.Status) {
+	m.status = &pr
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *ProductionBatchMutation) Status() (r productionbatch.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldStatus(ctx context.Context) (v productionbatch.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *ProductionBatchMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetNotes sets the "notes" field.
+func (m *ProductionBatchMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *ProductionBatchMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (m *ProductionBatchMutation) ClearNotes() {
+	m.notes = nil
+	m.clearedFields[productionbatch.FieldNotes] = struct{}{}
+}
+
+// NotesCleared returns if the "notes" field was cleared in this mutation.
+func (m *ProductionBatchMutation) NotesCleared() bool {
+	_, ok := m.clearedFields[productionbatch.FieldNotes]
+	return ok
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *ProductionBatchMutation) ResetNotes() {
+	m.notes = nil
+	delete(m.clearedFields, productionbatch.FieldNotes)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ProductionBatchMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ProductionBatchMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ProductionBatchMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ProductionBatchMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ProductionBatchMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ProductionBatch entity.
+// If the ProductionBatch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProductionBatchMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ProductionBatchMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// AddSheepIDs adds the "sheep" edge to the Sheep entity by ids.
+func (m *ProductionBatchMutation) AddSheepIDs(ids ...uuid.UUID) {
+	if m.sheep == nil {
+		m.sheep = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.sheep[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSheep clears the "sheep" edge to the Sheep entity.
+func (m *ProductionBatchMutation) ClearSheep() {
+	m.clearedsheep = true
+}
+
+// SheepCleared reports if the "sheep" edge to the Sheep entity was cleared.
+func (m *ProductionBatchMutation) SheepCleared() bool {
+	return m.clearedsheep
+}
+
+// RemoveSheepIDs removes the "sheep" edge to the Sheep entity by IDs.
+func (m *ProductionBatchMutation) RemoveSheepIDs(ids ...uuid.UUID) {
+	if m.removedsheep == nil {
+		m.removedsheep = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.sheep, ids[i])
+		m.removedsheep[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSheep returns the removed IDs of the "sheep" edge to the Sheep entity.
+func (m *ProductionBatchMutation) RemovedSheepIDs() (ids []uuid.UUID) {
+	for id := range m.removedsheep {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SheepIDs returns the "sheep" edge IDs in the mutation.
+func (m *ProductionBatchMutation) SheepIDs() (ids []uuid.UUID) {
+	for id := range m.sheep {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSheep resets all changes to the "sheep" edge.
+func (m *ProductionBatchMutation) ResetSheep() {
+	m.sheep = nil
+	m.clearedsheep = false
+	m.removedsheep = nil
+}
+
+// AddTransactionIDs adds the "transactions" edge to the EconomicTransaction entity by ids.
+func (m *ProductionBatchMutation) AddTransactionIDs(ids ...uuid.UUID) {
+	if m.transactions == nil {
+		m.transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.transactions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTransactions clears the "transactions" edge to the EconomicTransaction entity.
+func (m *ProductionBatchMutation) ClearTransactions() {
+	m.clearedtransactions = true
+}
+
+// TransactionsCleared reports if the "transactions" edge to the EconomicTransaction entity was cleared.
+func (m *ProductionBatchMutation) TransactionsCleared() bool {
+	return m.clearedtransactions
+}
+
+// RemoveTransactionIDs removes the "transactions" edge to the EconomicTransaction entity by IDs.
+func (m *ProductionBatchMutation) RemoveTransactionIDs(ids ...uuid.UUID) {
+	if m.removedtransactions == nil {
+		m.removedtransactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.transactions, ids[i])
+		m.removedtransactions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTransactions returns the removed IDs of the "transactions" edge to the EconomicTransaction entity.
+func (m *ProductionBatchMutation) RemovedTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.removedtransactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TransactionsIDs returns the "transactions" edge IDs in the mutation.
+func (m *ProductionBatchMutation) TransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTransactions resets all changes to the "transactions" edge.
+func (m *ProductionBatchMutation) ResetTransactions() {
+	m.transactions = nil
+	m.clearedtransactions = false
+	m.removedtransactions = nil
+}
+
+// AddAllocationIDs adds the "allocations" edge to the CostAllocation entity by ids.
+func (m *ProductionBatchMutation) AddAllocationIDs(ids ...uuid.UUID) {
+	if m.allocations == nil {
+		m.allocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.allocations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAllocations clears the "allocations" edge to the CostAllocation entity.
+func (m *ProductionBatchMutation) ClearAllocations() {
+	m.clearedallocations = true
+}
+
+// AllocationsCleared reports if the "allocations" edge to the CostAllocation entity was cleared.
+func (m *ProductionBatchMutation) AllocationsCleared() bool {
+	return m.clearedallocations
+}
+
+// RemoveAllocationIDs removes the "allocations" edge to the CostAllocation entity by IDs.
+func (m *ProductionBatchMutation) RemoveAllocationIDs(ids ...uuid.UUID) {
+	if m.removedallocations == nil {
+		m.removedallocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.allocations, ids[i])
+		m.removedallocations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAllocations returns the removed IDs of the "allocations" edge to the CostAllocation entity.
+func (m *ProductionBatchMutation) RemovedAllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedallocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AllocationsIDs returns the "allocations" edge IDs in the mutation.
+func (m *ProductionBatchMutation) AllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.allocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAllocations resets all changes to the "allocations" edge.
+func (m *ProductionBatchMutation) ResetAllocations() {
+	m.allocations = nil
+	m.clearedallocations = false
+	m.removedallocations = nil
+}
+
+// Where appends a list predicates to the ProductionBatchMutation builder.
+func (m *ProductionBatchMutation) Where(ps ...predicate.ProductionBatch) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProductionBatchMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProductionBatchMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProductionBatch, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProductionBatchMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProductionBatchMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProductionBatch).
+func (m *ProductionBatchMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProductionBatchMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.code != nil {
+		fields = append(fields, productionbatch.FieldCode)
+	}
+	if m.name != nil {
+		fields = append(fields, productionbatch.FieldName)
+	}
+	if m.start_date != nil {
+		fields = append(fields, productionbatch.FieldStartDate)
+	}
+	if m.end_date != nil {
+		fields = append(fields, productionbatch.FieldEndDate)
+	}
+	if m.status != nil {
+		fields = append(fields, productionbatch.FieldStatus)
+	}
+	if m.notes != nil {
+		fields = append(fields, productionbatch.FieldNotes)
+	}
+	if m.created_at != nil {
+		fields = append(fields, productionbatch.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, productionbatch.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProductionBatchMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case productionbatch.FieldCode:
+		return m.Code()
+	case productionbatch.FieldName:
+		return m.Name()
+	case productionbatch.FieldStartDate:
+		return m.StartDate()
+	case productionbatch.FieldEndDate:
+		return m.EndDate()
+	case productionbatch.FieldStatus:
+		return m.Status()
+	case productionbatch.FieldNotes:
+		return m.Notes()
+	case productionbatch.FieldCreatedAt:
+		return m.CreatedAt()
+	case productionbatch.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProductionBatchMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case productionbatch.FieldCode:
+		return m.OldCode(ctx)
+	case productionbatch.FieldName:
+		return m.OldName(ctx)
+	case productionbatch.FieldStartDate:
+		return m.OldStartDate(ctx)
+	case productionbatch.FieldEndDate:
+		return m.OldEndDate(ctx)
+	case productionbatch.FieldStatus:
+		return m.OldStatus(ctx)
+	case productionbatch.FieldNotes:
+		return m.OldNotes(ctx)
+	case productionbatch.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case productionbatch.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProductionBatch field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProductionBatchMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case productionbatch.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case productionbatch.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case productionbatch.FieldStartDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartDate(v)
+		return nil
+	case productionbatch.FieldEndDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndDate(v)
+		return nil
+	case productionbatch.FieldStatus:
+		v, ok := value.(productionbatch.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case productionbatch.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case productionbatch.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case productionbatch.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProductionBatch field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProductionBatchMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProductionBatchMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProductionBatchMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown ProductionBatch numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProductionBatchMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(productionbatch.FieldEndDate) {
+		fields = append(fields, productionbatch.FieldEndDate)
+	}
+	if m.FieldCleared(productionbatch.FieldNotes) {
+		fields = append(fields, productionbatch.FieldNotes)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProductionBatchMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProductionBatchMutation) ClearField(name string) error {
+	switch name {
+	case productionbatch.FieldEndDate:
+		m.ClearEndDate()
+		return nil
+	case productionbatch.FieldNotes:
+		m.ClearNotes()
+		return nil
+	}
+	return fmt.Errorf("unknown ProductionBatch nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProductionBatchMutation) ResetField(name string) error {
+	switch name {
+	case productionbatch.FieldCode:
+		m.ResetCode()
+		return nil
+	case productionbatch.FieldName:
+		m.ResetName()
+		return nil
+	case productionbatch.FieldStartDate:
+		m.ResetStartDate()
+		return nil
+	case productionbatch.FieldEndDate:
+		m.ResetEndDate()
+		return nil
+	case productionbatch.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case productionbatch.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case productionbatch.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case productionbatch.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ProductionBatch field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProductionBatchMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.sheep != nil {
+		edges = append(edges, productionbatch.EdgeSheep)
+	}
+	if m.transactions != nil {
+		edges = append(edges, productionbatch.EdgeTransactions)
+	}
+	if m.allocations != nil {
+		edges = append(edges, productionbatch.EdgeAllocations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProductionBatchMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case productionbatch.EdgeSheep:
+		ids := make([]ent.Value, 0, len(m.sheep))
+		for id := range m.sheep {
+			ids = append(ids, id)
+		}
+		return ids
+	case productionbatch.EdgeTransactions:
+		ids := make([]ent.Value, 0, len(m.transactions))
+		for id := range m.transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case productionbatch.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.allocations))
+		for id := range m.allocations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProductionBatchMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.removedsheep != nil {
+		edges = append(edges, productionbatch.EdgeSheep)
+	}
+	if m.removedtransactions != nil {
+		edges = append(edges, productionbatch.EdgeTransactions)
+	}
+	if m.removedallocations != nil {
+		edges = append(edges, productionbatch.EdgeAllocations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProductionBatchMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case productionbatch.EdgeSheep:
+		ids := make([]ent.Value, 0, len(m.removedsheep))
+		for id := range m.removedsheep {
+			ids = append(ids, id)
+		}
+		return ids
+	case productionbatch.EdgeTransactions:
+		ids := make([]ent.Value, 0, len(m.removedtransactions))
+		for id := range m.removedtransactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case productionbatch.EdgeAllocations:
+		ids := make([]ent.Value, 0, len(m.removedallocations))
+		for id := range m.removedallocations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProductionBatchMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedsheep {
+		edges = append(edges, productionbatch.EdgeSheep)
+	}
+	if m.clearedtransactions {
+		edges = append(edges, productionbatch.EdgeTransactions)
+	}
+	if m.clearedallocations {
+		edges = append(edges, productionbatch.EdgeAllocations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProductionBatchMutation) EdgeCleared(name string) bool {
+	switch name {
+	case productionbatch.EdgeSheep:
+		return m.clearedsheep
+	case productionbatch.EdgeTransactions:
+		return m.clearedtransactions
+	case productionbatch.EdgeAllocations:
+		return m.clearedallocations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProductionBatchMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown ProductionBatch unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProductionBatchMutation) ResetEdge(name string) error {
+	switch name {
+	case productionbatch.EdgeSheep:
+		m.ResetSheep()
+		return nil
+	case productionbatch.EdgeTransactions:
+		m.ResetTransactions()
+		return nil
+	case productionbatch.EdgeAllocations:
+		m.ResetAllocations()
+		return nil
+	}
+	return fmt.Errorf("unknown ProductionBatch edge %s", name)
+}
+
+// RevenueCategoryMutation represents an operation that mutates the RevenueCategory nodes in the graph.
+type RevenueCategoryMutation struct {
+	config
+	op                          Op
+	typ                         string
+	id                          *uuid.UUID
+	code                        *string
+	name                        *string
+	is_system                   *bool
+	active                      *bool
+	sort_order                  *int
+	addsort_order               *int
+	created_at                  *time.Time
+	updated_at                  *time.Time
+	clearedFields               map[string]struct{}
+	revenue_transactions        map[uuid.UUID]struct{}
+	removedrevenue_transactions map[uuid.UUID]struct{}
+	clearedrevenue_transactions bool
+	done                        bool
+	oldValue                    func(context.Context) (*RevenueCategory, error)
+	predicates                  []predicate.RevenueCategory
+}
+
+var _ ent.Mutation = (*RevenueCategoryMutation)(nil)
+
+// revenuecategoryOption allows management of the mutation configuration using functional options.
+type revenuecategoryOption func(*RevenueCategoryMutation)
+
+// newRevenueCategoryMutation creates new mutation for the RevenueCategory entity.
+func newRevenueCategoryMutation(c config, op Op, opts ...revenuecategoryOption) *RevenueCategoryMutation {
+	m := &RevenueCategoryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRevenueCategory,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRevenueCategoryID sets the ID field of the mutation.
+func withRevenueCategoryID(id uuid.UUID) revenuecategoryOption {
+	return func(m *RevenueCategoryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RevenueCategory
+		)
+		m.oldValue = func(ctx context.Context) (*RevenueCategory, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RevenueCategory.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRevenueCategory sets the old RevenueCategory of the mutation.
+func withRevenueCategory(node *RevenueCategory) revenuecategoryOption {
+	return func(m *RevenueCategoryMutation) {
+		m.oldValue = func(context.Context) (*RevenueCategory, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RevenueCategoryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RevenueCategoryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RevenueCategory entities.
+func (m *RevenueCategoryMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RevenueCategoryMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RevenueCategoryMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RevenueCategory.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCode sets the "code" field.
+func (m *RevenueCategoryMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *RevenueCategoryMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *RevenueCategoryMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetName sets the "name" field.
+func (m *RevenueCategoryMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *RevenueCategoryMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *RevenueCategoryMutation) ResetName() {
+	m.name = nil
+}
+
+// SetIsSystem sets the "is_system" field.
+func (m *RevenueCategoryMutation) SetIsSystem(b bool) {
+	m.is_system = &b
+}
+
+// IsSystem returns the value of the "is_system" field in the mutation.
+func (m *RevenueCategoryMutation) IsSystem() (r bool, exists bool) {
+	v := m.is_system
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsSystem returns the old "is_system" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldIsSystem(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsSystem is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsSystem requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsSystem: %w", err)
+	}
+	return oldValue.IsSystem, nil
+}
+
+// ResetIsSystem resets all changes to the "is_system" field.
+func (m *RevenueCategoryMutation) ResetIsSystem() {
+	m.is_system = nil
+}
+
+// SetActive sets the "active" field.
+func (m *RevenueCategoryMutation) SetActive(b bool) {
+	m.active = &b
+}
+
+// Active returns the value of the "active" field in the mutation.
+func (m *RevenueCategoryMutation) Active() (r bool, exists bool) {
+	v := m.active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActive returns the old "active" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActive: %w", err)
+	}
+	return oldValue.Active, nil
+}
+
+// ResetActive resets all changes to the "active" field.
+func (m *RevenueCategoryMutation) ResetActive() {
+	m.active = nil
+}
+
+// SetSortOrder sets the "sort_order" field.
+func (m *RevenueCategoryMutation) SetSortOrder(i int) {
+	m.sort_order = &i
+	m.addsort_order = nil
+}
+
+// SortOrder returns the value of the "sort_order" field in the mutation.
+func (m *RevenueCategoryMutation) SortOrder() (r int, exists bool) {
+	v := m.sort_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSortOrder returns the old "sort_order" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldSortOrder(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSortOrder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSortOrder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSortOrder: %w", err)
+	}
+	return oldValue.SortOrder, nil
+}
+
+// AddSortOrder adds i to the "sort_order" field.
+func (m *RevenueCategoryMutation) AddSortOrder(i int) {
+	if m.addsort_order != nil {
+		*m.addsort_order += i
+	} else {
+		m.addsort_order = &i
+	}
+}
+
+// AddedSortOrder returns the value that was added to the "sort_order" field in this mutation.
+func (m *RevenueCategoryMutation) AddedSortOrder() (r int, exists bool) {
+	v := m.addsort_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSortOrder resets all changes to the "sort_order" field.
+func (m *RevenueCategoryMutation) ResetSortOrder() {
+	m.sort_order = nil
+	m.addsort_order = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RevenueCategoryMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RevenueCategoryMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RevenueCategoryMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *RevenueCategoryMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *RevenueCategoryMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the RevenueCategory entity.
+// If the RevenueCategory object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RevenueCategoryMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *RevenueCategoryMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// AddRevenueTransactionIDs adds the "revenue_transactions" edge to the EconomicTransaction entity by ids.
+func (m *RevenueCategoryMutation) AddRevenueTransactionIDs(ids ...uuid.UUID) {
+	if m.revenue_transactions == nil {
+		m.revenue_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.revenue_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearRevenueTransactions clears the "revenue_transactions" edge to the EconomicTransaction entity.
+func (m *RevenueCategoryMutation) ClearRevenueTransactions() {
+	m.clearedrevenue_transactions = true
+}
+
+// RevenueTransactionsCleared reports if the "revenue_transactions" edge to the EconomicTransaction entity was cleared.
+func (m *RevenueCategoryMutation) RevenueTransactionsCleared() bool {
+	return m.clearedrevenue_transactions
+}
+
+// RemoveRevenueTransactionIDs removes the "revenue_transactions" edge to the EconomicTransaction entity by IDs.
+func (m *RevenueCategoryMutation) RemoveRevenueTransactionIDs(ids ...uuid.UUID) {
+	if m.removedrevenue_transactions == nil {
+		m.removedrevenue_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.revenue_transactions, ids[i])
+		m.removedrevenue_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedRevenueTransactions returns the removed IDs of the "revenue_transactions" edge to the EconomicTransaction entity.
+func (m *RevenueCategoryMutation) RemovedRevenueTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.removedrevenue_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// RevenueTransactionsIDs returns the "revenue_transactions" edge IDs in the mutation.
+func (m *RevenueCategoryMutation) RevenueTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.revenue_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetRevenueTransactions resets all changes to the "revenue_transactions" edge.
+func (m *RevenueCategoryMutation) ResetRevenueTransactions() {
+	m.revenue_transactions = nil
+	m.clearedrevenue_transactions = false
+	m.removedrevenue_transactions = nil
+}
+
+// Where appends a list predicates to the RevenueCategoryMutation builder.
+func (m *RevenueCategoryMutation) Where(ps ...predicate.RevenueCategory) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RevenueCategoryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RevenueCategoryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RevenueCategory, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RevenueCategoryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RevenueCategoryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RevenueCategory).
+func (m *RevenueCategoryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RevenueCategoryMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.code != nil {
+		fields = append(fields, revenuecategory.FieldCode)
+	}
+	if m.name != nil {
+		fields = append(fields, revenuecategory.FieldName)
+	}
+	if m.is_system != nil {
+		fields = append(fields, revenuecategory.FieldIsSystem)
+	}
+	if m.active != nil {
+		fields = append(fields, revenuecategory.FieldActive)
+	}
+	if m.sort_order != nil {
+		fields = append(fields, revenuecategory.FieldSortOrder)
+	}
+	if m.created_at != nil {
+		fields = append(fields, revenuecategory.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, revenuecategory.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RevenueCategoryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case revenuecategory.FieldCode:
+		return m.Code()
+	case revenuecategory.FieldName:
+		return m.Name()
+	case revenuecategory.FieldIsSystem:
+		return m.IsSystem()
+	case revenuecategory.FieldActive:
+		return m.Active()
+	case revenuecategory.FieldSortOrder:
+		return m.SortOrder()
+	case revenuecategory.FieldCreatedAt:
+		return m.CreatedAt()
+	case revenuecategory.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RevenueCategoryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case revenuecategory.FieldCode:
+		return m.OldCode(ctx)
+	case revenuecategory.FieldName:
+		return m.OldName(ctx)
+	case revenuecategory.FieldIsSystem:
+		return m.OldIsSystem(ctx)
+	case revenuecategory.FieldActive:
+		return m.OldActive(ctx)
+	case revenuecategory.FieldSortOrder:
+		return m.OldSortOrder(ctx)
+	case revenuecategory.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case revenuecategory.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RevenueCategory field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RevenueCategoryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case revenuecategory.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case revenuecategory.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case revenuecategory.FieldIsSystem:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsSystem(v)
+		return nil
+	case revenuecategory.FieldActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActive(v)
+		return nil
+	case revenuecategory.FieldSortOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSortOrder(v)
+		return nil
+	case revenuecategory.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case revenuecategory.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RevenueCategory field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RevenueCategoryMutation) AddedFields() []string {
+	var fields []string
+	if m.addsort_order != nil {
+		fields = append(fields, revenuecategory.FieldSortOrder)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RevenueCategoryMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case revenuecategory.FieldSortOrder:
+		return m.AddedSortOrder()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RevenueCategoryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case revenuecategory.FieldSortOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSortOrder(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RevenueCategory numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RevenueCategoryMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RevenueCategoryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RevenueCategoryMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown RevenueCategory nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RevenueCategoryMutation) ResetField(name string) error {
+	switch name {
+	case revenuecategory.FieldCode:
+		m.ResetCode()
+		return nil
+	case revenuecategory.FieldName:
+		m.ResetName()
+		return nil
+	case revenuecategory.FieldIsSystem:
+		m.ResetIsSystem()
+		return nil
+	case revenuecategory.FieldActive:
+		m.ResetActive()
+		return nil
+	case revenuecategory.FieldSortOrder:
+		m.ResetSortOrder()
+		return nil
+	case revenuecategory.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case revenuecategory.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RevenueCategory field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RevenueCategoryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.revenue_transactions != nil {
+		edges = append(edges, revenuecategory.EdgeRevenueTransactions)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RevenueCategoryMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case revenuecategory.EdgeRevenueTransactions:
+		ids := make([]ent.Value, 0, len(m.revenue_transactions))
+		for id := range m.revenue_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RevenueCategoryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedrevenue_transactions != nil {
+		edges = append(edges, revenuecategory.EdgeRevenueTransactions)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RevenueCategoryMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case revenuecategory.EdgeRevenueTransactions:
+		ids := make([]ent.Value, 0, len(m.removedrevenue_transactions))
+		for id := range m.removedrevenue_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RevenueCategoryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedrevenue_transactions {
+		edges = append(edges, revenuecategory.EdgeRevenueTransactions)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RevenueCategoryMutation) EdgeCleared(name string) bool {
+	switch name {
+	case revenuecategory.EdgeRevenueTransactions:
+		return m.clearedrevenue_transactions
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RevenueCategoryMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RevenueCategory unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RevenueCategoryMutation) ResetEdge(name string) error {
+	switch name {
+	case revenuecategory.EdgeRevenueTransactions:
+		m.ResetRevenueTransactions()
+		return nil
+	}
+	return fmt.Errorf("unknown RevenueCategory edge %s", name)
+}
+
+// SheepMutation represents an operation that mutates the Sheep nodes in the graph.
+type SheepMutation struct {
+	config
+	op                           Op
+	typ                          string
+	id                           *uuid.UUID
+	sheep_code                   *string
+	name                         *string
+	sex                          *sheep.Sex
+	birth_date                   *string
+	status                       *sheep.Status
+	notes                        *string
+	breed                        *string
+	birth_weight_grams           *int
+	addbirth_weight_grams        *int
+	current_weight_grams         *int
+	addcurrent_weight_grams      *int
+	created_at                   *time.Time
+	updated_at                   *time.Time
+	clearedFields                map[string]struct{}
+	photos                       map[uuid.UUID]struct{}
+	removedphotos                map[uuid.UUID]struct{}
+	clearedphotos                bool
+	breeding_records             map[uuid.UUID]struct{}
+	removedbreeding_records      map[uuid.UUID]struct{}
+	clearedbreeding_records      bool
+	birth_records                map[uuid.UUID]struct{}
+	removedbirth_records         map[uuid.UUID]struct{}
+	clearedbirth_records         bool
+	status_history               map[uuid.UUID]struct{}
+	removedstatus_history        map[uuid.UUID]struct{}
+	clearedstatus_history        bool
+	birth_lambs                  map[uuid.UUID]struct{}
+	removedbirth_lambs           map[uuid.UUID]struct{}
+	clearedbirth_lambs           bool
+	flock                        *uuid.UUID
+	clearedflock                 bool
+	batch                        *uuid.UUID
+	clearedbatch                 bool
+	economic_transactions        map[uuid.UUID]struct{}
+	removedeconomic_transactions map[uuid.UUID]struct{}
+	clearedeconomic_transactions bool
+	cost_allocations             map[uuid.UUID]struct{}
+	removedcost_allocations      map[uuid.UUID]struct{}
+	clearedcost_allocations      bool
+	valuations                   map[uuid.UUID]struct{}
+	removedvaluations            map[uuid.UUID]struct{}
+	clearedvaluations            bool
+	done                         bool
+	oldValue                     func(context.Context) (*Sheep, error)
+	predicates                   []predicate.Sheep
 }
 
 var _ ent.Mutation = (*SheepMutation)(nil)
@@ -6557,6 +15570,293 @@ func (m *SheepMutation) ResetNotes() {
 	delete(m.clearedFields, sheep.FieldNotes)
 }
 
+// SetFlockID sets the "flock_id" field.
+func (m *SheepMutation) SetFlockID(u uuid.UUID) {
+	m.flock = &u
+}
+
+// FlockID returns the value of the "flock_id" field in the mutation.
+func (m *SheepMutation) FlockID() (r uuid.UUID, exists bool) {
+	v := m.flock
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFlockID returns the old "flock_id" field's value of the Sheep entity.
+// If the Sheep object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepMutation) OldFlockID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFlockID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFlockID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFlockID: %w", err)
+	}
+	return oldValue.FlockID, nil
+}
+
+// ClearFlockID clears the value of the "flock_id" field.
+func (m *SheepMutation) ClearFlockID() {
+	m.flock = nil
+	m.clearedFields[sheep.FieldFlockID] = struct{}{}
+}
+
+// FlockIDCleared returns if the "flock_id" field was cleared in this mutation.
+func (m *SheepMutation) FlockIDCleared() bool {
+	_, ok := m.clearedFields[sheep.FieldFlockID]
+	return ok
+}
+
+// ResetFlockID resets all changes to the "flock_id" field.
+func (m *SheepMutation) ResetFlockID() {
+	m.flock = nil
+	delete(m.clearedFields, sheep.FieldFlockID)
+}
+
+// SetBatchID sets the "batch_id" field.
+func (m *SheepMutation) SetBatchID(u uuid.UUID) {
+	m.batch = &u
+}
+
+// BatchID returns the value of the "batch_id" field in the mutation.
+func (m *SheepMutation) BatchID() (r uuid.UUID, exists bool) {
+	v := m.batch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBatchID returns the old "batch_id" field's value of the Sheep entity.
+// If the Sheep object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepMutation) OldBatchID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBatchID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBatchID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBatchID: %w", err)
+	}
+	return oldValue.BatchID, nil
+}
+
+// ClearBatchID clears the value of the "batch_id" field.
+func (m *SheepMutation) ClearBatchID() {
+	m.batch = nil
+	m.clearedFields[sheep.FieldBatchID] = struct{}{}
+}
+
+// BatchIDCleared returns if the "batch_id" field was cleared in this mutation.
+func (m *SheepMutation) BatchIDCleared() bool {
+	_, ok := m.clearedFields[sheep.FieldBatchID]
+	return ok
+}
+
+// ResetBatchID resets all changes to the "batch_id" field.
+func (m *SheepMutation) ResetBatchID() {
+	m.batch = nil
+	delete(m.clearedFields, sheep.FieldBatchID)
+}
+
+// SetBreed sets the "breed" field.
+func (m *SheepMutation) SetBreed(s string) {
+	m.breed = &s
+}
+
+// Breed returns the value of the "breed" field in the mutation.
+func (m *SheepMutation) Breed() (r string, exists bool) {
+	v := m.breed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBreed returns the old "breed" field's value of the Sheep entity.
+// If the Sheep object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepMutation) OldBreed(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBreed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBreed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBreed: %w", err)
+	}
+	return oldValue.Breed, nil
+}
+
+// ClearBreed clears the value of the "breed" field.
+func (m *SheepMutation) ClearBreed() {
+	m.breed = nil
+	m.clearedFields[sheep.FieldBreed] = struct{}{}
+}
+
+// BreedCleared returns if the "breed" field was cleared in this mutation.
+func (m *SheepMutation) BreedCleared() bool {
+	_, ok := m.clearedFields[sheep.FieldBreed]
+	return ok
+}
+
+// ResetBreed resets all changes to the "breed" field.
+func (m *SheepMutation) ResetBreed() {
+	m.breed = nil
+	delete(m.clearedFields, sheep.FieldBreed)
+}
+
+// SetBirthWeightGrams sets the "birth_weight_grams" field.
+func (m *SheepMutation) SetBirthWeightGrams(i int) {
+	m.birth_weight_grams = &i
+	m.addbirth_weight_grams = nil
+}
+
+// BirthWeightGrams returns the value of the "birth_weight_grams" field in the mutation.
+func (m *SheepMutation) BirthWeightGrams() (r int, exists bool) {
+	v := m.birth_weight_grams
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBirthWeightGrams returns the old "birth_weight_grams" field's value of the Sheep entity.
+// If the Sheep object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepMutation) OldBirthWeightGrams(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBirthWeightGrams is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBirthWeightGrams requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBirthWeightGrams: %w", err)
+	}
+	return oldValue.BirthWeightGrams, nil
+}
+
+// AddBirthWeightGrams adds i to the "birth_weight_grams" field.
+func (m *SheepMutation) AddBirthWeightGrams(i int) {
+	if m.addbirth_weight_grams != nil {
+		*m.addbirth_weight_grams += i
+	} else {
+		m.addbirth_weight_grams = &i
+	}
+}
+
+// AddedBirthWeightGrams returns the value that was added to the "birth_weight_grams" field in this mutation.
+func (m *SheepMutation) AddedBirthWeightGrams() (r int, exists bool) {
+	v := m.addbirth_weight_grams
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearBirthWeightGrams clears the value of the "birth_weight_grams" field.
+func (m *SheepMutation) ClearBirthWeightGrams() {
+	m.birth_weight_grams = nil
+	m.addbirth_weight_grams = nil
+	m.clearedFields[sheep.FieldBirthWeightGrams] = struct{}{}
+}
+
+// BirthWeightGramsCleared returns if the "birth_weight_grams" field was cleared in this mutation.
+func (m *SheepMutation) BirthWeightGramsCleared() bool {
+	_, ok := m.clearedFields[sheep.FieldBirthWeightGrams]
+	return ok
+}
+
+// ResetBirthWeightGrams resets all changes to the "birth_weight_grams" field.
+func (m *SheepMutation) ResetBirthWeightGrams() {
+	m.birth_weight_grams = nil
+	m.addbirth_weight_grams = nil
+	delete(m.clearedFields, sheep.FieldBirthWeightGrams)
+}
+
+// SetCurrentWeightGrams sets the "current_weight_grams" field.
+func (m *SheepMutation) SetCurrentWeightGrams(i int) {
+	m.current_weight_grams = &i
+	m.addcurrent_weight_grams = nil
+}
+
+// CurrentWeightGrams returns the value of the "current_weight_grams" field in the mutation.
+func (m *SheepMutation) CurrentWeightGrams() (r int, exists bool) {
+	v := m.current_weight_grams
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrentWeightGrams returns the old "current_weight_grams" field's value of the Sheep entity.
+// If the Sheep object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SheepMutation) OldCurrentWeightGrams(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrentWeightGrams is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrentWeightGrams requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrentWeightGrams: %w", err)
+	}
+	return oldValue.CurrentWeightGrams, nil
+}
+
+// AddCurrentWeightGrams adds i to the "current_weight_grams" field.
+func (m *SheepMutation) AddCurrentWeightGrams(i int) {
+	if m.addcurrent_weight_grams != nil {
+		*m.addcurrent_weight_grams += i
+	} else {
+		m.addcurrent_weight_grams = &i
+	}
+}
+
+// AddedCurrentWeightGrams returns the value that was added to the "current_weight_grams" field in this mutation.
+func (m *SheepMutation) AddedCurrentWeightGrams() (r int, exists bool) {
+	v := m.addcurrent_weight_grams
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCurrentWeightGrams clears the value of the "current_weight_grams" field.
+func (m *SheepMutation) ClearCurrentWeightGrams() {
+	m.current_weight_grams = nil
+	m.addcurrent_weight_grams = nil
+	m.clearedFields[sheep.FieldCurrentWeightGrams] = struct{}{}
+}
+
+// CurrentWeightGramsCleared returns if the "current_weight_grams" field was cleared in this mutation.
+func (m *SheepMutation) CurrentWeightGramsCleared() bool {
+	_, ok := m.clearedFields[sheep.FieldCurrentWeightGrams]
+	return ok
+}
+
+// ResetCurrentWeightGrams resets all changes to the "current_weight_grams" field.
+func (m *SheepMutation) ResetCurrentWeightGrams() {
+	m.current_weight_grams = nil
+	m.addcurrent_weight_grams = nil
+	delete(m.clearedFields, sheep.FieldCurrentWeightGrams)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *SheepMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -6899,6 +16199,222 @@ func (m *SheepMutation) ResetBirthLambs() {
 	m.removedbirth_lambs = nil
 }
 
+// ClearFlock clears the "flock" edge to the Flock entity.
+func (m *SheepMutation) ClearFlock() {
+	m.clearedflock = true
+	m.clearedFields[sheep.FieldFlockID] = struct{}{}
+}
+
+// FlockCleared reports if the "flock" edge to the Flock entity was cleared.
+func (m *SheepMutation) FlockCleared() bool {
+	return m.FlockIDCleared() || m.clearedflock
+}
+
+// FlockIDs returns the "flock" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FlockID instead. It exists only for internal usage by the builders.
+func (m *SheepMutation) FlockIDs() (ids []uuid.UUID) {
+	if id := m.flock; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFlock resets all changes to the "flock" edge.
+func (m *SheepMutation) ResetFlock() {
+	m.flock = nil
+	m.clearedflock = false
+}
+
+// ClearBatch clears the "batch" edge to the ProductionBatch entity.
+func (m *SheepMutation) ClearBatch() {
+	m.clearedbatch = true
+	m.clearedFields[sheep.FieldBatchID] = struct{}{}
+}
+
+// BatchCleared reports if the "batch" edge to the ProductionBatch entity was cleared.
+func (m *SheepMutation) BatchCleared() bool {
+	return m.BatchIDCleared() || m.clearedbatch
+}
+
+// BatchIDs returns the "batch" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BatchID instead. It exists only for internal usage by the builders.
+func (m *SheepMutation) BatchIDs() (ids []uuid.UUID) {
+	if id := m.batch; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetBatch resets all changes to the "batch" edge.
+func (m *SheepMutation) ResetBatch() {
+	m.batch = nil
+	m.clearedbatch = false
+}
+
+// AddEconomicTransactionIDs adds the "economic_transactions" edge to the EconomicTransaction entity by ids.
+func (m *SheepMutation) AddEconomicTransactionIDs(ids ...uuid.UUID) {
+	if m.economic_transactions == nil {
+		m.economic_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.economic_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEconomicTransactions clears the "economic_transactions" edge to the EconomicTransaction entity.
+func (m *SheepMutation) ClearEconomicTransactions() {
+	m.clearedeconomic_transactions = true
+}
+
+// EconomicTransactionsCleared reports if the "economic_transactions" edge to the EconomicTransaction entity was cleared.
+func (m *SheepMutation) EconomicTransactionsCleared() bool {
+	return m.clearedeconomic_transactions
+}
+
+// RemoveEconomicTransactionIDs removes the "economic_transactions" edge to the EconomicTransaction entity by IDs.
+func (m *SheepMutation) RemoveEconomicTransactionIDs(ids ...uuid.UUID) {
+	if m.removedeconomic_transactions == nil {
+		m.removedeconomic_transactions = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.economic_transactions, ids[i])
+		m.removedeconomic_transactions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEconomicTransactions returns the removed IDs of the "economic_transactions" edge to the EconomicTransaction entity.
+func (m *SheepMutation) RemovedEconomicTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.removedeconomic_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EconomicTransactionsIDs returns the "economic_transactions" edge IDs in the mutation.
+func (m *SheepMutation) EconomicTransactionsIDs() (ids []uuid.UUID) {
+	for id := range m.economic_transactions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEconomicTransactions resets all changes to the "economic_transactions" edge.
+func (m *SheepMutation) ResetEconomicTransactions() {
+	m.economic_transactions = nil
+	m.clearedeconomic_transactions = false
+	m.removedeconomic_transactions = nil
+}
+
+// AddCostAllocationIDs adds the "cost_allocations" edge to the CostAllocation entity by ids.
+func (m *SheepMutation) AddCostAllocationIDs(ids ...uuid.UUID) {
+	if m.cost_allocations == nil {
+		m.cost_allocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.cost_allocations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCostAllocations clears the "cost_allocations" edge to the CostAllocation entity.
+func (m *SheepMutation) ClearCostAllocations() {
+	m.clearedcost_allocations = true
+}
+
+// CostAllocationsCleared reports if the "cost_allocations" edge to the CostAllocation entity was cleared.
+func (m *SheepMutation) CostAllocationsCleared() bool {
+	return m.clearedcost_allocations
+}
+
+// RemoveCostAllocationIDs removes the "cost_allocations" edge to the CostAllocation entity by IDs.
+func (m *SheepMutation) RemoveCostAllocationIDs(ids ...uuid.UUID) {
+	if m.removedcost_allocations == nil {
+		m.removedcost_allocations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.cost_allocations, ids[i])
+		m.removedcost_allocations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCostAllocations returns the removed IDs of the "cost_allocations" edge to the CostAllocation entity.
+func (m *SheepMutation) RemovedCostAllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedcost_allocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CostAllocationsIDs returns the "cost_allocations" edge IDs in the mutation.
+func (m *SheepMutation) CostAllocationsIDs() (ids []uuid.UUID) {
+	for id := range m.cost_allocations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCostAllocations resets all changes to the "cost_allocations" edge.
+func (m *SheepMutation) ResetCostAllocations() {
+	m.cost_allocations = nil
+	m.clearedcost_allocations = false
+	m.removedcost_allocations = nil
+}
+
+// AddValuationIDs adds the "valuations" edge to the LivestockValuation entity by ids.
+func (m *SheepMutation) AddValuationIDs(ids ...uuid.UUID) {
+	if m.valuations == nil {
+		m.valuations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.valuations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearValuations clears the "valuations" edge to the LivestockValuation entity.
+func (m *SheepMutation) ClearValuations() {
+	m.clearedvaluations = true
+}
+
+// ValuationsCleared reports if the "valuations" edge to the LivestockValuation entity was cleared.
+func (m *SheepMutation) ValuationsCleared() bool {
+	return m.clearedvaluations
+}
+
+// RemoveValuationIDs removes the "valuations" edge to the LivestockValuation entity by IDs.
+func (m *SheepMutation) RemoveValuationIDs(ids ...uuid.UUID) {
+	if m.removedvaluations == nil {
+		m.removedvaluations = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.valuations, ids[i])
+		m.removedvaluations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedValuations returns the removed IDs of the "valuations" edge to the LivestockValuation entity.
+func (m *SheepMutation) RemovedValuationsIDs() (ids []uuid.UUID) {
+	for id := range m.removedvaluations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ValuationsIDs returns the "valuations" edge IDs in the mutation.
+func (m *SheepMutation) ValuationsIDs() (ids []uuid.UUID) {
+	for id := range m.valuations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetValuations resets all changes to the "valuations" edge.
+func (m *SheepMutation) ResetValuations() {
+	m.valuations = nil
+	m.clearedvaluations = false
+	m.removedvaluations = nil
+}
+
 // Where appends a list predicates to the SheepMutation builder.
 func (m *SheepMutation) Where(ps ...predicate.Sheep) {
 	m.predicates = append(m.predicates, ps...)
@@ -6933,7 +16449,7 @@ func (m *SheepMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SheepMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 13)
 	if m.sheep_code != nil {
 		fields = append(fields, sheep.FieldSheepCode)
 	}
@@ -6951,6 +16467,21 @@ func (m *SheepMutation) Fields() []string {
 	}
 	if m.notes != nil {
 		fields = append(fields, sheep.FieldNotes)
+	}
+	if m.flock != nil {
+		fields = append(fields, sheep.FieldFlockID)
+	}
+	if m.batch != nil {
+		fields = append(fields, sheep.FieldBatchID)
+	}
+	if m.breed != nil {
+		fields = append(fields, sheep.FieldBreed)
+	}
+	if m.birth_weight_grams != nil {
+		fields = append(fields, sheep.FieldBirthWeightGrams)
+	}
+	if m.current_weight_grams != nil {
+		fields = append(fields, sheep.FieldCurrentWeightGrams)
 	}
 	if m.created_at != nil {
 		fields = append(fields, sheep.FieldCreatedAt)
@@ -6978,6 +16509,16 @@ func (m *SheepMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case sheep.FieldNotes:
 		return m.Notes()
+	case sheep.FieldFlockID:
+		return m.FlockID()
+	case sheep.FieldBatchID:
+		return m.BatchID()
+	case sheep.FieldBreed:
+		return m.Breed()
+	case sheep.FieldBirthWeightGrams:
+		return m.BirthWeightGrams()
+	case sheep.FieldCurrentWeightGrams:
+		return m.CurrentWeightGrams()
 	case sheep.FieldCreatedAt:
 		return m.CreatedAt()
 	case sheep.FieldUpdatedAt:
@@ -7003,6 +16544,16 @@ func (m *SheepMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldStatus(ctx)
 	case sheep.FieldNotes:
 		return m.OldNotes(ctx)
+	case sheep.FieldFlockID:
+		return m.OldFlockID(ctx)
+	case sheep.FieldBatchID:
+		return m.OldBatchID(ctx)
+	case sheep.FieldBreed:
+		return m.OldBreed(ctx)
+	case sheep.FieldBirthWeightGrams:
+		return m.OldBirthWeightGrams(ctx)
+	case sheep.FieldCurrentWeightGrams:
+		return m.OldCurrentWeightGrams(ctx)
 	case sheep.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case sheep.FieldUpdatedAt:
@@ -7058,6 +16609,41 @@ func (m *SheepMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetNotes(v)
 		return nil
+	case sheep.FieldFlockID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFlockID(v)
+		return nil
+	case sheep.FieldBatchID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBatchID(v)
+		return nil
+	case sheep.FieldBreed:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBreed(v)
+		return nil
+	case sheep.FieldBirthWeightGrams:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBirthWeightGrams(v)
+		return nil
+	case sheep.FieldCurrentWeightGrams:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrentWeightGrams(v)
+		return nil
 	case sheep.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -7079,13 +16665,26 @@ func (m *SheepMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *SheepMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addbirth_weight_grams != nil {
+		fields = append(fields, sheep.FieldBirthWeightGrams)
+	}
+	if m.addcurrent_weight_grams != nil {
+		fields = append(fields, sheep.FieldCurrentWeightGrams)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *SheepMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case sheep.FieldBirthWeightGrams:
+		return m.AddedBirthWeightGrams()
+	case sheep.FieldCurrentWeightGrams:
+		return m.AddedCurrentWeightGrams()
+	}
 	return nil, false
 }
 
@@ -7094,6 +16693,20 @@ func (m *SheepMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SheepMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case sheep.FieldBirthWeightGrams:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBirthWeightGrams(v)
+		return nil
+	case sheep.FieldCurrentWeightGrams:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCurrentWeightGrams(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Sheep numeric field %s", name)
 }
@@ -7110,6 +16723,21 @@ func (m *SheepMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(sheep.FieldNotes) {
 		fields = append(fields, sheep.FieldNotes)
+	}
+	if m.FieldCleared(sheep.FieldFlockID) {
+		fields = append(fields, sheep.FieldFlockID)
+	}
+	if m.FieldCleared(sheep.FieldBatchID) {
+		fields = append(fields, sheep.FieldBatchID)
+	}
+	if m.FieldCleared(sheep.FieldBreed) {
+		fields = append(fields, sheep.FieldBreed)
+	}
+	if m.FieldCleared(sheep.FieldBirthWeightGrams) {
+		fields = append(fields, sheep.FieldBirthWeightGrams)
+	}
+	if m.FieldCleared(sheep.FieldCurrentWeightGrams) {
+		fields = append(fields, sheep.FieldCurrentWeightGrams)
 	}
 	return fields
 }
@@ -7133,6 +16761,21 @@ func (m *SheepMutation) ClearField(name string) error {
 		return nil
 	case sheep.FieldNotes:
 		m.ClearNotes()
+		return nil
+	case sheep.FieldFlockID:
+		m.ClearFlockID()
+		return nil
+	case sheep.FieldBatchID:
+		m.ClearBatchID()
+		return nil
+	case sheep.FieldBreed:
+		m.ClearBreed()
+		return nil
+	case sheep.FieldBirthWeightGrams:
+		m.ClearBirthWeightGrams()
+		return nil
+	case sheep.FieldCurrentWeightGrams:
+		m.ClearCurrentWeightGrams()
 		return nil
 	}
 	return fmt.Errorf("unknown Sheep nullable field %s", name)
@@ -7160,6 +16803,21 @@ func (m *SheepMutation) ResetField(name string) error {
 	case sheep.FieldNotes:
 		m.ResetNotes()
 		return nil
+	case sheep.FieldFlockID:
+		m.ResetFlockID()
+		return nil
+	case sheep.FieldBatchID:
+		m.ResetBatchID()
+		return nil
+	case sheep.FieldBreed:
+		m.ResetBreed()
+		return nil
+	case sheep.FieldBirthWeightGrams:
+		m.ResetBirthWeightGrams()
+		return nil
+	case sheep.FieldCurrentWeightGrams:
+		m.ResetCurrentWeightGrams()
+		return nil
 	case sheep.FieldCreatedAt:
 		m.ResetCreatedAt()
 		return nil
@@ -7172,7 +16830,7 @@ func (m *SheepMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SheepMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 10)
 	if m.photos != nil {
 		edges = append(edges, sheep.EdgePhotos)
 	}
@@ -7187,6 +16845,21 @@ func (m *SheepMutation) AddedEdges() []string {
 	}
 	if m.birth_lambs != nil {
 		edges = append(edges, sheep.EdgeBirthLambs)
+	}
+	if m.flock != nil {
+		edges = append(edges, sheep.EdgeFlock)
+	}
+	if m.batch != nil {
+		edges = append(edges, sheep.EdgeBatch)
+	}
+	if m.economic_transactions != nil {
+		edges = append(edges, sheep.EdgeEconomicTransactions)
+	}
+	if m.cost_allocations != nil {
+		edges = append(edges, sheep.EdgeCostAllocations)
+	}
+	if m.valuations != nil {
+		edges = append(edges, sheep.EdgeValuations)
 	}
 	return edges
 }
@@ -7225,13 +16898,39 @@ func (m *SheepMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case sheep.EdgeFlock:
+		if id := m.flock; id != nil {
+			return []ent.Value{*id}
+		}
+	case sheep.EdgeBatch:
+		if id := m.batch; id != nil {
+			return []ent.Value{*id}
+		}
+	case sheep.EdgeEconomicTransactions:
+		ids := make([]ent.Value, 0, len(m.economic_transactions))
+		for id := range m.economic_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case sheep.EdgeCostAllocations:
+		ids := make([]ent.Value, 0, len(m.cost_allocations))
+		for id := range m.cost_allocations {
+			ids = append(ids, id)
+		}
+		return ids
+	case sheep.EdgeValuations:
+		ids := make([]ent.Value, 0, len(m.valuations))
+		for id := range m.valuations {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SheepMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 10)
 	if m.removedphotos != nil {
 		edges = append(edges, sheep.EdgePhotos)
 	}
@@ -7246,6 +16945,15 @@ func (m *SheepMutation) RemovedEdges() []string {
 	}
 	if m.removedbirth_lambs != nil {
 		edges = append(edges, sheep.EdgeBirthLambs)
+	}
+	if m.removedeconomic_transactions != nil {
+		edges = append(edges, sheep.EdgeEconomicTransactions)
+	}
+	if m.removedcost_allocations != nil {
+		edges = append(edges, sheep.EdgeCostAllocations)
+	}
+	if m.removedvaluations != nil {
+		edges = append(edges, sheep.EdgeValuations)
 	}
 	return edges
 }
@@ -7284,13 +16992,31 @@ func (m *SheepMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case sheep.EdgeEconomicTransactions:
+		ids := make([]ent.Value, 0, len(m.removedeconomic_transactions))
+		for id := range m.removedeconomic_transactions {
+			ids = append(ids, id)
+		}
+		return ids
+	case sheep.EdgeCostAllocations:
+		ids := make([]ent.Value, 0, len(m.removedcost_allocations))
+		for id := range m.removedcost_allocations {
+			ids = append(ids, id)
+		}
+		return ids
+	case sheep.EdgeValuations:
+		ids := make([]ent.Value, 0, len(m.removedvaluations))
+		for id := range m.removedvaluations {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SheepMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 10)
 	if m.clearedphotos {
 		edges = append(edges, sheep.EdgePhotos)
 	}
@@ -7305,6 +17031,21 @@ func (m *SheepMutation) ClearedEdges() []string {
 	}
 	if m.clearedbirth_lambs {
 		edges = append(edges, sheep.EdgeBirthLambs)
+	}
+	if m.clearedflock {
+		edges = append(edges, sheep.EdgeFlock)
+	}
+	if m.clearedbatch {
+		edges = append(edges, sheep.EdgeBatch)
+	}
+	if m.clearedeconomic_transactions {
+		edges = append(edges, sheep.EdgeEconomicTransactions)
+	}
+	if m.clearedcost_allocations {
+		edges = append(edges, sheep.EdgeCostAllocations)
+	}
+	if m.clearedvaluations {
+		edges = append(edges, sheep.EdgeValuations)
 	}
 	return edges
 }
@@ -7323,6 +17064,16 @@ func (m *SheepMutation) EdgeCleared(name string) bool {
 		return m.clearedstatus_history
 	case sheep.EdgeBirthLambs:
 		return m.clearedbirth_lambs
+	case sheep.EdgeFlock:
+		return m.clearedflock
+	case sheep.EdgeBatch:
+		return m.clearedbatch
+	case sheep.EdgeEconomicTransactions:
+		return m.clearedeconomic_transactions
+	case sheep.EdgeCostAllocations:
+		return m.clearedcost_allocations
+	case sheep.EdgeValuations:
+		return m.clearedvaluations
 	}
 	return false
 }
@@ -7331,6 +17082,12 @@ func (m *SheepMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *SheepMutation) ClearEdge(name string) error {
 	switch name {
+	case sheep.EdgeFlock:
+		m.ClearFlock()
+		return nil
+	case sheep.EdgeBatch:
+		m.ClearBatch()
+		return nil
 	}
 	return fmt.Errorf("unknown Sheep unique edge %s", name)
 }
@@ -7353,6 +17110,21 @@ func (m *SheepMutation) ResetEdge(name string) error {
 		return nil
 	case sheep.EdgeBirthLambs:
 		m.ResetBirthLambs()
+		return nil
+	case sheep.EdgeFlock:
+		m.ResetFlock()
+		return nil
+	case sheep.EdgeBatch:
+		m.ResetBatch()
+		return nil
+	case sheep.EdgeEconomicTransactions:
+		m.ResetEconomicTransactions()
+		return nil
+	case sheep.EdgeCostAllocations:
+		m.ResetCostAllocations()
+		return nil
+	case sheep.EdgeValuations:
+		m.ResetValuations()
 		return nil
 	}
 	return fmt.Errorf("unknown Sheep edge %s", name)

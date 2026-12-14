@@ -28,6 +28,16 @@ const (
 	FieldStatus = "status"
 	// FieldNotes holds the string denoting the notes field in the database.
 	FieldNotes = "notes"
+	// FieldFlockID holds the string denoting the flock_id field in the database.
+	FieldFlockID = "flock_id"
+	// FieldBatchID holds the string denoting the batch_id field in the database.
+	FieldBatchID = "batch_id"
+	// FieldBreed holds the string denoting the breed field in the database.
+	FieldBreed = "breed"
+	// FieldBirthWeightGrams holds the string denoting the birth_weight_grams field in the database.
+	FieldBirthWeightGrams = "birth_weight_grams"
+	// FieldCurrentWeightGrams holds the string denoting the current_weight_grams field in the database.
+	FieldCurrentWeightGrams = "current_weight_grams"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -42,6 +52,16 @@ const (
 	EdgeStatusHistory = "status_history"
 	// EdgeBirthLambs holds the string denoting the birth_lambs edge name in mutations.
 	EdgeBirthLambs = "birth_lambs"
+	// EdgeFlock holds the string denoting the flock edge name in mutations.
+	EdgeFlock = "flock"
+	// EdgeBatch holds the string denoting the batch edge name in mutations.
+	EdgeBatch = "batch"
+	// EdgeEconomicTransactions holds the string denoting the economic_transactions edge name in mutations.
+	EdgeEconomicTransactions = "economic_transactions"
+	// EdgeCostAllocations holds the string denoting the cost_allocations edge name in mutations.
+	EdgeCostAllocations = "cost_allocations"
+	// EdgeValuations holds the string denoting the valuations edge name in mutations.
+	EdgeValuations = "valuations"
 	// Table holds the table name of the sheep in the database.
 	Table = "sheep"
 	// PhotosTable is the table that holds the photos relation/edge.
@@ -79,6 +99,41 @@ const (
 	BirthLambsInverseTable = "birth_lambs"
 	// BirthLambsColumn is the table column denoting the birth_lambs relation/edge.
 	BirthLambsColumn = "lamb_sheep_id"
+	// FlockTable is the table that holds the flock relation/edge.
+	FlockTable = "sheep"
+	// FlockInverseTable is the table name for the Flock entity.
+	// It exists in this package in order to avoid circular dependency with the "flock" package.
+	FlockInverseTable = "flocks"
+	// FlockColumn is the table column denoting the flock relation/edge.
+	FlockColumn = "flock_id"
+	// BatchTable is the table that holds the batch relation/edge.
+	BatchTable = "sheep"
+	// BatchInverseTable is the table name for the ProductionBatch entity.
+	// It exists in this package in order to avoid circular dependency with the "productionbatch" package.
+	BatchInverseTable = "production_batches"
+	// BatchColumn is the table column denoting the batch relation/edge.
+	BatchColumn = "batch_id"
+	// EconomicTransactionsTable is the table that holds the economic_transactions relation/edge.
+	EconomicTransactionsTable = "economic_transactions"
+	// EconomicTransactionsInverseTable is the table name for the EconomicTransaction entity.
+	// It exists in this package in order to avoid circular dependency with the "economictransaction" package.
+	EconomicTransactionsInverseTable = "economic_transactions"
+	// EconomicTransactionsColumn is the table column denoting the economic_transactions relation/edge.
+	EconomicTransactionsColumn = "sheep_id"
+	// CostAllocationsTable is the table that holds the cost_allocations relation/edge.
+	CostAllocationsTable = "cost_allocations"
+	// CostAllocationsInverseTable is the table name for the CostAllocation entity.
+	// It exists in this package in order to avoid circular dependency with the "costallocation" package.
+	CostAllocationsInverseTable = "cost_allocations"
+	// CostAllocationsColumn is the table column denoting the cost_allocations relation/edge.
+	CostAllocationsColumn = "sheep_id"
+	// ValuationsTable is the table that holds the valuations relation/edge.
+	ValuationsTable = "livestock_valuations"
+	// ValuationsInverseTable is the table name for the LivestockValuation entity.
+	// It exists in this package in order to avoid circular dependency with the "livestockvaluation" package.
+	ValuationsInverseTable = "livestock_valuations"
+	// ValuationsColumn is the table column denoting the valuations relation/edge.
+	ValuationsColumn = "sheep_id"
 )
 
 // Columns holds all SQL columns for sheep fields.
@@ -90,6 +145,11 @@ var Columns = []string{
 	FieldBirthDate,
 	FieldStatus,
 	FieldNotes,
+	FieldFlockID,
+	FieldBatchID,
+	FieldBreed,
+	FieldBirthWeightGrams,
+	FieldCurrentWeightGrams,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -111,6 +171,8 @@ var (
 	NameValidator func(string) error
 	// BirthDateValidator is a validator for the "birth_date" field. It is called by the builders before save.
 	BirthDateValidator func(string) error
+	// BreedValidator is a validator for the "breed" field. It is called by the builders before save.
+	BreedValidator func(string) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -211,6 +273,31 @@ func ByNotes(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNotes, opts...).ToFunc()
 }
 
+// ByFlockID orders the results by the flock_id field.
+func ByFlockID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFlockID, opts...).ToFunc()
+}
+
+// ByBatchID orders the results by the batch_id field.
+func ByBatchID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBatchID, opts...).ToFunc()
+}
+
+// ByBreed orders the results by the breed field.
+func ByBreed(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBreed, opts...).ToFunc()
+}
+
+// ByBirthWeightGrams orders the results by the birth_weight_grams field.
+func ByBirthWeightGrams(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBirthWeightGrams, opts...).ToFunc()
+}
+
+// ByCurrentWeightGrams orders the results by the current_weight_grams field.
+func ByCurrentWeightGrams(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCurrentWeightGrams, opts...).ToFunc()
+}
+
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
@@ -290,6 +377,62 @@ func ByBirthLambs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newBirthLambsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByFlockField orders the results by flock field.
+func ByFlockField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFlockStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByBatchField orders the results by batch field.
+func ByBatchField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBatchStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByEconomicTransactionsCount orders the results by economic_transactions count.
+func ByEconomicTransactionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEconomicTransactionsStep(), opts...)
+	}
+}
+
+// ByEconomicTransactions orders the results by economic_transactions terms.
+func ByEconomicTransactions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEconomicTransactionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCostAllocationsCount orders the results by cost_allocations count.
+func ByCostAllocationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCostAllocationsStep(), opts...)
+	}
+}
+
+// ByCostAllocations orders the results by cost_allocations terms.
+func ByCostAllocations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCostAllocationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByValuationsCount orders the results by valuations count.
+func ByValuationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newValuationsStep(), opts...)
+	}
+}
+
+// ByValuations orders the results by valuations terms.
+func ByValuations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newValuationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newPhotosStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -323,5 +466,40 @@ func newBirthLambsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(BirthLambsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, BirthLambsTable, BirthLambsColumn),
+	)
+}
+func newFlockStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(FlockInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, FlockTable, FlockColumn),
+	)
+}
+func newBatchStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BatchInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, BatchTable, BatchColumn),
+	)
+}
+func newEconomicTransactionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EconomicTransactionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EconomicTransactionsTable, EconomicTransactionsColumn),
+	)
+}
+func newCostAllocationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CostAllocationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CostAllocationsTable, CostAllocationsColumn),
+	)
+}
+func newValuationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ValuationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ValuationsTable, ValuationsColumn),
 	)
 }

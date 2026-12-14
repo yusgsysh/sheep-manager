@@ -76,6 +76,31 @@ func Notes(v string) predicate.Sheep {
 	return predicate.Sheep(sql.FieldEQ(FieldNotes, v))
 }
 
+// FlockID applies equality check predicate on the "flock_id" field. It's identical to FlockIDEQ.
+func FlockID(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldFlockID, v))
+}
+
+// BatchID applies equality check predicate on the "batch_id" field. It's identical to BatchIDEQ.
+func BatchID(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBatchID, v))
+}
+
+// Breed applies equality check predicate on the "breed" field. It's identical to BreedEQ.
+func Breed(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBreed, v))
+}
+
+// BirthWeightGrams applies equality check predicate on the "birth_weight_grams" field. It's identical to BirthWeightGramsEQ.
+func BirthWeightGrams(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBirthWeightGrams, v))
+}
+
+// CurrentWeightGrams applies equality check predicate on the "current_weight_grams" field. It's identical to CurrentWeightGramsEQ.
+func CurrentWeightGrams(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldCurrentWeightGrams, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Sheep {
 	return predicate.Sheep(sql.FieldEQ(FieldCreatedAt, v))
@@ -416,6 +441,241 @@ func NotesContainsFold(v string) predicate.Sheep {
 	return predicate.Sheep(sql.FieldContainsFold(FieldNotes, v))
 }
 
+// FlockIDEQ applies the EQ predicate on the "flock_id" field.
+func FlockIDEQ(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldFlockID, v))
+}
+
+// FlockIDNEQ applies the NEQ predicate on the "flock_id" field.
+func FlockIDNEQ(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNEQ(FieldFlockID, v))
+}
+
+// FlockIDIn applies the In predicate on the "flock_id" field.
+func FlockIDIn(vs ...uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldIn(FieldFlockID, vs...))
+}
+
+// FlockIDNotIn applies the NotIn predicate on the "flock_id" field.
+func FlockIDNotIn(vs ...uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotIn(FieldFlockID, vs...))
+}
+
+// FlockIDIsNil applies the IsNil predicate on the "flock_id" field.
+func FlockIDIsNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldIsNull(FieldFlockID))
+}
+
+// FlockIDNotNil applies the NotNil predicate on the "flock_id" field.
+func FlockIDNotNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotNull(FieldFlockID))
+}
+
+// BatchIDEQ applies the EQ predicate on the "batch_id" field.
+func BatchIDEQ(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBatchID, v))
+}
+
+// BatchIDNEQ applies the NEQ predicate on the "batch_id" field.
+func BatchIDNEQ(v uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNEQ(FieldBatchID, v))
+}
+
+// BatchIDIn applies the In predicate on the "batch_id" field.
+func BatchIDIn(vs ...uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldIn(FieldBatchID, vs...))
+}
+
+// BatchIDNotIn applies the NotIn predicate on the "batch_id" field.
+func BatchIDNotIn(vs ...uuid.UUID) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotIn(FieldBatchID, vs...))
+}
+
+// BatchIDIsNil applies the IsNil predicate on the "batch_id" field.
+func BatchIDIsNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldIsNull(FieldBatchID))
+}
+
+// BatchIDNotNil applies the NotNil predicate on the "batch_id" field.
+func BatchIDNotNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotNull(FieldBatchID))
+}
+
+// BreedEQ applies the EQ predicate on the "breed" field.
+func BreedEQ(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBreed, v))
+}
+
+// BreedNEQ applies the NEQ predicate on the "breed" field.
+func BreedNEQ(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNEQ(FieldBreed, v))
+}
+
+// BreedIn applies the In predicate on the "breed" field.
+func BreedIn(vs ...string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldIn(FieldBreed, vs...))
+}
+
+// BreedNotIn applies the NotIn predicate on the "breed" field.
+func BreedNotIn(vs ...string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotIn(FieldBreed, vs...))
+}
+
+// BreedGT applies the GT predicate on the "breed" field.
+func BreedGT(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGT(FieldBreed, v))
+}
+
+// BreedGTE applies the GTE predicate on the "breed" field.
+func BreedGTE(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGTE(FieldBreed, v))
+}
+
+// BreedLT applies the LT predicate on the "breed" field.
+func BreedLT(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLT(FieldBreed, v))
+}
+
+// BreedLTE applies the LTE predicate on the "breed" field.
+func BreedLTE(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLTE(FieldBreed, v))
+}
+
+// BreedContains applies the Contains predicate on the "breed" field.
+func BreedContains(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldContains(FieldBreed, v))
+}
+
+// BreedHasPrefix applies the HasPrefix predicate on the "breed" field.
+func BreedHasPrefix(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldHasPrefix(FieldBreed, v))
+}
+
+// BreedHasSuffix applies the HasSuffix predicate on the "breed" field.
+func BreedHasSuffix(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldHasSuffix(FieldBreed, v))
+}
+
+// BreedIsNil applies the IsNil predicate on the "breed" field.
+func BreedIsNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldIsNull(FieldBreed))
+}
+
+// BreedNotNil applies the NotNil predicate on the "breed" field.
+func BreedNotNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotNull(FieldBreed))
+}
+
+// BreedEqualFold applies the EqualFold predicate on the "breed" field.
+func BreedEqualFold(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEqualFold(FieldBreed, v))
+}
+
+// BreedContainsFold applies the ContainsFold predicate on the "breed" field.
+func BreedContainsFold(v string) predicate.Sheep {
+	return predicate.Sheep(sql.FieldContainsFold(FieldBreed, v))
+}
+
+// BirthWeightGramsEQ applies the EQ predicate on the "birth_weight_grams" field.
+func BirthWeightGramsEQ(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsNEQ applies the NEQ predicate on the "birth_weight_grams" field.
+func BirthWeightGramsNEQ(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNEQ(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsIn applies the In predicate on the "birth_weight_grams" field.
+func BirthWeightGramsIn(vs ...int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldIn(FieldBirthWeightGrams, vs...))
+}
+
+// BirthWeightGramsNotIn applies the NotIn predicate on the "birth_weight_grams" field.
+func BirthWeightGramsNotIn(vs ...int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotIn(FieldBirthWeightGrams, vs...))
+}
+
+// BirthWeightGramsGT applies the GT predicate on the "birth_weight_grams" field.
+func BirthWeightGramsGT(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGT(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsGTE applies the GTE predicate on the "birth_weight_grams" field.
+func BirthWeightGramsGTE(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGTE(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsLT applies the LT predicate on the "birth_weight_grams" field.
+func BirthWeightGramsLT(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLT(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsLTE applies the LTE predicate on the "birth_weight_grams" field.
+func BirthWeightGramsLTE(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLTE(FieldBirthWeightGrams, v))
+}
+
+// BirthWeightGramsIsNil applies the IsNil predicate on the "birth_weight_grams" field.
+func BirthWeightGramsIsNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldIsNull(FieldBirthWeightGrams))
+}
+
+// BirthWeightGramsNotNil applies the NotNil predicate on the "birth_weight_grams" field.
+func BirthWeightGramsNotNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotNull(FieldBirthWeightGrams))
+}
+
+// CurrentWeightGramsEQ applies the EQ predicate on the "current_weight_grams" field.
+func CurrentWeightGramsEQ(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldEQ(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsNEQ applies the NEQ predicate on the "current_weight_grams" field.
+func CurrentWeightGramsNEQ(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNEQ(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsIn applies the In predicate on the "current_weight_grams" field.
+func CurrentWeightGramsIn(vs ...int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldIn(FieldCurrentWeightGrams, vs...))
+}
+
+// CurrentWeightGramsNotIn applies the NotIn predicate on the "current_weight_grams" field.
+func CurrentWeightGramsNotIn(vs ...int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotIn(FieldCurrentWeightGrams, vs...))
+}
+
+// CurrentWeightGramsGT applies the GT predicate on the "current_weight_grams" field.
+func CurrentWeightGramsGT(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGT(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsGTE applies the GTE predicate on the "current_weight_grams" field.
+func CurrentWeightGramsGTE(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldGTE(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsLT applies the LT predicate on the "current_weight_grams" field.
+func CurrentWeightGramsLT(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLT(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsLTE applies the LTE predicate on the "current_weight_grams" field.
+func CurrentWeightGramsLTE(v int) predicate.Sheep {
+	return predicate.Sheep(sql.FieldLTE(FieldCurrentWeightGrams, v))
+}
+
+// CurrentWeightGramsIsNil applies the IsNil predicate on the "current_weight_grams" field.
+func CurrentWeightGramsIsNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldIsNull(FieldCurrentWeightGrams))
+}
+
+// CurrentWeightGramsNotNil applies the NotNil predicate on the "current_weight_grams" field.
+func CurrentWeightGramsNotNil() predicate.Sheep {
+	return predicate.Sheep(sql.FieldNotNull(FieldCurrentWeightGrams))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Sheep {
 	return predicate.Sheep(sql.FieldEQ(FieldCreatedAt, v))
@@ -603,6 +863,121 @@ func HasBirthLambs() predicate.Sheep {
 func HasBirthLambsWith(preds ...predicate.BirthLamb) predicate.Sheep {
 	return predicate.Sheep(func(s *sql.Selector) {
 		step := newBirthLambsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasFlock applies the HasEdge predicate on the "flock" edge.
+func HasFlock() predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, FlockTable, FlockColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasFlockWith applies the HasEdge predicate on the "flock" edge with a given conditions (other predicates).
+func HasFlockWith(preds ...predicate.Flock) predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := newFlockStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBatch applies the HasEdge predicate on the "batch" edge.
+func HasBatch() predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, BatchTable, BatchColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBatchWith applies the HasEdge predicate on the "batch" edge with a given conditions (other predicates).
+func HasBatchWith(preds ...predicate.ProductionBatch) predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := newBatchStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasEconomicTransactions applies the HasEdge predicate on the "economic_transactions" edge.
+func HasEconomicTransactions() predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, EconomicTransactionsTable, EconomicTransactionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEconomicTransactionsWith applies the HasEdge predicate on the "economic_transactions" edge with a given conditions (other predicates).
+func HasEconomicTransactionsWith(preds ...predicate.EconomicTransaction) predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := newEconomicTransactionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCostAllocations applies the HasEdge predicate on the "cost_allocations" edge.
+func HasCostAllocations() predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CostAllocationsTable, CostAllocationsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCostAllocationsWith applies the HasEdge predicate on the "cost_allocations" edge with a given conditions (other predicates).
+func HasCostAllocationsWith(preds ...predicate.CostAllocation) predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := newCostAllocationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasValuations applies the HasEdge predicate on the "valuations" edge.
+func HasValuations() predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ValuationsTable, ValuationsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasValuationsWith applies the HasEdge predicate on the "valuations" edge with a given conditions (other predicates).
+func HasValuationsWith(preds ...predicate.LivestockValuation) predicate.Sheep {
+	return predicate.Sheep(func(s *sql.Selector) {
+		step := newValuationsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

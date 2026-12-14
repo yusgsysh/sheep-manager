@@ -16,6 +16,7 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/yusgsysh/sheep-manager/backend/ent/accountingperiod"
 	"github.com/yusgsysh/sheep-manager/backend/ent/adminuser"
 	"github.com/yusgsysh/sheep-manager/backend/ent/appsetting"
 	"github.com/yusgsysh/sheep-manager/backend/ent/auditlog"
@@ -23,7 +24,14 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costcategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
+	"github.com/yusgsysh/sheep-manager/backend/ent/revenuecategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
@@ -35,6 +43,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AccountingPeriod is the client for interacting with the AccountingPeriod builders.
+	AccountingPeriod *AccountingPeriodClient
 	// AdminUser is the client for interacting with the AdminUser builders.
 	AdminUser *AdminUserClient
 	// AppSetting is the client for interacting with the AppSetting builders.
@@ -49,8 +59,22 @@ type Client struct {
 	BirthRecord *BirthRecordClient
 	// BreedingRecord is the client for interacting with the BreedingRecord builders.
 	BreedingRecord *BreedingRecordClient
+	// CostAllocation is the client for interacting with the CostAllocation builders.
+	CostAllocation *CostAllocationClient
+	// CostCategory is the client for interacting with the CostCategory builders.
+	CostCategory *CostCategoryClient
 	// DueDateHistory is the client for interacting with the DueDateHistory builders.
 	DueDateHistory *DueDateHistoryClient
+	// EconomicTransaction is the client for interacting with the EconomicTransaction builders.
+	EconomicTransaction *EconomicTransactionClient
+	// Flock is the client for interacting with the Flock builders.
+	Flock *FlockClient
+	// LivestockValuation is the client for interacting with the LivestockValuation builders.
+	LivestockValuation *LivestockValuationClient
+	// ProductionBatch is the client for interacting with the ProductionBatch builders.
+	ProductionBatch *ProductionBatchClient
+	// RevenueCategory is the client for interacting with the RevenueCategory builders.
+	RevenueCategory *RevenueCategoryClient
 	// Sheep is the client for interacting with the Sheep builders.
 	Sheep *SheepClient
 	// SheepCodeSequence is the client for interacting with the SheepCodeSequence builders.
@@ -70,6 +94,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AccountingPeriod = NewAccountingPeriodClient(c.config)
 	c.AdminUser = NewAdminUserClient(c.config)
 	c.AppSetting = NewAppSettingClient(c.config)
 	c.AuditLog = NewAuditLogClient(c.config)
@@ -77,7 +102,14 @@ func (c *Client) init() {
 	c.BirthLamb = NewBirthLambClient(c.config)
 	c.BirthRecord = NewBirthRecordClient(c.config)
 	c.BreedingRecord = NewBreedingRecordClient(c.config)
+	c.CostAllocation = NewCostAllocationClient(c.config)
+	c.CostCategory = NewCostCategoryClient(c.config)
 	c.DueDateHistory = NewDueDateHistoryClient(c.config)
+	c.EconomicTransaction = NewEconomicTransactionClient(c.config)
+	c.Flock = NewFlockClient(c.config)
+	c.LivestockValuation = NewLivestockValuationClient(c.config)
+	c.ProductionBatch = NewProductionBatchClient(c.config)
+	c.RevenueCategory = NewRevenueCategoryClient(c.config)
 	c.Sheep = NewSheepClient(c.config)
 	c.SheepCodeSequence = NewSheepCodeSequenceClient(c.config)
 	c.SheepPhoto = NewSheepPhotoClient(c.config)
@@ -172,20 +204,28 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:                ctx,
-		config:             cfg,
-		AdminUser:          NewAdminUserClient(cfg),
-		AppSetting:         NewAppSettingClient(cfg),
-		AuditLog:           NewAuditLogClient(cfg),
-		AuthSession:        NewAuthSessionClient(cfg),
-		BirthLamb:          NewBirthLambClient(cfg),
-		BirthRecord:        NewBirthRecordClient(cfg),
-		BreedingRecord:     NewBreedingRecordClient(cfg),
-		DueDateHistory:     NewDueDateHistoryClient(cfg),
-		Sheep:              NewSheepClient(cfg),
-		SheepCodeSequence:  NewSheepCodeSequenceClient(cfg),
-		SheepPhoto:         NewSheepPhotoClient(cfg),
-		SheepStatusHistory: NewSheepStatusHistoryClient(cfg),
+		ctx:                 ctx,
+		config:              cfg,
+		AccountingPeriod:    NewAccountingPeriodClient(cfg),
+		AdminUser:           NewAdminUserClient(cfg),
+		AppSetting:          NewAppSettingClient(cfg),
+		AuditLog:            NewAuditLogClient(cfg),
+		AuthSession:         NewAuthSessionClient(cfg),
+		BirthLamb:           NewBirthLambClient(cfg),
+		BirthRecord:         NewBirthRecordClient(cfg),
+		BreedingRecord:      NewBreedingRecordClient(cfg),
+		CostAllocation:      NewCostAllocationClient(cfg),
+		CostCategory:        NewCostCategoryClient(cfg),
+		DueDateHistory:      NewDueDateHistoryClient(cfg),
+		EconomicTransaction: NewEconomicTransactionClient(cfg),
+		Flock:               NewFlockClient(cfg),
+		LivestockValuation:  NewLivestockValuationClient(cfg),
+		ProductionBatch:     NewProductionBatchClient(cfg),
+		RevenueCategory:     NewRevenueCategoryClient(cfg),
+		Sheep:               NewSheepClient(cfg),
+		SheepCodeSequence:   NewSheepCodeSequenceClient(cfg),
+		SheepPhoto:          NewSheepPhotoClient(cfg),
+		SheepStatusHistory:  NewSheepStatusHistoryClient(cfg),
 	}, nil
 }
 
@@ -203,27 +243,35 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:                ctx,
-		config:             cfg,
-		AdminUser:          NewAdminUserClient(cfg),
-		AppSetting:         NewAppSettingClient(cfg),
-		AuditLog:           NewAuditLogClient(cfg),
-		AuthSession:        NewAuthSessionClient(cfg),
-		BirthLamb:          NewBirthLambClient(cfg),
-		BirthRecord:        NewBirthRecordClient(cfg),
-		BreedingRecord:     NewBreedingRecordClient(cfg),
-		DueDateHistory:     NewDueDateHistoryClient(cfg),
-		Sheep:              NewSheepClient(cfg),
-		SheepCodeSequence:  NewSheepCodeSequenceClient(cfg),
-		SheepPhoto:         NewSheepPhotoClient(cfg),
-		SheepStatusHistory: NewSheepStatusHistoryClient(cfg),
+		ctx:                 ctx,
+		config:              cfg,
+		AccountingPeriod:    NewAccountingPeriodClient(cfg),
+		AdminUser:           NewAdminUserClient(cfg),
+		AppSetting:          NewAppSettingClient(cfg),
+		AuditLog:            NewAuditLogClient(cfg),
+		AuthSession:         NewAuthSessionClient(cfg),
+		BirthLamb:           NewBirthLambClient(cfg),
+		BirthRecord:         NewBirthRecordClient(cfg),
+		BreedingRecord:      NewBreedingRecordClient(cfg),
+		CostAllocation:      NewCostAllocationClient(cfg),
+		CostCategory:        NewCostCategoryClient(cfg),
+		DueDateHistory:      NewDueDateHistoryClient(cfg),
+		EconomicTransaction: NewEconomicTransactionClient(cfg),
+		Flock:               NewFlockClient(cfg),
+		LivestockValuation:  NewLivestockValuationClient(cfg),
+		ProductionBatch:     NewProductionBatchClient(cfg),
+		RevenueCategory:     NewRevenueCategoryClient(cfg),
+		Sheep:               NewSheepClient(cfg),
+		SheepCodeSequence:   NewSheepCodeSequenceClient(cfg),
+		SheepPhoto:          NewSheepPhotoClient(cfg),
+		SheepStatusHistory:  NewSheepStatusHistoryClient(cfg),
 	}, nil
 }
 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		AdminUser.
+//		AccountingPeriod.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -246,9 +294,11 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession, c.BirthLamb,
-		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep,
-		c.SheepCodeSequence, c.SheepPhoto, c.SheepStatusHistory,
+		c.AccountingPeriod, c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession,
+		c.BirthLamb, c.BirthRecord, c.BreedingRecord, c.CostAllocation, c.CostCategory,
+		c.DueDateHistory, c.EconomicTransaction, c.Flock, c.LivestockValuation,
+		c.ProductionBatch, c.RevenueCategory, c.Sheep, c.SheepCodeSequence,
+		c.SheepPhoto, c.SheepStatusHistory,
 	} {
 		n.Use(hooks...)
 	}
@@ -258,9 +308,11 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession, c.BirthLamb,
-		c.BirthRecord, c.BreedingRecord, c.DueDateHistory, c.Sheep,
-		c.SheepCodeSequence, c.SheepPhoto, c.SheepStatusHistory,
+		c.AccountingPeriod, c.AdminUser, c.AppSetting, c.AuditLog, c.AuthSession,
+		c.BirthLamb, c.BirthRecord, c.BreedingRecord, c.CostAllocation, c.CostCategory,
+		c.DueDateHistory, c.EconomicTransaction, c.Flock, c.LivestockValuation,
+		c.ProductionBatch, c.RevenueCategory, c.Sheep, c.SheepCodeSequence,
+		c.SheepPhoto, c.SheepStatusHistory,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -269,6 +321,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AccountingPeriodMutation:
+		return c.AccountingPeriod.mutate(ctx, m)
 	case *AdminUserMutation:
 		return c.AdminUser.mutate(ctx, m)
 	case *AppSettingMutation:
@@ -283,8 +337,22 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.BirthRecord.mutate(ctx, m)
 	case *BreedingRecordMutation:
 		return c.BreedingRecord.mutate(ctx, m)
+	case *CostAllocationMutation:
+		return c.CostAllocation.mutate(ctx, m)
+	case *CostCategoryMutation:
+		return c.CostCategory.mutate(ctx, m)
 	case *DueDateHistoryMutation:
 		return c.DueDateHistory.mutate(ctx, m)
+	case *EconomicTransactionMutation:
+		return c.EconomicTransaction.mutate(ctx, m)
+	case *FlockMutation:
+		return c.Flock.mutate(ctx, m)
+	case *LivestockValuationMutation:
+		return c.LivestockValuation.mutate(ctx, m)
+	case *ProductionBatchMutation:
+		return c.ProductionBatch.mutate(ctx, m)
+	case *RevenueCategoryMutation:
+		return c.RevenueCategory.mutate(ctx, m)
 	case *SheepMutation:
 		return c.Sheep.mutate(ctx, m)
 	case *SheepCodeSequenceMutation:
@@ -295,6 +363,139 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SheepStatusHistory.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AccountingPeriodClient is a client for the AccountingPeriod schema.
+type AccountingPeriodClient struct {
+	config
+}
+
+// NewAccountingPeriodClient returns a client for the AccountingPeriod from the given config.
+func NewAccountingPeriodClient(c config) *AccountingPeriodClient {
+	return &AccountingPeriodClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `accountingperiod.Hooks(f(g(h())))`.
+func (c *AccountingPeriodClient) Use(hooks ...Hook) {
+	c.hooks.AccountingPeriod = append(c.hooks.AccountingPeriod, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `accountingperiod.Intercept(f(g(h())))`.
+func (c *AccountingPeriodClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AccountingPeriod = append(c.inters.AccountingPeriod, interceptors...)
+}
+
+// Create returns a builder for creating a AccountingPeriod entity.
+func (c *AccountingPeriodClient) Create() *AccountingPeriodCreate {
+	mutation := newAccountingPeriodMutation(c.config, OpCreate)
+	return &AccountingPeriodCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AccountingPeriod entities.
+func (c *AccountingPeriodClient) CreateBulk(builders ...*AccountingPeriodCreate) *AccountingPeriodCreateBulk {
+	return &AccountingPeriodCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AccountingPeriodClient) MapCreateBulk(slice any, setFunc func(*AccountingPeriodCreate, int)) *AccountingPeriodCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AccountingPeriodCreateBulk{err: fmt.Errorf("calling to AccountingPeriodClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AccountingPeriodCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AccountingPeriodCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AccountingPeriod.
+func (c *AccountingPeriodClient) Update() *AccountingPeriodUpdate {
+	mutation := newAccountingPeriodMutation(c.config, OpUpdate)
+	return &AccountingPeriodUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AccountingPeriodClient) UpdateOne(_m *AccountingPeriod) *AccountingPeriodUpdateOne {
+	mutation := newAccountingPeriodMutation(c.config, OpUpdateOne, withAccountingPeriod(_m))
+	return &AccountingPeriodUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AccountingPeriodClient) UpdateOneID(id uuid.UUID) *AccountingPeriodUpdateOne {
+	mutation := newAccountingPeriodMutation(c.config, OpUpdateOne, withAccountingPeriodID(id))
+	return &AccountingPeriodUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AccountingPeriod.
+func (c *AccountingPeriodClient) Delete() *AccountingPeriodDelete {
+	mutation := newAccountingPeriodMutation(c.config, OpDelete)
+	return &AccountingPeriodDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AccountingPeriodClient) DeleteOne(_m *AccountingPeriod) *AccountingPeriodDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AccountingPeriodClient) DeleteOneID(id uuid.UUID) *AccountingPeriodDeleteOne {
+	builder := c.Delete().Where(accountingperiod.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AccountingPeriodDeleteOne{builder}
+}
+
+// Query returns a query builder for AccountingPeriod.
+func (c *AccountingPeriodClient) Query() *AccountingPeriodQuery {
+	return &AccountingPeriodQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAccountingPeriod},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AccountingPeriod entity by its id.
+func (c *AccountingPeriodClient) Get(ctx context.Context, id uuid.UUID) (*AccountingPeriod, error) {
+	return c.Query().Where(accountingperiod.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AccountingPeriodClient) GetX(ctx context.Context, id uuid.UUID) *AccountingPeriod {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AccountingPeriodClient) Hooks() []Hook {
+	return c.hooks.AccountingPeriod
+}
+
+// Interceptors returns the client interceptors.
+func (c *AccountingPeriodClient) Interceptors() []Interceptor {
+	return c.inters.AccountingPeriod
+}
+
+func (c *AccountingPeriodClient) mutate(ctx context.Context, m *AccountingPeriodMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AccountingPeriodCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AccountingPeriodUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AccountingPeriodUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AccountingPeriodDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AccountingPeriod mutation op: %q", m.Op())
 	}
 }
 
@@ -1421,6 +1622,352 @@ func (c *BreedingRecordClient) mutate(ctx context.Context, m *BreedingRecordMuta
 	}
 }
 
+// CostAllocationClient is a client for the CostAllocation schema.
+type CostAllocationClient struct {
+	config
+}
+
+// NewCostAllocationClient returns a client for the CostAllocation from the given config.
+func NewCostAllocationClient(c config) *CostAllocationClient {
+	return &CostAllocationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `costallocation.Hooks(f(g(h())))`.
+func (c *CostAllocationClient) Use(hooks ...Hook) {
+	c.hooks.CostAllocation = append(c.hooks.CostAllocation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `costallocation.Intercept(f(g(h())))`.
+func (c *CostAllocationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CostAllocation = append(c.inters.CostAllocation, interceptors...)
+}
+
+// Create returns a builder for creating a CostAllocation entity.
+func (c *CostAllocationClient) Create() *CostAllocationCreate {
+	mutation := newCostAllocationMutation(c.config, OpCreate)
+	return &CostAllocationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CostAllocation entities.
+func (c *CostAllocationClient) CreateBulk(builders ...*CostAllocationCreate) *CostAllocationCreateBulk {
+	return &CostAllocationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CostAllocationClient) MapCreateBulk(slice any, setFunc func(*CostAllocationCreate, int)) *CostAllocationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CostAllocationCreateBulk{err: fmt.Errorf("calling to CostAllocationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CostAllocationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CostAllocationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CostAllocation.
+func (c *CostAllocationClient) Update() *CostAllocationUpdate {
+	mutation := newCostAllocationMutation(c.config, OpUpdate)
+	return &CostAllocationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CostAllocationClient) UpdateOne(_m *CostAllocation) *CostAllocationUpdateOne {
+	mutation := newCostAllocationMutation(c.config, OpUpdateOne, withCostAllocation(_m))
+	return &CostAllocationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CostAllocationClient) UpdateOneID(id uuid.UUID) *CostAllocationUpdateOne {
+	mutation := newCostAllocationMutation(c.config, OpUpdateOne, withCostAllocationID(id))
+	return &CostAllocationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CostAllocation.
+func (c *CostAllocationClient) Delete() *CostAllocationDelete {
+	mutation := newCostAllocationMutation(c.config, OpDelete)
+	return &CostAllocationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CostAllocationClient) DeleteOne(_m *CostAllocation) *CostAllocationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CostAllocationClient) DeleteOneID(id uuid.UUID) *CostAllocationDeleteOne {
+	builder := c.Delete().Where(costallocation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CostAllocationDeleteOne{builder}
+}
+
+// Query returns a query builder for CostAllocation.
+func (c *CostAllocationClient) Query() *CostAllocationQuery {
+	return &CostAllocationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCostAllocation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CostAllocation entity by its id.
+func (c *CostAllocationClient) Get(ctx context.Context, id uuid.UUID) (*CostAllocation, error) {
+	return c.Query().Where(costallocation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CostAllocationClient) GetX(ctx context.Context, id uuid.UUID) *CostAllocation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTransaction queries the transaction edge of a CostAllocation.
+func (c *CostAllocationClient) QueryTransaction(_m *CostAllocation) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(costallocation.Table, costallocation.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, costallocation.TransactionTable, costallocation.TransactionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySheep queries the sheep edge of a CostAllocation.
+func (c *CostAllocationClient) QuerySheep(_m *CostAllocation) *SheepQuery {
+	query := (&SheepClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(costallocation.Table, costallocation.FieldID, id),
+			sqlgraph.To(sheep.Table, sheep.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, costallocation.SheepTable, costallocation.SheepColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFlock queries the flock edge of a CostAllocation.
+func (c *CostAllocationClient) QueryFlock(_m *CostAllocation) *FlockQuery {
+	query := (&FlockClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(costallocation.Table, costallocation.FieldID, id),
+			sqlgraph.To(flock.Table, flock.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, costallocation.FlockTable, costallocation.FlockColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBatch queries the batch edge of a CostAllocation.
+func (c *CostAllocationClient) QueryBatch(_m *CostAllocation) *ProductionBatchQuery {
+	query := (&ProductionBatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(costallocation.Table, costallocation.FieldID, id),
+			sqlgraph.To(productionbatch.Table, productionbatch.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, costallocation.BatchTable, costallocation.BatchColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CostAllocationClient) Hooks() []Hook {
+	return c.hooks.CostAllocation
+}
+
+// Interceptors returns the client interceptors.
+func (c *CostAllocationClient) Interceptors() []Interceptor {
+	return c.inters.CostAllocation
+}
+
+func (c *CostAllocationClient) mutate(ctx context.Context, m *CostAllocationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CostAllocationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CostAllocationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CostAllocationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CostAllocationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CostAllocation mutation op: %q", m.Op())
+	}
+}
+
+// CostCategoryClient is a client for the CostCategory schema.
+type CostCategoryClient struct {
+	config
+}
+
+// NewCostCategoryClient returns a client for the CostCategory from the given config.
+func NewCostCategoryClient(c config) *CostCategoryClient {
+	return &CostCategoryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `costcategory.Hooks(f(g(h())))`.
+func (c *CostCategoryClient) Use(hooks ...Hook) {
+	c.hooks.CostCategory = append(c.hooks.CostCategory, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `costcategory.Intercept(f(g(h())))`.
+func (c *CostCategoryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CostCategory = append(c.inters.CostCategory, interceptors...)
+}
+
+// Create returns a builder for creating a CostCategory entity.
+func (c *CostCategoryClient) Create() *CostCategoryCreate {
+	mutation := newCostCategoryMutation(c.config, OpCreate)
+	return &CostCategoryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CostCategory entities.
+func (c *CostCategoryClient) CreateBulk(builders ...*CostCategoryCreate) *CostCategoryCreateBulk {
+	return &CostCategoryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CostCategoryClient) MapCreateBulk(slice any, setFunc func(*CostCategoryCreate, int)) *CostCategoryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CostCategoryCreateBulk{err: fmt.Errorf("calling to CostCategoryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CostCategoryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CostCategoryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CostCategory.
+func (c *CostCategoryClient) Update() *CostCategoryUpdate {
+	mutation := newCostCategoryMutation(c.config, OpUpdate)
+	return &CostCategoryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CostCategoryClient) UpdateOne(_m *CostCategory) *CostCategoryUpdateOne {
+	mutation := newCostCategoryMutation(c.config, OpUpdateOne, withCostCategory(_m))
+	return &CostCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CostCategoryClient) UpdateOneID(id uuid.UUID) *CostCategoryUpdateOne {
+	mutation := newCostCategoryMutation(c.config, OpUpdateOne, withCostCategoryID(id))
+	return &CostCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CostCategory.
+func (c *CostCategoryClient) Delete() *CostCategoryDelete {
+	mutation := newCostCategoryMutation(c.config, OpDelete)
+	return &CostCategoryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CostCategoryClient) DeleteOne(_m *CostCategory) *CostCategoryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CostCategoryClient) DeleteOneID(id uuid.UUID) *CostCategoryDeleteOne {
+	builder := c.Delete().Where(costcategory.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CostCategoryDeleteOne{builder}
+}
+
+// Query returns a query builder for CostCategory.
+func (c *CostCategoryClient) Query() *CostCategoryQuery {
+	return &CostCategoryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCostCategory},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CostCategory entity by its id.
+func (c *CostCategoryClient) Get(ctx context.Context, id uuid.UUID) (*CostCategory, error) {
+	return c.Query().Where(costcategory.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CostCategoryClient) GetX(ctx context.Context, id uuid.UUID) *CostCategory {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryExpenseTransactions queries the expense_transactions edge of a CostCategory.
+func (c *CostCategoryClient) QueryExpenseTransactions(_m *CostCategory) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(costcategory.Table, costcategory.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, costcategory.ExpenseTransactionsTable, costcategory.ExpenseTransactionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CostCategoryClient) Hooks() []Hook {
+	return c.hooks.CostCategory
+}
+
+// Interceptors returns the client interceptors.
+func (c *CostCategoryClient) Interceptors() []Interceptor {
+	return c.inters.CostCategory
+}
+
+func (c *CostCategoryClient) mutate(ctx context.Context, m *CostCategoryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CostCategoryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CostCategoryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CostCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CostCategoryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CostCategory mutation op: %q", m.Op())
+	}
+}
+
 // DueDateHistoryClient is a client for the DueDateHistory schema.
 type DueDateHistoryClient struct {
 	config
@@ -1567,6 +2114,927 @@ func (c *DueDateHistoryClient) mutate(ctx context.Context, m *DueDateHistoryMuta
 		return (&DueDateHistoryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DueDateHistory mutation op: %q", m.Op())
+	}
+}
+
+// EconomicTransactionClient is a client for the EconomicTransaction schema.
+type EconomicTransactionClient struct {
+	config
+}
+
+// NewEconomicTransactionClient returns a client for the EconomicTransaction from the given config.
+func NewEconomicTransactionClient(c config) *EconomicTransactionClient {
+	return &EconomicTransactionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `economictransaction.Hooks(f(g(h())))`.
+func (c *EconomicTransactionClient) Use(hooks ...Hook) {
+	c.hooks.EconomicTransaction = append(c.hooks.EconomicTransaction, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `economictransaction.Intercept(f(g(h())))`.
+func (c *EconomicTransactionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EconomicTransaction = append(c.inters.EconomicTransaction, interceptors...)
+}
+
+// Create returns a builder for creating a EconomicTransaction entity.
+func (c *EconomicTransactionClient) Create() *EconomicTransactionCreate {
+	mutation := newEconomicTransactionMutation(c.config, OpCreate)
+	return &EconomicTransactionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EconomicTransaction entities.
+func (c *EconomicTransactionClient) CreateBulk(builders ...*EconomicTransactionCreate) *EconomicTransactionCreateBulk {
+	return &EconomicTransactionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EconomicTransactionClient) MapCreateBulk(slice any, setFunc func(*EconomicTransactionCreate, int)) *EconomicTransactionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EconomicTransactionCreateBulk{err: fmt.Errorf("calling to EconomicTransactionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EconomicTransactionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EconomicTransactionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EconomicTransaction.
+func (c *EconomicTransactionClient) Update() *EconomicTransactionUpdate {
+	mutation := newEconomicTransactionMutation(c.config, OpUpdate)
+	return &EconomicTransactionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EconomicTransactionClient) UpdateOne(_m *EconomicTransaction) *EconomicTransactionUpdateOne {
+	mutation := newEconomicTransactionMutation(c.config, OpUpdateOne, withEconomicTransaction(_m))
+	return &EconomicTransactionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EconomicTransactionClient) UpdateOneID(id uuid.UUID) *EconomicTransactionUpdateOne {
+	mutation := newEconomicTransactionMutation(c.config, OpUpdateOne, withEconomicTransactionID(id))
+	return &EconomicTransactionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EconomicTransaction.
+func (c *EconomicTransactionClient) Delete() *EconomicTransactionDelete {
+	mutation := newEconomicTransactionMutation(c.config, OpDelete)
+	return &EconomicTransactionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EconomicTransactionClient) DeleteOne(_m *EconomicTransaction) *EconomicTransactionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EconomicTransactionClient) DeleteOneID(id uuid.UUID) *EconomicTransactionDeleteOne {
+	builder := c.Delete().Where(economictransaction.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EconomicTransactionDeleteOne{builder}
+}
+
+// Query returns a query builder for EconomicTransaction.
+func (c *EconomicTransactionClient) Query() *EconomicTransactionQuery {
+	return &EconomicTransactionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEconomicTransaction},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EconomicTransaction entity by its id.
+func (c *EconomicTransactionClient) Get(ctx context.Context, id uuid.UUID) (*EconomicTransaction, error) {
+	return c.Query().Where(economictransaction.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EconomicTransactionClient) GetX(ctx context.Context, id uuid.UUID) *EconomicTransaction {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryCostCategory queries the cost_category edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryCostCategory(_m *EconomicTransaction) *CostCategoryQuery {
+	query := (&CostCategoryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(costcategory.Table, costcategory.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, economictransaction.CostCategoryTable, economictransaction.CostCategoryColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRevenueCategory queries the revenue_category edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryRevenueCategory(_m *EconomicTransaction) *RevenueCategoryQuery {
+	query := (&RevenueCategoryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(revenuecategory.Table, revenuecategory.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, economictransaction.RevenueCategoryTable, economictransaction.RevenueCategoryColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySheep queries the sheep edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QuerySheep(_m *EconomicTransaction) *SheepQuery {
+	query := (&SheepClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(sheep.Table, sheep.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, economictransaction.SheepTable, economictransaction.SheepColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFlock queries the flock edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryFlock(_m *EconomicTransaction) *FlockQuery {
+	query := (&FlockClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(flock.Table, flock.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, economictransaction.FlockTable, economictransaction.FlockColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBatch queries the batch edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryBatch(_m *EconomicTransaction) *ProductionBatchQuery {
+	query := (&ProductionBatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(productionbatch.Table, productionbatch.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, economictransaction.BatchTable, economictransaction.BatchColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAllocations queries the allocations edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryAllocations(_m *EconomicTransaction) *CostAllocationQuery {
+	query := (&CostAllocationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(costallocation.Table, costallocation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, economictransaction.AllocationsTable, economictransaction.AllocationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryValuations queries the valuations edge of a EconomicTransaction.
+func (c *EconomicTransactionClient) QueryValuations(_m *EconomicTransaction) *LivestockValuationQuery {
+	query := (&LivestockValuationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(economictransaction.Table, economictransaction.FieldID, id),
+			sqlgraph.To(livestockvaluation.Table, livestockvaluation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, economictransaction.ValuationsTable, economictransaction.ValuationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EconomicTransactionClient) Hooks() []Hook {
+	return c.hooks.EconomicTransaction
+}
+
+// Interceptors returns the client interceptors.
+func (c *EconomicTransactionClient) Interceptors() []Interceptor {
+	return c.inters.EconomicTransaction
+}
+
+func (c *EconomicTransactionClient) mutate(ctx context.Context, m *EconomicTransactionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EconomicTransactionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EconomicTransactionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EconomicTransactionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EconomicTransactionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EconomicTransaction mutation op: %q", m.Op())
+	}
+}
+
+// FlockClient is a client for the Flock schema.
+type FlockClient struct {
+	config
+}
+
+// NewFlockClient returns a client for the Flock from the given config.
+func NewFlockClient(c config) *FlockClient {
+	return &FlockClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `flock.Hooks(f(g(h())))`.
+func (c *FlockClient) Use(hooks ...Hook) {
+	c.hooks.Flock = append(c.hooks.Flock, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `flock.Intercept(f(g(h())))`.
+func (c *FlockClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Flock = append(c.inters.Flock, interceptors...)
+}
+
+// Create returns a builder for creating a Flock entity.
+func (c *FlockClient) Create() *FlockCreate {
+	mutation := newFlockMutation(c.config, OpCreate)
+	return &FlockCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Flock entities.
+func (c *FlockClient) CreateBulk(builders ...*FlockCreate) *FlockCreateBulk {
+	return &FlockCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FlockClient) MapCreateBulk(slice any, setFunc func(*FlockCreate, int)) *FlockCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FlockCreateBulk{err: fmt.Errorf("calling to FlockClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FlockCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FlockCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Flock.
+func (c *FlockClient) Update() *FlockUpdate {
+	mutation := newFlockMutation(c.config, OpUpdate)
+	return &FlockUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FlockClient) UpdateOne(_m *Flock) *FlockUpdateOne {
+	mutation := newFlockMutation(c.config, OpUpdateOne, withFlock(_m))
+	return &FlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FlockClient) UpdateOneID(id uuid.UUID) *FlockUpdateOne {
+	mutation := newFlockMutation(c.config, OpUpdateOne, withFlockID(id))
+	return &FlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Flock.
+func (c *FlockClient) Delete() *FlockDelete {
+	mutation := newFlockMutation(c.config, OpDelete)
+	return &FlockDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FlockClient) DeleteOne(_m *Flock) *FlockDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FlockClient) DeleteOneID(id uuid.UUID) *FlockDeleteOne {
+	builder := c.Delete().Where(flock.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FlockDeleteOne{builder}
+}
+
+// Query returns a query builder for Flock.
+func (c *FlockClient) Query() *FlockQuery {
+	return &FlockQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFlock},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Flock entity by its id.
+func (c *FlockClient) Get(ctx context.Context, id uuid.UUID) (*Flock, error) {
+	return c.Query().Where(flock.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FlockClient) GetX(ctx context.Context, id uuid.UUID) *Flock {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySheep queries the sheep edge of a Flock.
+func (c *FlockClient) QuerySheep(_m *Flock) *SheepQuery {
+	query := (&SheepClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(flock.Table, flock.FieldID, id),
+			sqlgraph.To(sheep.Table, sheep.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, flock.SheepTable, flock.SheepColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTransactions queries the transactions edge of a Flock.
+func (c *FlockClient) QueryTransactions(_m *Flock) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(flock.Table, flock.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, flock.TransactionsTable, flock.TransactionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAllocations queries the allocations edge of a Flock.
+func (c *FlockClient) QueryAllocations(_m *Flock) *CostAllocationQuery {
+	query := (&CostAllocationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(flock.Table, flock.FieldID, id),
+			sqlgraph.To(costallocation.Table, costallocation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, flock.AllocationsTable, flock.AllocationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FlockClient) Hooks() []Hook {
+	return c.hooks.Flock
+}
+
+// Interceptors returns the client interceptors.
+func (c *FlockClient) Interceptors() []Interceptor {
+	return c.inters.Flock
+}
+
+func (c *FlockClient) mutate(ctx context.Context, m *FlockMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FlockCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FlockUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FlockDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Flock mutation op: %q", m.Op())
+	}
+}
+
+// LivestockValuationClient is a client for the LivestockValuation schema.
+type LivestockValuationClient struct {
+	config
+}
+
+// NewLivestockValuationClient returns a client for the LivestockValuation from the given config.
+func NewLivestockValuationClient(c config) *LivestockValuationClient {
+	return &LivestockValuationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `livestockvaluation.Hooks(f(g(h())))`.
+func (c *LivestockValuationClient) Use(hooks ...Hook) {
+	c.hooks.LivestockValuation = append(c.hooks.LivestockValuation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `livestockvaluation.Intercept(f(g(h())))`.
+func (c *LivestockValuationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LivestockValuation = append(c.inters.LivestockValuation, interceptors...)
+}
+
+// Create returns a builder for creating a LivestockValuation entity.
+func (c *LivestockValuationClient) Create() *LivestockValuationCreate {
+	mutation := newLivestockValuationMutation(c.config, OpCreate)
+	return &LivestockValuationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LivestockValuation entities.
+func (c *LivestockValuationClient) CreateBulk(builders ...*LivestockValuationCreate) *LivestockValuationCreateBulk {
+	return &LivestockValuationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LivestockValuationClient) MapCreateBulk(slice any, setFunc func(*LivestockValuationCreate, int)) *LivestockValuationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LivestockValuationCreateBulk{err: fmt.Errorf("calling to LivestockValuationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LivestockValuationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LivestockValuationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LivestockValuation.
+func (c *LivestockValuationClient) Update() *LivestockValuationUpdate {
+	mutation := newLivestockValuationMutation(c.config, OpUpdate)
+	return &LivestockValuationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LivestockValuationClient) UpdateOne(_m *LivestockValuation) *LivestockValuationUpdateOne {
+	mutation := newLivestockValuationMutation(c.config, OpUpdateOne, withLivestockValuation(_m))
+	return &LivestockValuationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LivestockValuationClient) UpdateOneID(id uuid.UUID) *LivestockValuationUpdateOne {
+	mutation := newLivestockValuationMutation(c.config, OpUpdateOne, withLivestockValuationID(id))
+	return &LivestockValuationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LivestockValuation.
+func (c *LivestockValuationClient) Delete() *LivestockValuationDelete {
+	mutation := newLivestockValuationMutation(c.config, OpDelete)
+	return &LivestockValuationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LivestockValuationClient) DeleteOne(_m *LivestockValuation) *LivestockValuationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LivestockValuationClient) DeleteOneID(id uuid.UUID) *LivestockValuationDeleteOne {
+	builder := c.Delete().Where(livestockvaluation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LivestockValuationDeleteOne{builder}
+}
+
+// Query returns a query builder for LivestockValuation.
+func (c *LivestockValuationClient) Query() *LivestockValuationQuery {
+	return &LivestockValuationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLivestockValuation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LivestockValuation entity by its id.
+func (c *LivestockValuationClient) Get(ctx context.Context, id uuid.UUID) (*LivestockValuation, error) {
+	return c.Query().Where(livestockvaluation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LivestockValuationClient) GetX(ctx context.Context, id uuid.UUID) *LivestockValuation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySheep queries the sheep edge of a LivestockValuation.
+func (c *LivestockValuationClient) QuerySheep(_m *LivestockValuation) *SheepQuery {
+	query := (&SheepClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(livestockvaluation.Table, livestockvaluation.FieldID, id),
+			sqlgraph.To(sheep.Table, sheep.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, livestockvaluation.SheepTable, livestockvaluation.SheepColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTransaction queries the transaction edge of a LivestockValuation.
+func (c *LivestockValuationClient) QueryTransaction(_m *LivestockValuation) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(livestockvaluation.Table, livestockvaluation.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, livestockvaluation.TransactionTable, livestockvaluation.TransactionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LivestockValuationClient) Hooks() []Hook {
+	return c.hooks.LivestockValuation
+}
+
+// Interceptors returns the client interceptors.
+func (c *LivestockValuationClient) Interceptors() []Interceptor {
+	return c.inters.LivestockValuation
+}
+
+func (c *LivestockValuationClient) mutate(ctx context.Context, m *LivestockValuationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LivestockValuationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LivestockValuationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LivestockValuationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LivestockValuationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LivestockValuation mutation op: %q", m.Op())
+	}
+}
+
+// ProductionBatchClient is a client for the ProductionBatch schema.
+type ProductionBatchClient struct {
+	config
+}
+
+// NewProductionBatchClient returns a client for the ProductionBatch from the given config.
+func NewProductionBatchClient(c config) *ProductionBatchClient {
+	return &ProductionBatchClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `productionbatch.Hooks(f(g(h())))`.
+func (c *ProductionBatchClient) Use(hooks ...Hook) {
+	c.hooks.ProductionBatch = append(c.hooks.ProductionBatch, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `productionbatch.Intercept(f(g(h())))`.
+func (c *ProductionBatchClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProductionBatch = append(c.inters.ProductionBatch, interceptors...)
+}
+
+// Create returns a builder for creating a ProductionBatch entity.
+func (c *ProductionBatchClient) Create() *ProductionBatchCreate {
+	mutation := newProductionBatchMutation(c.config, OpCreate)
+	return &ProductionBatchCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProductionBatch entities.
+func (c *ProductionBatchClient) CreateBulk(builders ...*ProductionBatchCreate) *ProductionBatchCreateBulk {
+	return &ProductionBatchCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProductionBatchClient) MapCreateBulk(slice any, setFunc func(*ProductionBatchCreate, int)) *ProductionBatchCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProductionBatchCreateBulk{err: fmt.Errorf("calling to ProductionBatchClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProductionBatchCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProductionBatchCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProductionBatch.
+func (c *ProductionBatchClient) Update() *ProductionBatchUpdate {
+	mutation := newProductionBatchMutation(c.config, OpUpdate)
+	return &ProductionBatchUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProductionBatchClient) UpdateOne(_m *ProductionBatch) *ProductionBatchUpdateOne {
+	mutation := newProductionBatchMutation(c.config, OpUpdateOne, withProductionBatch(_m))
+	return &ProductionBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProductionBatchClient) UpdateOneID(id uuid.UUID) *ProductionBatchUpdateOne {
+	mutation := newProductionBatchMutation(c.config, OpUpdateOne, withProductionBatchID(id))
+	return &ProductionBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProductionBatch.
+func (c *ProductionBatchClient) Delete() *ProductionBatchDelete {
+	mutation := newProductionBatchMutation(c.config, OpDelete)
+	return &ProductionBatchDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProductionBatchClient) DeleteOne(_m *ProductionBatch) *ProductionBatchDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProductionBatchClient) DeleteOneID(id uuid.UUID) *ProductionBatchDeleteOne {
+	builder := c.Delete().Where(productionbatch.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProductionBatchDeleteOne{builder}
+}
+
+// Query returns a query builder for ProductionBatch.
+func (c *ProductionBatchClient) Query() *ProductionBatchQuery {
+	return &ProductionBatchQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProductionBatch},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProductionBatch entity by its id.
+func (c *ProductionBatchClient) Get(ctx context.Context, id uuid.UUID) (*ProductionBatch, error) {
+	return c.Query().Where(productionbatch.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProductionBatchClient) GetX(ctx context.Context, id uuid.UUID) *ProductionBatch {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySheep queries the sheep edge of a ProductionBatch.
+func (c *ProductionBatchClient) QuerySheep(_m *ProductionBatch) *SheepQuery {
+	query := (&SheepClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productionbatch.Table, productionbatch.FieldID, id),
+			sqlgraph.To(sheep.Table, sheep.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productionbatch.SheepTable, productionbatch.SheepColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTransactions queries the transactions edge of a ProductionBatch.
+func (c *ProductionBatchClient) QueryTransactions(_m *ProductionBatch) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productionbatch.Table, productionbatch.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productionbatch.TransactionsTable, productionbatch.TransactionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAllocations queries the allocations edge of a ProductionBatch.
+func (c *ProductionBatchClient) QueryAllocations(_m *ProductionBatch) *CostAllocationQuery {
+	query := (&CostAllocationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productionbatch.Table, productionbatch.FieldID, id),
+			sqlgraph.To(costallocation.Table, costallocation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productionbatch.AllocationsTable, productionbatch.AllocationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ProductionBatchClient) Hooks() []Hook {
+	return c.hooks.ProductionBatch
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProductionBatchClient) Interceptors() []Interceptor {
+	return c.inters.ProductionBatch
+}
+
+func (c *ProductionBatchClient) mutate(ctx context.Context, m *ProductionBatchMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProductionBatchCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProductionBatchUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProductionBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProductionBatchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProductionBatch mutation op: %q", m.Op())
+	}
+}
+
+// RevenueCategoryClient is a client for the RevenueCategory schema.
+type RevenueCategoryClient struct {
+	config
+}
+
+// NewRevenueCategoryClient returns a client for the RevenueCategory from the given config.
+func NewRevenueCategoryClient(c config) *RevenueCategoryClient {
+	return &RevenueCategoryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `revenuecategory.Hooks(f(g(h())))`.
+func (c *RevenueCategoryClient) Use(hooks ...Hook) {
+	c.hooks.RevenueCategory = append(c.hooks.RevenueCategory, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `revenuecategory.Intercept(f(g(h())))`.
+func (c *RevenueCategoryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RevenueCategory = append(c.inters.RevenueCategory, interceptors...)
+}
+
+// Create returns a builder for creating a RevenueCategory entity.
+func (c *RevenueCategoryClient) Create() *RevenueCategoryCreate {
+	mutation := newRevenueCategoryMutation(c.config, OpCreate)
+	return &RevenueCategoryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RevenueCategory entities.
+func (c *RevenueCategoryClient) CreateBulk(builders ...*RevenueCategoryCreate) *RevenueCategoryCreateBulk {
+	return &RevenueCategoryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RevenueCategoryClient) MapCreateBulk(slice any, setFunc func(*RevenueCategoryCreate, int)) *RevenueCategoryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RevenueCategoryCreateBulk{err: fmt.Errorf("calling to RevenueCategoryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RevenueCategoryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RevenueCategoryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RevenueCategory.
+func (c *RevenueCategoryClient) Update() *RevenueCategoryUpdate {
+	mutation := newRevenueCategoryMutation(c.config, OpUpdate)
+	return &RevenueCategoryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RevenueCategoryClient) UpdateOne(_m *RevenueCategory) *RevenueCategoryUpdateOne {
+	mutation := newRevenueCategoryMutation(c.config, OpUpdateOne, withRevenueCategory(_m))
+	return &RevenueCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RevenueCategoryClient) UpdateOneID(id uuid.UUID) *RevenueCategoryUpdateOne {
+	mutation := newRevenueCategoryMutation(c.config, OpUpdateOne, withRevenueCategoryID(id))
+	return &RevenueCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RevenueCategory.
+func (c *RevenueCategoryClient) Delete() *RevenueCategoryDelete {
+	mutation := newRevenueCategoryMutation(c.config, OpDelete)
+	return &RevenueCategoryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RevenueCategoryClient) DeleteOne(_m *RevenueCategory) *RevenueCategoryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RevenueCategoryClient) DeleteOneID(id uuid.UUID) *RevenueCategoryDeleteOne {
+	builder := c.Delete().Where(revenuecategory.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RevenueCategoryDeleteOne{builder}
+}
+
+// Query returns a query builder for RevenueCategory.
+func (c *RevenueCategoryClient) Query() *RevenueCategoryQuery {
+	return &RevenueCategoryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRevenueCategory},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RevenueCategory entity by its id.
+func (c *RevenueCategoryClient) Get(ctx context.Context, id uuid.UUID) (*RevenueCategory, error) {
+	return c.Query().Where(revenuecategory.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RevenueCategoryClient) GetX(ctx context.Context, id uuid.UUID) *RevenueCategory {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryRevenueTransactions queries the revenue_transactions edge of a RevenueCategory.
+func (c *RevenueCategoryClient) QueryRevenueTransactions(_m *RevenueCategory) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(revenuecategory.Table, revenuecategory.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, revenuecategory.RevenueTransactionsTable, revenuecategory.RevenueTransactionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RevenueCategoryClient) Hooks() []Hook {
+	return c.hooks.RevenueCategory
+}
+
+// Interceptors returns the client interceptors.
+func (c *RevenueCategoryClient) Interceptors() []Interceptor {
+	return c.inters.RevenueCategory
+}
+
+func (c *RevenueCategoryClient) mutate(ctx context.Context, m *RevenueCategoryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RevenueCategoryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RevenueCategoryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RevenueCategoryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RevenueCategoryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RevenueCategory mutation op: %q", m.Op())
 	}
 }
 
@@ -1751,6 +3219,86 @@ func (c *SheepClient) QueryBirthLambs(_m *Sheep) *BirthLambQuery {
 			sqlgraph.From(sheep.Table, sheep.FieldID, id),
 			sqlgraph.To(birthlamb.Table, birthlamb.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, sheep.BirthLambsTable, sheep.BirthLambsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFlock queries the flock edge of a Sheep.
+func (c *SheepClient) QueryFlock(_m *Sheep) *FlockQuery {
+	query := (&FlockClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, id),
+			sqlgraph.To(flock.Table, flock.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sheep.FlockTable, sheep.FlockColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBatch queries the batch edge of a Sheep.
+func (c *SheepClient) QueryBatch(_m *Sheep) *ProductionBatchQuery {
+	query := (&ProductionBatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, id),
+			sqlgraph.To(productionbatch.Table, productionbatch.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sheep.BatchTable, sheep.BatchColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEconomicTransactions queries the economic_transactions edge of a Sheep.
+func (c *SheepClient) QueryEconomicTransactions(_m *Sheep) *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, id),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.EconomicTransactionsTable, sheep.EconomicTransactionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCostAllocations queries the cost_allocations edge of a Sheep.
+func (c *SheepClient) QueryCostAllocations(_m *Sheep) *CostAllocationQuery {
+	query := (&CostAllocationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, id),
+			sqlgraph.To(costallocation.Table, costallocation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.CostAllocationsTable, sheep.CostAllocationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryValuations queries the valuations edge of a Sheep.
+func (c *SheepClient) QueryValuations(_m *Sheep) *LivestockValuationQuery {
+	query := (&LivestockValuationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, id),
+			sqlgraph.To(livestockvaluation.Table, livestockvaluation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.ValuationsTable, sheep.ValuationsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2217,13 +3765,17 @@ func (c *SheepStatusHistoryClient) mutate(ctx context.Context, m *SheepStatusHis
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb, BirthRecord,
-		BreedingRecord, DueDateHistory, Sheep, SheepCodeSequence, SheepPhoto,
+		AccountingPeriod, AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb,
+		BirthRecord, BreedingRecord, CostAllocation, CostCategory, DueDateHistory,
+		EconomicTransaction, Flock, LivestockValuation, ProductionBatch,
+		RevenueCategory, Sheep, SheepCodeSequence, SheepPhoto,
 		SheepStatusHistory []ent.Hook
 	}
 	inters struct {
-		AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb, BirthRecord,
-		BreedingRecord, DueDateHistory, Sheep, SheepCodeSequence, SheepPhoto,
+		AccountingPeriod, AdminUser, AppSetting, AuditLog, AuthSession, BirthLamb,
+		BirthRecord, BreedingRecord, CostAllocation, CostCategory, DueDateHistory,
+		EconomicTransaction, Flock, LivestockValuation, ProductionBatch,
+		RevenueCategory, Sheep, SheepCodeSequence, SheepPhoto,
 		SheepStatusHistory []ent.Interceptor
 	}
 )

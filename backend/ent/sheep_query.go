@@ -16,7 +16,12 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
 	"github.com/yusgsysh/sheep-manager/backend/ent/predicate"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
@@ -25,15 +30,20 @@ import (
 // SheepQuery is the builder for querying Sheep entities.
 type SheepQuery struct {
 	config
-	ctx                 *QueryContext
-	order               []sheep.OrderOption
-	inters              []Interceptor
-	predicates          []predicate.Sheep
-	withPhotos          *SheepPhotoQuery
-	withBreedingRecords *BreedingRecordQuery
-	withBirthRecords    *BirthRecordQuery
-	withStatusHistory   *SheepStatusHistoryQuery
-	withBirthLambs      *BirthLambQuery
+	ctx                      *QueryContext
+	order                    []sheep.OrderOption
+	inters                   []Interceptor
+	predicates               []predicate.Sheep
+	withPhotos               *SheepPhotoQuery
+	withBreedingRecords      *BreedingRecordQuery
+	withBirthRecords         *BirthRecordQuery
+	withStatusHistory        *SheepStatusHistoryQuery
+	withBirthLambs           *BirthLambQuery
+	withFlock                *FlockQuery
+	withBatch                *ProductionBatchQuery
+	withEconomicTransactions *EconomicTransactionQuery
+	withCostAllocations      *CostAllocationQuery
+	withValuations           *LivestockValuationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -173,6 +183,116 @@ func (_q *SheepQuery) QueryBirthLambs() *BirthLambQuery {
 			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
 			sqlgraph.To(birthlamb.Table, birthlamb.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, sheep.BirthLambsTable, sheep.BirthLambsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryFlock chains the current query on the "flock" edge.
+func (_q *SheepQuery) QueryFlock() *FlockQuery {
+	query := (&FlockClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
+			sqlgraph.To(flock.Table, flock.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sheep.FlockTable, sheep.FlockColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryBatch chains the current query on the "batch" edge.
+func (_q *SheepQuery) QueryBatch() *ProductionBatchQuery {
+	query := (&ProductionBatchClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
+			sqlgraph.To(productionbatch.Table, productionbatch.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sheep.BatchTable, sheep.BatchColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEconomicTransactions chains the current query on the "economic_transactions" edge.
+func (_q *SheepQuery) QueryEconomicTransactions() *EconomicTransactionQuery {
+	query := (&EconomicTransactionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
+			sqlgraph.To(economictransaction.Table, economictransaction.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.EconomicTransactionsTable, sheep.EconomicTransactionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCostAllocations chains the current query on the "cost_allocations" edge.
+func (_q *SheepQuery) QueryCostAllocations() *CostAllocationQuery {
+	query := (&CostAllocationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
+			sqlgraph.To(costallocation.Table, costallocation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.CostAllocationsTable, sheep.CostAllocationsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryValuations chains the current query on the "valuations" edge.
+func (_q *SheepQuery) QueryValuations() *LivestockValuationQuery {
+	query := (&LivestockValuationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sheep.Table, sheep.FieldID, selector),
+			sqlgraph.To(livestockvaluation.Table, livestockvaluation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sheep.ValuationsTable, sheep.ValuationsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -367,16 +487,21 @@ func (_q *SheepQuery) Clone() *SheepQuery {
 		return nil
 	}
 	return &SheepQuery{
-		config:              _q.config,
-		ctx:                 _q.ctx.Clone(),
-		order:               append([]sheep.OrderOption{}, _q.order...),
-		inters:              append([]Interceptor{}, _q.inters...),
-		predicates:          append([]predicate.Sheep{}, _q.predicates...),
-		withPhotos:          _q.withPhotos.Clone(),
-		withBreedingRecords: _q.withBreedingRecords.Clone(),
-		withBirthRecords:    _q.withBirthRecords.Clone(),
-		withStatusHistory:   _q.withStatusHistory.Clone(),
-		withBirthLambs:      _q.withBirthLambs.Clone(),
+		config:                   _q.config,
+		ctx:                      _q.ctx.Clone(),
+		order:                    append([]sheep.OrderOption{}, _q.order...),
+		inters:                   append([]Interceptor{}, _q.inters...),
+		predicates:               append([]predicate.Sheep{}, _q.predicates...),
+		withPhotos:               _q.withPhotos.Clone(),
+		withBreedingRecords:      _q.withBreedingRecords.Clone(),
+		withBirthRecords:         _q.withBirthRecords.Clone(),
+		withStatusHistory:        _q.withStatusHistory.Clone(),
+		withBirthLambs:           _q.withBirthLambs.Clone(),
+		withFlock:                _q.withFlock.Clone(),
+		withBatch:                _q.withBatch.Clone(),
+		withEconomicTransactions: _q.withEconomicTransactions.Clone(),
+		withCostAllocations:      _q.withCostAllocations.Clone(),
+		withValuations:           _q.withValuations.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -435,6 +560,61 @@ func (_q *SheepQuery) WithBirthLambs(opts ...func(*BirthLambQuery)) *SheepQuery 
 		opt(query)
 	}
 	_q.withBirthLambs = query
+	return _q
+}
+
+// WithFlock tells the query-builder to eager-load the nodes that are connected to
+// the "flock" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SheepQuery) WithFlock(opts ...func(*FlockQuery)) *SheepQuery {
+	query := (&FlockClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withFlock = query
+	return _q
+}
+
+// WithBatch tells the query-builder to eager-load the nodes that are connected to
+// the "batch" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SheepQuery) WithBatch(opts ...func(*ProductionBatchQuery)) *SheepQuery {
+	query := (&ProductionBatchClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBatch = query
+	return _q
+}
+
+// WithEconomicTransactions tells the query-builder to eager-load the nodes that are connected to
+// the "economic_transactions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SheepQuery) WithEconomicTransactions(opts ...func(*EconomicTransactionQuery)) *SheepQuery {
+	query := (&EconomicTransactionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEconomicTransactions = query
+	return _q
+}
+
+// WithCostAllocations tells the query-builder to eager-load the nodes that are connected to
+// the "cost_allocations" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SheepQuery) WithCostAllocations(opts ...func(*CostAllocationQuery)) *SheepQuery {
+	query := (&CostAllocationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCostAllocations = query
+	return _q
+}
+
+// WithValuations tells the query-builder to eager-load the nodes that are connected to
+// the "valuations" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SheepQuery) WithValuations(opts ...func(*LivestockValuationQuery)) *SheepQuery {
+	query := (&LivestockValuationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withValuations = query
 	return _q
 }
 
@@ -516,12 +696,17 @@ func (_q *SheepQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sheep,
 	var (
 		nodes       = []*Sheep{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [10]bool{
 			_q.withPhotos != nil,
 			_q.withBreedingRecords != nil,
 			_q.withBirthRecords != nil,
 			_q.withStatusHistory != nil,
 			_q.withBirthLambs != nil,
+			_q.withFlock != nil,
+			_q.withBatch != nil,
+			_q.withEconomicTransactions != nil,
+			_q.withCostAllocations != nil,
+			_q.withValuations != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -574,6 +759,41 @@ func (_q *SheepQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sheep,
 		if err := _q.loadBirthLambs(ctx, query, nodes,
 			func(n *Sheep) { n.Edges.BirthLambs = []*BirthLamb{} },
 			func(n *Sheep, e *BirthLamb) { n.Edges.BirthLambs = append(n.Edges.BirthLambs, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withFlock; query != nil {
+		if err := _q.loadFlock(ctx, query, nodes, nil,
+			func(n *Sheep, e *Flock) { n.Edges.Flock = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withBatch; query != nil {
+		if err := _q.loadBatch(ctx, query, nodes, nil,
+			func(n *Sheep, e *ProductionBatch) { n.Edges.Batch = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEconomicTransactions; query != nil {
+		if err := _q.loadEconomicTransactions(ctx, query, nodes,
+			func(n *Sheep) { n.Edges.EconomicTransactions = []*EconomicTransaction{} },
+			func(n *Sheep, e *EconomicTransaction) {
+				n.Edges.EconomicTransactions = append(n.Edges.EconomicTransactions, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCostAllocations; query != nil {
+		if err := _q.loadCostAllocations(ctx, query, nodes,
+			func(n *Sheep) { n.Edges.CostAllocations = []*CostAllocation{} },
+			func(n *Sheep, e *CostAllocation) { n.Edges.CostAllocations = append(n.Edges.CostAllocations, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withValuations; query != nil {
+		if err := _q.loadValuations(ctx, query, nodes,
+			func(n *Sheep) { n.Edges.Valuations = []*LivestockValuation{} },
+			func(n *Sheep, e *LivestockValuation) { n.Edges.Valuations = append(n.Edges.Valuations, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -730,6 +950,154 @@ func (_q *SheepQuery) loadBirthLambs(ctx context.Context, query *BirthLambQuery,
 	}
 	return nil
 }
+func (_q *SheepQuery) loadFlock(ctx context.Context, query *FlockQuery, nodes []*Sheep, init func(*Sheep), assign func(*Sheep, *Flock)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Sheep)
+	for i := range nodes {
+		fk := nodes[i].FlockID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(flock.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "flock_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *SheepQuery) loadBatch(ctx context.Context, query *ProductionBatchQuery, nodes []*Sheep, init func(*Sheep), assign func(*Sheep, *ProductionBatch)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Sheep)
+	for i := range nodes {
+		fk := nodes[i].BatchID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(productionbatch.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "batch_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *SheepQuery) loadEconomicTransactions(ctx context.Context, query *EconomicTransactionQuery, nodes []*Sheep, init func(*Sheep), assign func(*Sheep, *EconomicTransaction)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Sheep)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(economictransaction.FieldSheepID)
+	}
+	query.Where(predicate.EconomicTransaction(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(sheep.EconomicTransactionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SheepID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "sheep_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SheepQuery) loadCostAllocations(ctx context.Context, query *CostAllocationQuery, nodes []*Sheep, init func(*Sheep), assign func(*Sheep, *CostAllocation)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Sheep)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(costallocation.FieldSheepID)
+	}
+	query.Where(predicate.CostAllocation(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(sheep.CostAllocationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SheepID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "sheep_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SheepQuery) loadValuations(ctx context.Context, query *LivestockValuationQuery, nodes []*Sheep, init func(*Sheep), assign func(*Sheep, *LivestockValuation)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Sheep)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(livestockvaluation.FieldSheepID)
+	}
+	query.Where(predicate.LivestockValuation(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(sheep.ValuationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SheepID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "sheep_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 
 func (_q *SheepQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -755,6 +1123,12 @@ func (_q *SheepQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != sheep.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withFlock != nil {
+			_spec.Node.AddColumnOnce(sheep.FieldFlockID)
+		}
+		if _q.withBatch != nil {
+			_spec.Node.AddColumnOnce(sheep.FieldBatchID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

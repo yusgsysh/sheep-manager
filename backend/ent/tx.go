@@ -12,6 +12,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// AccountingPeriod is the client for interacting with the AccountingPeriod builders.
+	AccountingPeriod *AccountingPeriodClient
 	// AdminUser is the client for interacting with the AdminUser builders.
 	AdminUser *AdminUserClient
 	// AppSetting is the client for interacting with the AppSetting builders.
@@ -26,8 +28,22 @@ type Tx struct {
 	BirthRecord *BirthRecordClient
 	// BreedingRecord is the client for interacting with the BreedingRecord builders.
 	BreedingRecord *BreedingRecordClient
+	// CostAllocation is the client for interacting with the CostAllocation builders.
+	CostAllocation *CostAllocationClient
+	// CostCategory is the client for interacting with the CostCategory builders.
+	CostCategory *CostCategoryClient
 	// DueDateHistory is the client for interacting with the DueDateHistory builders.
 	DueDateHistory *DueDateHistoryClient
+	// EconomicTransaction is the client for interacting with the EconomicTransaction builders.
+	EconomicTransaction *EconomicTransactionClient
+	// Flock is the client for interacting with the Flock builders.
+	Flock *FlockClient
+	// LivestockValuation is the client for interacting with the LivestockValuation builders.
+	LivestockValuation *LivestockValuationClient
+	// ProductionBatch is the client for interacting with the ProductionBatch builders.
+	ProductionBatch *ProductionBatchClient
+	// RevenueCategory is the client for interacting with the RevenueCategory builders.
+	RevenueCategory *RevenueCategoryClient
 	// Sheep is the client for interacting with the Sheep builders.
 	Sheep *SheepClient
 	// SheepCodeSequence is the client for interacting with the SheepCodeSequence builders.
@@ -167,6 +183,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.AccountingPeriod = NewAccountingPeriodClient(tx.config)
 	tx.AdminUser = NewAdminUserClient(tx.config)
 	tx.AppSetting = NewAppSettingClient(tx.config)
 	tx.AuditLog = NewAuditLogClient(tx.config)
@@ -174,7 +191,14 @@ func (tx *Tx) init() {
 	tx.BirthLamb = NewBirthLambClient(tx.config)
 	tx.BirthRecord = NewBirthRecordClient(tx.config)
 	tx.BreedingRecord = NewBreedingRecordClient(tx.config)
+	tx.CostAllocation = NewCostAllocationClient(tx.config)
+	tx.CostCategory = NewCostCategoryClient(tx.config)
 	tx.DueDateHistory = NewDueDateHistoryClient(tx.config)
+	tx.EconomicTransaction = NewEconomicTransactionClient(tx.config)
+	tx.Flock = NewFlockClient(tx.config)
+	tx.LivestockValuation = NewLivestockValuationClient(tx.config)
+	tx.ProductionBatch = NewProductionBatchClient(tx.config)
+	tx.RevenueCategory = NewRevenueCategoryClient(tx.config)
 	tx.Sheep = NewSheepClient(tx.config)
 	tx.SheepCodeSequence = NewSheepCodeSequenceClient(tx.config)
 	tx.SheepPhoto = NewSheepPhotoClient(tx.config)
@@ -188,7 +212,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: AdminUser.QueryXXX(), the query will be executed
+// applies a query, for example: AccountingPeriod.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

@@ -9,7 +9,19 @@ import type {
   BreedingDetail,
   BreedingSummary,
   CalendarMonth,
+  CostCategory,
+  CSVImportResult,
   DashboardSummary,
+  EconomicsDashboard,
+  EconomicTransaction,
+  Flock,
+  LivestockValuation,
+  AccountingPeriod,
+  ProductionBatch,
+  RevenueCategory,
+  SheepEconomics,
+  TransactionType,
+  ValuationEntryType,
   Page,
   Photo,
   Session,
@@ -297,6 +309,11 @@ export interface SheepInput {
   sex: Sex;
   birth_date?: string | null;
   notes?: string;
+  breed?: string | null;
+  flock_id?: string | null;
+  batch_id?: string | null;
+  birth_weight_grams?: number | null;
+  current_weight_grams?: number | null;
 }
 
 export function createSheep(input: SheepInput): Promise<SheepDetail> {
@@ -480,4 +497,214 @@ export function getSettings(): Promise<Settings> {
 
 export function updateSettings(settings: Settings): Promise<Settings> {
   return request<Settings>("/settings", { method: "PUT", ...jsonBody(settings) });
+}
+
+export interface TransactionQuery {
+  type?: TransactionType | "";
+  status?: string;
+  category_id?: string;
+  from?: string;
+  to?: string;
+  sheep_id?: string;
+  flock_id?: string;
+  batch_id?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AllocationInput {
+  target_type: "sheep" | "flock" | "batch";
+  target_id: string;
+  amount: string;
+  note?: string;
+}
+
+export interface AutoAllocationInput {
+  target_type: "sheep" | "flock" | "batch";
+  target_id: string;
+}
+
+export interface TransactionInput {
+  type: TransactionType;
+  cost_category_id?: string;
+  revenue_category_id?: string;
+  amount: string;
+  transaction_date: string;
+  quantity?: string;
+  quantity_unit?: string;
+  unit_price?: string;
+  description?: string;
+  notes?: string;
+  supplier?: string;
+  buyer?: string;
+  document_ref?: string;
+  accounting_status?: string;
+  payment_status?: string;
+  payment_date?: string;
+  recurrence?: string;
+  recurrence_end_date?: string;
+  sheep_id?: string;
+  flock_id?: string;
+  batch_id?: string;
+  source_type?: string;
+  source_id?: string;
+  allocations?: AllocationInput[];
+  auto_allocate?: AutoAllocationInput | null;
+}
+
+export function getEconomicsCategories(): Promise<{ cost_categories: CostCategory[]; revenue_categories: RevenueCategory[] }> {
+  return request("/economics/categories");
+}
+
+export function createCostCategory(input: { name: string; kind: "direct" | "indirect" }): Promise<CostCategory> {
+  return request("/economics/cost-categories", { method: "POST", ...jsonBody(input) });
+}
+
+export function createRevenueCategory(input: { name: string }): Promise<RevenueCategory> {
+  return request("/economics/revenue-categories", { method: "POST", ...jsonBody(input) });
+}
+
+export function listFlocks(): Promise<{ items: Flock[] }> {
+  return request("/economics/flocks");
+}
+
+export interface FlockInput {
+  name: string;
+  location?: string;
+  notes?: string;
+  active?: boolean;
+}
+
+export function createFlock(input: FlockInput): Promise<Flock> {
+  return request("/economics/flocks", { method: "POST", ...jsonBody(input) });
+}
+
+export function updateFlock(id: string, input: FlockInput): Promise<Flock> {
+  return request(`/economics/flocks/${id}`, { method: "PATCH", ...jsonBody(input) });
+}
+
+export function listBatches(): Promise<{ items: ProductionBatch[] }> {
+  return request("/economics/batches");
+}
+
+export interface BatchInput {
+  code?: string;
+  name: string;
+  start_date: string;
+  end_date?: string;
+  status?: "active" | "closed";
+  notes?: string;
+}
+
+export function createBatch(input: BatchInput): Promise<ProductionBatch> {
+  return request("/economics/batches", { method: "POST", ...jsonBody(input) });
+}
+
+export function updateBatch(id: string, input: BatchInput): Promise<ProductionBatch> {
+  return request(`/economics/batches/${id}`, { method: "PATCH", ...jsonBody(input) });
+}
+
+export function listTransactions(params: TransactionQuery = {}): Promise<Page<EconomicTransaction>> {
+  return request<Page<EconomicTransaction>>(`/economics/transactions${query({ ...params })}`);
+}
+
+export function getTransaction(id: string): Promise<EconomicTransaction> {
+  return request<EconomicTransaction>(`/economics/transactions/${id}`);
+}
+
+export function createTransaction(input: TransactionInput): Promise<EconomicTransaction> {
+  return request<EconomicTransaction>("/economics/transactions", { method: "POST", ...jsonBody(input) });
+}
+
+export function updateTransaction(id: string, input: TransactionInput): Promise<EconomicTransaction> {
+  return request<EconomicTransaction>(`/economics/transactions/${id}`, { method: "PATCH", ...jsonBody(input) });
+}
+
+export function reverseTransaction(id: string, input: { date?: string; reason?: string } = {}): Promise<EconomicTransaction> {
+  return request<EconomicTransaction>(`/economics/transactions/${id}/reverse`, { method: "POST", ...jsonBody(input) });
+}
+
+export function cancelTransaction(id: string): Promise<EconomicTransaction> {
+  return request<EconomicTransaction>(`/economics/transactions/${id}/cancel`, { method: "POST" });
+}
+
+export function importTransactionsCSV(csv: string): Promise<CSVImportResult> {
+  return request<CSVImportResult>("/economics/import/transactions", { method: "POST", ...jsonBody({ csv }) });
+}
+
+async function fetchAuthorizedBlob(path: string): Promise<Blob> {
+  let response = await fetch(`${API_BASE}${path}`, {
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  if (response.status === 401) {
+    const refreshed = await refreshSession();
+    if (!refreshed) {
+      notifyUnauthorized();
+      throw new ApiError(401, "unauthorized", "登录状态已过期，请重新登录");
+    }
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: authHeaders(),
+      credentials: "include",
+    });
+  }
+  if (!response.ok) throw await parseError(response);
+  return response.blob();
+}
+
+export function exportTransactionsCSV(params: TransactionQuery = {}): Promise<Blob> {
+  return fetchAuthorizedBlob(`/economics/export/transactions${query({ ...params })}`);
+}
+
+export interface ValuationQuery {
+  sheep_id?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function listValuations(params: ValuationQuery = {}): Promise<Page<LivestockValuation>> {
+  return request<Page<LivestockValuation>>(`/economics/valuations${query({ ...params })}`);
+}
+
+export function createValuation(input: {
+  sheep_id: string;
+  valuation_date: string;
+  entry_type: ValuationEntryType;
+  amount: string;
+  estimated_sale_value?: string;
+  basis?: string;
+}): Promise<LivestockValuation> {
+  return request<LivestockValuation>("/economics/valuations", { method: "POST", ...jsonBody(input) });
+}
+
+export function listPeriods(): Promise<{ items: AccountingPeriod[] }> {
+  return request("/economics/periods");
+}
+
+export function closePeriod(month: string, notes = ""): Promise<AccountingPeriod> {
+  return request("/economics/periods/close", { method: "POST", ...jsonBody({ month, notes }) });
+}
+
+export function reopenPeriod(id: string): Promise<AccountingPeriod> {
+  return request(`/economics/periods/${id}/reopen`, { method: "POST" });
+}
+
+export interface EconomicsDashboardQuery {
+  from?: string;
+  to?: string;
+  flock_id?: string;
+  batch_id?: string;
+  breed?: string;
+  sheep_id?: string;
+}
+
+export function economicsDashboard(params: EconomicsDashboardQuery = {}): Promise<EconomicsDashboard> {
+  return request<EconomicsDashboard>(`/economics/dashboard${query({ ...params })}`);
+}
+
+export function getSheepEconomics(id: string): Promise<SheepEconomics> {
+  return request<SheepEconomics>(`/economics/sheep/${id}`);
 }

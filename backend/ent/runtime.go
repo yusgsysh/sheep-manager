@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/yusgsysh/sheep-manager/backend/ent/accountingperiod"
 	"github.com/yusgsysh/sheep-manager/backend/ent/adminuser"
 	"github.com/yusgsysh/sheep-manager/backend/ent/appsetting"
 	"github.com/yusgsysh/sheep-manager/backend/ent/auditlog"
@@ -13,7 +14,14 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costcategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
+	"github.com/yusgsysh/sheep-manager/backend/ent/revenuecategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/schema"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
@@ -25,6 +33,40 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	accountingperiodFields := schema.AccountingPeriod{}.Fields()
+	_ = accountingperiodFields
+	// accountingperiodDescMonth is the schema descriptor for month field.
+	accountingperiodDescMonth := accountingperiodFields[1].Descriptor()
+	// accountingperiod.MonthValidator is a validator for the "month" field. It is called by the builders before save.
+	accountingperiod.MonthValidator = func() func(string) error {
+		validators := accountingperiodDescMonth.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(month string) error {
+			for _, fn := range fns {
+				if err := fn(month); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// accountingperiodDescCreatedAt is the schema descriptor for created_at field.
+	accountingperiodDescCreatedAt := accountingperiodFields[5].Descriptor()
+	// accountingperiod.DefaultCreatedAt holds the default value on creation for the created_at field.
+	accountingperiod.DefaultCreatedAt = accountingperiodDescCreatedAt.Default.(func() time.Time)
+	// accountingperiodDescUpdatedAt is the schema descriptor for updated_at field.
+	accountingperiodDescUpdatedAt := accountingperiodFields[6].Descriptor()
+	// accountingperiod.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	accountingperiod.DefaultUpdatedAt = accountingperiodDescUpdatedAt.Default.(func() time.Time)
+	// accountingperiod.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	accountingperiod.UpdateDefaultUpdatedAt = accountingperiodDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// accountingperiodDescID is the schema descriptor for id field.
+	accountingperiodDescID := accountingperiodFields[0].Descriptor()
+	// accountingperiod.DefaultID holds the default value on creation for the id field.
+	accountingperiod.DefaultID = accountingperiodDescID.Default.(func() uuid.UUID)
 	adminuserFields := schema.AdminUser{}.Fields()
 	_ = adminuserFields
 	// adminuserDescUsername is the schema descriptor for username field.
@@ -269,6 +311,80 @@ func init() {
 	breedingrecordDescID := breedingrecordFields[0].Descriptor()
 	// breedingrecord.DefaultID holds the default value on creation for the id field.
 	breedingrecord.DefaultID = breedingrecordDescID.Default.(func() uuid.UUID)
+	costallocationFields := schema.CostAllocation{}.Fields()
+	_ = costallocationFields
+	// costallocationDescCreatedAt is the schema descriptor for created_at field.
+	costallocationDescCreatedAt := costallocationFields[8].Descriptor()
+	// costallocation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	costallocation.DefaultCreatedAt = costallocationDescCreatedAt.Default.(func() time.Time)
+	// costallocationDescID is the schema descriptor for id field.
+	costallocationDescID := costallocationFields[0].Descriptor()
+	// costallocation.DefaultID holds the default value on creation for the id field.
+	costallocation.DefaultID = costallocationDescID.Default.(func() uuid.UUID)
+	costcategoryFields := schema.CostCategory{}.Fields()
+	_ = costcategoryFields
+	// costcategoryDescCode is the schema descriptor for code field.
+	costcategoryDescCode := costcategoryFields[1].Descriptor()
+	// costcategory.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	costcategory.CodeValidator = func() func(string) error {
+		validators := costcategoryDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// costcategoryDescName is the schema descriptor for name field.
+	costcategoryDescName := costcategoryFields[2].Descriptor()
+	// costcategory.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	costcategory.NameValidator = func() func(string) error {
+		validators := costcategoryDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// costcategoryDescIsSystem is the schema descriptor for is_system field.
+	costcategoryDescIsSystem := costcategoryFields[4].Descriptor()
+	// costcategory.DefaultIsSystem holds the default value on creation for the is_system field.
+	costcategory.DefaultIsSystem = costcategoryDescIsSystem.Default.(bool)
+	// costcategoryDescActive is the schema descriptor for active field.
+	costcategoryDescActive := costcategoryFields[5].Descriptor()
+	// costcategory.DefaultActive holds the default value on creation for the active field.
+	costcategory.DefaultActive = costcategoryDescActive.Default.(bool)
+	// costcategoryDescSortOrder is the schema descriptor for sort_order field.
+	costcategoryDescSortOrder := costcategoryFields[6].Descriptor()
+	// costcategory.DefaultSortOrder holds the default value on creation for the sort_order field.
+	costcategory.DefaultSortOrder = costcategoryDescSortOrder.Default.(int)
+	// costcategoryDescCreatedAt is the schema descriptor for created_at field.
+	costcategoryDescCreatedAt := costcategoryFields[7].Descriptor()
+	// costcategory.DefaultCreatedAt holds the default value on creation for the created_at field.
+	costcategory.DefaultCreatedAt = costcategoryDescCreatedAt.Default.(func() time.Time)
+	// costcategoryDescUpdatedAt is the schema descriptor for updated_at field.
+	costcategoryDescUpdatedAt := costcategoryFields[8].Descriptor()
+	// costcategory.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	costcategory.DefaultUpdatedAt = costcategoryDescUpdatedAt.Default.(func() time.Time)
+	// costcategory.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	costcategory.UpdateDefaultUpdatedAt = costcategoryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// costcategoryDescID is the schema descriptor for id field.
+	costcategoryDescID := costcategoryFields[0].Descriptor()
+	// costcategory.DefaultID holds the default value on creation for the id field.
+	costcategory.DefaultID = costcategoryDescID.Default.(func() uuid.UUID)
 	duedatehistoryFields := schema.DueDateHistory{}.Fields()
 	_ = duedatehistoryFields
 	// duedatehistoryDescOldDueDate is the schema descriptor for old_due_date field.
@@ -287,6 +403,258 @@ func init() {
 	duedatehistoryDescID := duedatehistoryFields[0].Descriptor()
 	// duedatehistory.DefaultID holds the default value on creation for the id field.
 	duedatehistory.DefaultID = duedatehistoryDescID.Default.(func() uuid.UUID)
+	economictransactionFields := schema.EconomicTransaction{}.Fields()
+	_ = economictransactionFields
+	// economictransactionDescTransactionDate is the schema descriptor for transaction_date field.
+	economictransactionDescTransactionDate := economictransactionFields[5].Descriptor()
+	// economictransaction.TransactionDateValidator is a validator for the "transaction_date" field. It is called by the builders before save.
+	economictransaction.TransactionDateValidator = economictransactionDescTransactionDate.Validators[0].(func(string) error)
+	// economictransactionDescQuantityMilli is the schema descriptor for quantity_milli field.
+	economictransactionDescQuantityMilli := economictransactionFields[6].Descriptor()
+	// economictransaction.DefaultQuantityMilli holds the default value on creation for the quantity_milli field.
+	economictransaction.DefaultQuantityMilli = economictransactionDescQuantityMilli.Default.(int64)
+	// economictransactionDescQuantityUnit is the schema descriptor for quantity_unit field.
+	economictransactionDescQuantityUnit := economictransactionFields[7].Descriptor()
+	// economictransaction.QuantityUnitValidator is a validator for the "quantity_unit" field. It is called by the builders before save.
+	economictransaction.QuantityUnitValidator = economictransactionDescQuantityUnit.Validators[0].(func(string) error)
+	// economictransactionDescUnitPriceCents is the schema descriptor for unit_price_cents field.
+	economictransactionDescUnitPriceCents := economictransactionFields[8].Descriptor()
+	// economictransaction.DefaultUnitPriceCents holds the default value on creation for the unit_price_cents field.
+	economictransaction.DefaultUnitPriceCents = economictransactionDescUnitPriceCents.Default.(int64)
+	// economictransactionDescDescription is the schema descriptor for description field.
+	economictransactionDescDescription := economictransactionFields[9].Descriptor()
+	// economictransaction.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	economictransaction.DescriptionValidator = economictransactionDescDescription.Validators[0].(func(string) error)
+	// economictransactionDescSupplier is the schema descriptor for supplier field.
+	economictransactionDescSupplier := economictransactionFields[11].Descriptor()
+	// economictransaction.SupplierValidator is a validator for the "supplier" field. It is called by the builders before save.
+	economictransaction.SupplierValidator = economictransactionDescSupplier.Validators[0].(func(string) error)
+	// economictransactionDescBuyer is the schema descriptor for buyer field.
+	economictransactionDescBuyer := economictransactionFields[12].Descriptor()
+	// economictransaction.BuyerValidator is a validator for the "buyer" field. It is called by the builders before save.
+	economictransaction.BuyerValidator = economictransactionDescBuyer.Validators[0].(func(string) error)
+	// economictransactionDescDocumentRef is the schema descriptor for document_ref field.
+	economictransactionDescDocumentRef := economictransactionFields[13].Descriptor()
+	// economictransaction.DocumentRefValidator is a validator for the "document_ref" field. It is called by the builders before save.
+	economictransaction.DocumentRefValidator = economictransactionDescDocumentRef.Validators[0].(func(string) error)
+	// economictransactionDescPaymentDate is the schema descriptor for payment_date field.
+	economictransactionDescPaymentDate := economictransactionFields[17].Descriptor()
+	// economictransaction.PaymentDateValidator is a validator for the "payment_date" field. It is called by the builders before save.
+	economictransaction.PaymentDateValidator = economictransactionDescPaymentDate.Validators[0].(func(string) error)
+	// economictransactionDescRecurrenceEndDate is the schema descriptor for recurrence_end_date field.
+	economictransactionDescRecurrenceEndDate := economictransactionFields[20].Descriptor()
+	// economictransaction.RecurrenceEndDateValidator is a validator for the "recurrence_end_date" field. It is called by the builders before save.
+	economictransaction.RecurrenceEndDateValidator = economictransactionDescRecurrenceEndDate.Validators[0].(func(string) error)
+	// economictransactionDescSourceType is the schema descriptor for source_type field.
+	economictransactionDescSourceType := economictransactionFields[25].Descriptor()
+	// economictransaction.SourceTypeValidator is a validator for the "source_type" field. It is called by the builders before save.
+	economictransaction.SourceTypeValidator = economictransactionDescSourceType.Validators[0].(func(string) error)
+	// economictransactionDescSourceID is the schema descriptor for source_id field.
+	economictransactionDescSourceID := economictransactionFields[26].Descriptor()
+	// economictransaction.SourceIDValidator is a validator for the "source_id" field. It is called by the builders before save.
+	economictransaction.SourceIDValidator = economictransactionDescSourceID.Validators[0].(func(string) error)
+	// economictransactionDescCreatedAt is the schema descriptor for created_at field.
+	economictransactionDescCreatedAt := economictransactionFields[28].Descriptor()
+	// economictransaction.DefaultCreatedAt holds the default value on creation for the created_at field.
+	economictransaction.DefaultCreatedAt = economictransactionDescCreatedAt.Default.(func() time.Time)
+	// economictransactionDescUpdatedAt is the schema descriptor for updated_at field.
+	economictransactionDescUpdatedAt := economictransactionFields[29].Descriptor()
+	// economictransaction.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	economictransaction.DefaultUpdatedAt = economictransactionDescUpdatedAt.Default.(func() time.Time)
+	// economictransaction.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	economictransaction.UpdateDefaultUpdatedAt = economictransactionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// economictransactionDescID is the schema descriptor for id field.
+	economictransactionDescID := economictransactionFields[0].Descriptor()
+	// economictransaction.DefaultID holds the default value on creation for the id field.
+	economictransaction.DefaultID = economictransactionDescID.Default.(func() uuid.UUID)
+	flockFields := schema.Flock{}.Fields()
+	_ = flockFields
+	// flockDescName is the schema descriptor for name field.
+	flockDescName := flockFields[1].Descriptor()
+	// flock.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	flock.NameValidator = func() func(string) error {
+		validators := flockDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// flockDescLocation is the schema descriptor for location field.
+	flockDescLocation := flockFields[2].Descriptor()
+	// flock.LocationValidator is a validator for the "location" field. It is called by the builders before save.
+	flock.LocationValidator = flockDescLocation.Validators[0].(func(string) error)
+	// flockDescActive is the schema descriptor for active field.
+	flockDescActive := flockFields[4].Descriptor()
+	// flock.DefaultActive holds the default value on creation for the active field.
+	flock.DefaultActive = flockDescActive.Default.(bool)
+	// flockDescCreatedAt is the schema descriptor for created_at field.
+	flockDescCreatedAt := flockFields[5].Descriptor()
+	// flock.DefaultCreatedAt holds the default value on creation for the created_at field.
+	flock.DefaultCreatedAt = flockDescCreatedAt.Default.(func() time.Time)
+	// flockDescUpdatedAt is the schema descriptor for updated_at field.
+	flockDescUpdatedAt := flockFields[6].Descriptor()
+	// flock.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	flock.DefaultUpdatedAt = flockDescUpdatedAt.Default.(func() time.Time)
+	// flock.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	flock.UpdateDefaultUpdatedAt = flockDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// flockDescID is the schema descriptor for id field.
+	flockDescID := flockFields[0].Descriptor()
+	// flock.DefaultID holds the default value on creation for the id field.
+	flock.DefaultID = flockDescID.Default.(func() uuid.UUID)
+	livestockvaluationFields := schema.LivestockValuation{}.Fields()
+	_ = livestockvaluationFields
+	// livestockvaluationDescValuationDate is the schema descriptor for valuation_date field.
+	livestockvaluationDescValuationDate := livestockvaluationFields[2].Descriptor()
+	// livestockvaluation.ValuationDateValidator is a validator for the "valuation_date" field. It is called by the builders before save.
+	livestockvaluation.ValuationDateValidator = livestockvaluationDescValuationDate.Validators[0].(func(string) error)
+	// livestockvaluationDescSourceType is the schema descriptor for source_type field.
+	livestockvaluationDescSourceType := livestockvaluationFields[7].Descriptor()
+	// livestockvaluation.SourceTypeValidator is a validator for the "source_type" field. It is called by the builders before save.
+	livestockvaluation.SourceTypeValidator = livestockvaluationDescSourceType.Validators[0].(func(string) error)
+	// livestockvaluationDescSourceID is the schema descriptor for source_id field.
+	livestockvaluationDescSourceID := livestockvaluationFields[8].Descriptor()
+	// livestockvaluation.SourceIDValidator is a validator for the "source_id" field. It is called by the builders before save.
+	livestockvaluation.SourceIDValidator = livestockvaluationDescSourceID.Validators[0].(func(string) error)
+	// livestockvaluationDescCreatedAt is the schema descriptor for created_at field.
+	livestockvaluationDescCreatedAt := livestockvaluationFields[10].Descriptor()
+	// livestockvaluation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	livestockvaluation.DefaultCreatedAt = livestockvaluationDescCreatedAt.Default.(func() time.Time)
+	// livestockvaluationDescID is the schema descriptor for id field.
+	livestockvaluationDescID := livestockvaluationFields[0].Descriptor()
+	// livestockvaluation.DefaultID holds the default value on creation for the id field.
+	livestockvaluation.DefaultID = livestockvaluationDescID.Default.(func() uuid.UUID)
+	productionbatchFields := schema.ProductionBatch{}.Fields()
+	_ = productionbatchFields
+	// productionbatchDescCode is the schema descriptor for code field.
+	productionbatchDescCode := productionbatchFields[1].Descriptor()
+	// productionbatch.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	productionbatch.CodeValidator = func() func(string) error {
+		validators := productionbatchDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// productionbatchDescName is the schema descriptor for name field.
+	productionbatchDescName := productionbatchFields[2].Descriptor()
+	// productionbatch.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	productionbatch.NameValidator = func() func(string) error {
+		validators := productionbatchDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// productionbatchDescStartDate is the schema descriptor for start_date field.
+	productionbatchDescStartDate := productionbatchFields[3].Descriptor()
+	// productionbatch.StartDateValidator is a validator for the "start_date" field. It is called by the builders before save.
+	productionbatch.StartDateValidator = productionbatchDescStartDate.Validators[0].(func(string) error)
+	// productionbatchDescEndDate is the schema descriptor for end_date field.
+	productionbatchDescEndDate := productionbatchFields[4].Descriptor()
+	// productionbatch.EndDateValidator is a validator for the "end_date" field. It is called by the builders before save.
+	productionbatch.EndDateValidator = productionbatchDescEndDate.Validators[0].(func(string) error)
+	// productionbatchDescCreatedAt is the schema descriptor for created_at field.
+	productionbatchDescCreatedAt := productionbatchFields[7].Descriptor()
+	// productionbatch.DefaultCreatedAt holds the default value on creation for the created_at field.
+	productionbatch.DefaultCreatedAt = productionbatchDescCreatedAt.Default.(func() time.Time)
+	// productionbatchDescUpdatedAt is the schema descriptor for updated_at field.
+	productionbatchDescUpdatedAt := productionbatchFields[8].Descriptor()
+	// productionbatch.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	productionbatch.DefaultUpdatedAt = productionbatchDescUpdatedAt.Default.(func() time.Time)
+	// productionbatch.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	productionbatch.UpdateDefaultUpdatedAt = productionbatchDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// productionbatchDescID is the schema descriptor for id field.
+	productionbatchDescID := productionbatchFields[0].Descriptor()
+	// productionbatch.DefaultID holds the default value on creation for the id field.
+	productionbatch.DefaultID = productionbatchDescID.Default.(func() uuid.UUID)
+	revenuecategoryFields := schema.RevenueCategory{}.Fields()
+	_ = revenuecategoryFields
+	// revenuecategoryDescCode is the schema descriptor for code field.
+	revenuecategoryDescCode := revenuecategoryFields[1].Descriptor()
+	// revenuecategory.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	revenuecategory.CodeValidator = func() func(string) error {
+		validators := revenuecategoryDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// revenuecategoryDescName is the schema descriptor for name field.
+	revenuecategoryDescName := revenuecategoryFields[2].Descriptor()
+	// revenuecategory.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	revenuecategory.NameValidator = func() func(string) error {
+		validators := revenuecategoryDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// revenuecategoryDescIsSystem is the schema descriptor for is_system field.
+	revenuecategoryDescIsSystem := revenuecategoryFields[3].Descriptor()
+	// revenuecategory.DefaultIsSystem holds the default value on creation for the is_system field.
+	revenuecategory.DefaultIsSystem = revenuecategoryDescIsSystem.Default.(bool)
+	// revenuecategoryDescActive is the schema descriptor for active field.
+	revenuecategoryDescActive := revenuecategoryFields[4].Descriptor()
+	// revenuecategory.DefaultActive holds the default value on creation for the active field.
+	revenuecategory.DefaultActive = revenuecategoryDescActive.Default.(bool)
+	// revenuecategoryDescSortOrder is the schema descriptor for sort_order field.
+	revenuecategoryDescSortOrder := revenuecategoryFields[5].Descriptor()
+	// revenuecategory.DefaultSortOrder holds the default value on creation for the sort_order field.
+	revenuecategory.DefaultSortOrder = revenuecategoryDescSortOrder.Default.(int)
+	// revenuecategoryDescCreatedAt is the schema descriptor for created_at field.
+	revenuecategoryDescCreatedAt := revenuecategoryFields[6].Descriptor()
+	// revenuecategory.DefaultCreatedAt holds the default value on creation for the created_at field.
+	revenuecategory.DefaultCreatedAt = revenuecategoryDescCreatedAt.Default.(func() time.Time)
+	// revenuecategoryDescUpdatedAt is the schema descriptor for updated_at field.
+	revenuecategoryDescUpdatedAt := revenuecategoryFields[7].Descriptor()
+	// revenuecategory.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	revenuecategory.DefaultUpdatedAt = revenuecategoryDescUpdatedAt.Default.(func() time.Time)
+	// revenuecategory.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	revenuecategory.UpdateDefaultUpdatedAt = revenuecategoryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// revenuecategoryDescID is the schema descriptor for id field.
+	revenuecategoryDescID := revenuecategoryFields[0].Descriptor()
+	// revenuecategory.DefaultID holds the default value on creation for the id field.
+	revenuecategory.DefaultID = revenuecategoryDescID.Default.(func() uuid.UUID)
 	sheepFields := schema.Sheep{}.Fields()
 	_ = sheepFields
 	// sheepDescSheepCode is the schema descriptor for sheep_code field.
@@ -315,12 +683,16 @@ func init() {
 	sheepDescBirthDate := sheepFields[4].Descriptor()
 	// sheep.BirthDateValidator is a validator for the "birth_date" field. It is called by the builders before save.
 	sheep.BirthDateValidator = sheepDescBirthDate.Validators[0].(func(string) error)
+	// sheepDescBreed is the schema descriptor for breed field.
+	sheepDescBreed := sheepFields[9].Descriptor()
+	// sheep.BreedValidator is a validator for the "breed" field. It is called by the builders before save.
+	sheep.BreedValidator = sheepDescBreed.Validators[0].(func(string) error)
 	// sheepDescCreatedAt is the schema descriptor for created_at field.
-	sheepDescCreatedAt := sheepFields[7].Descriptor()
+	sheepDescCreatedAt := sheepFields[12].Descriptor()
 	// sheep.DefaultCreatedAt holds the default value on creation for the created_at field.
 	sheep.DefaultCreatedAt = sheepDescCreatedAt.Default.(func() time.Time)
 	// sheepDescUpdatedAt is the schema descriptor for updated_at field.
-	sheepDescUpdatedAt := sheepFields[8].Descriptor()
+	sheepDescUpdatedAt := sheepFields[13].Descriptor()
 	// sheep.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	sheep.DefaultUpdatedAt = sheepDescUpdatedAt.Default.(func() time.Time)
 	// sheep.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

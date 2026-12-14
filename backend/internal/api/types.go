@@ -16,17 +16,22 @@ type SheepRef struct {
 
 // Sheep is the list representation.
 type Sheep struct {
-	ID             string           `json:"id"`
-	SheepCode      string           `json:"sheep_code"`
-	Name           string           `json:"name,omitempty"`
-	Sex            string           `json:"sex"`
-	BirthDate      *string          `json:"birth_date"`
-	Status         string           `json:"status"`
-	Notes          string           `json:"notes,omitempty"`
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
-	PhotoID        *string          `json:"photo_id"`
-	ActiveBreeding *BreedingSummary `json:"active_breeding,omitempty"`
+	ID                 string           `json:"id"`
+	SheepCode          string           `json:"sheep_code"`
+	Name               string           `json:"name,omitempty"`
+	Sex                string           `json:"sex"`
+	BirthDate          *string          `json:"birth_date"`
+	Status             string           `json:"status"`
+	Notes              string           `json:"notes,omitempty"`
+	Breed              string           `json:"breed,omitempty"`
+	FlockID            *string          `json:"flock_id"`
+	BatchID            *string          `json:"batch_id"`
+	BirthWeightGrams   *int             `json:"birth_weight_grams"`
+	CurrentWeightGrams *int             `json:"current_weight_grams"`
+	CreatedAt          time.Time        `json:"created_at"`
+	UpdatedAt          time.Time        `json:"updated_at"`
+	PhotoID            *string          `json:"photo_id"`
+	ActiveBreeding     *BreedingSummary `json:"active_breeding,omitempty"`
 }
 
 // SheepDetail adds every related history to the sheep profile.

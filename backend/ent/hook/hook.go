@@ -9,6 +9,18 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent"
 )
 
+// The AccountingPeriodFunc type is an adapter to allow the use of ordinary
+// function as AccountingPeriod mutator.
+type AccountingPeriodFunc func(context.Context, *ent.AccountingPeriodMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AccountingPeriodFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AccountingPeriodMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AccountingPeriodMutation", m)
+}
+
 // The AdminUserFunc type is an adapter to allow the use of ordinary
 // function as AdminUser mutator.
 type AdminUserFunc func(context.Context, *ent.AdminUserMutation) (ent.Value, error)
@@ -93,6 +105,30 @@ func (f BreedingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BreedingRecordMutation", m)
 }
 
+// The CostAllocationFunc type is an adapter to allow the use of ordinary
+// function as CostAllocation mutator.
+type CostAllocationFunc func(context.Context, *ent.CostAllocationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CostAllocationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CostAllocationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CostAllocationMutation", m)
+}
+
+// The CostCategoryFunc type is an adapter to allow the use of ordinary
+// function as CostCategory mutator.
+type CostCategoryFunc func(context.Context, *ent.CostCategoryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CostCategoryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CostCategoryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CostCategoryMutation", m)
+}
+
 // The DueDateHistoryFunc type is an adapter to allow the use of ordinary
 // function as DueDateHistory mutator.
 type DueDateHistoryFunc func(context.Context, *ent.DueDateHistoryMutation) (ent.Value, error)
@@ -103,6 +139,66 @@ func (f DueDateHistoryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DueDateHistoryMutation", m)
+}
+
+// The EconomicTransactionFunc type is an adapter to allow the use of ordinary
+// function as EconomicTransaction mutator.
+type EconomicTransactionFunc func(context.Context, *ent.EconomicTransactionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EconomicTransactionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EconomicTransactionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EconomicTransactionMutation", m)
+}
+
+// The FlockFunc type is an adapter to allow the use of ordinary
+// function as Flock mutator.
+type FlockFunc func(context.Context, *ent.FlockMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FlockFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FlockMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FlockMutation", m)
+}
+
+// The LivestockValuationFunc type is an adapter to allow the use of ordinary
+// function as LivestockValuation mutator.
+type LivestockValuationFunc func(context.Context, *ent.LivestockValuationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LivestockValuationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LivestockValuationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LivestockValuationMutation", m)
+}
+
+// The ProductionBatchFunc type is an adapter to allow the use of ordinary
+// function as ProductionBatch mutator.
+type ProductionBatchFunc func(context.Context, *ent.ProductionBatchMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProductionBatchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProductionBatchMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProductionBatchMutation", m)
+}
+
+// The RevenueCategoryFunc type is an adapter to allow the use of ordinary
+// function as RevenueCategory mutator.
+type RevenueCategoryFunc func(context.Context, *ent.RevenueCategoryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RevenueCategoryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RevenueCategoryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RevenueCategoryMutation", m)
 }
 
 // The SheepFunc type is an adapter to allow the use of ordinary

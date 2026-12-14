@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Camera, CheckCircle2, ImagePlus, Trash2 } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -15,6 +15,13 @@ export function SheepNewPage() {
   const [sex, setSex] = useState<Sex>("female");
   const [birthDate, setBirthDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [breed, setBreed] = useState("");
+  const [flockId, setFlockId] = useState("");
+  const [batchId, setBatchId] = useState("");
+  const [birthWeight, setBirthWeight] = useState("");
+  const [currentWeight, setCurrentWeight] = useState("");
+  const { data: flockData } = useQuery({ queryKey: ["economics", "flocks"], queryFn: api.listFlocks });
+  const { data: batchData } = useQuery({ queryKey: ["economics", "batches"], queryFn: api.listBatches });
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +61,11 @@ export function SheepNewPage() {
         sex,
         birth_date: birthDate || null,
         notes: notes.trim(),
+        breed: breed.trim() || null,
+        flock_id: flockId || null,
+        batch_id: batchId || null,
+        birth_weight_grams: birthWeight.trim() ? Math.round(Number(birthWeight)) : null,
+        current_weight_grams: currentWeight.trim() ? Math.round(Number(currentWeight)) : null,
       });
       void queryClient.invalidateQueries({ queryKey: ["sheep"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -163,6 +175,31 @@ export function SheepNewPage() {
           <Field label="出生日期" error={fields.birth_date} hint="可留空">
             <Input type="date" max={todayString()} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} disabled={saving} />
           </Field>
+          <Field label="品种" error={fields.breed} hint="可留空，用于经济分析按品种筛选">
+            <Input value={breed} onChange={(event) => setBreed(event.target.value)} placeholder="例如：湖羊、小尾寒羊" maxLength={100} disabled={saving} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="所属羊群" error={fields.flock_id}>
+              <Select value={flockId} onChange={(event) => setFlockId(event.target.value)} disabled={saving}>
+                <option value="">未分组</option>
+                {(flockData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="养殖批次" error={fields.batch_id}>
+              <Select value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={saving}>
+                <option value="">未分配</option>
+                {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="初生体重（克）" error={fields.birth_weight_grams}>
+              <Input type="number" min={0} inputMode="numeric" value={birthWeight} onChange={(event) => setBirthWeight(event.target.value)} placeholder="可留空" disabled={saving} />
+            </Field>
+            <Field label="当前体重（克）" error={fields.current_weight_grams}>
+              <Input type="number" min={0} inputMode="numeric" value={currentWeight} onChange={(event) => setCurrentWeight(event.target.value)} placeholder="可留空" disabled={saving} />
+            </Field>
+          </div>
           <Field label="备注">
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="个体特征、来源等" disabled={saving} />
           </Field>

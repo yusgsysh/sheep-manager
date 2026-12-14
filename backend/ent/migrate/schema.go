@@ -9,6 +9,29 @@ import (
 )
 
 var (
+	// AccountingPeriodsColumns holds the columns for the "accounting_periods" table.
+	AccountingPeriodsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "month", Type: field.TypeString, Unique: true, Size: 7},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "closed"}, Default: "open"},
+		{Name: "closed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// AccountingPeriodsTable holds the schema information for the "accounting_periods" table.
+	AccountingPeriodsTable = &schema.Table{
+		Name:       "accounting_periods",
+		Columns:    AccountingPeriodsColumns,
+		PrimaryKey: []*schema.Column{AccountingPeriodsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "accountingperiod_status",
+				Unique:  false,
+				Columns: []*schema.Column{AccountingPeriodsColumns[2]},
+			},
+		},
+	}
 	// AdminUsersColumns holds the columns for the "admin_users" table.
 	AdminUsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
@@ -232,6 +255,102 @@ var (
 			},
 		},
 	}
+	// CostAllocationsColumns holds the columns for the "cost_allocations" table.
+	CostAllocationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "target_type", Type: field.TypeEnum, Enums: []string{"sheep", "flock", "batch"}},
+		{Name: "amount_cents", Type: field.TypeInt64},
+		{Name: "note", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "transaction_id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "flock_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "batch_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "sheep_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+	}
+	// CostAllocationsTable holds the schema information for the "cost_allocations" table.
+	CostAllocationsTable = &schema.Table{
+		Name:       "cost_allocations",
+		Columns:    CostAllocationsColumns,
+		PrimaryKey: []*schema.Column{CostAllocationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "cost_allocations_economic_transactions_allocations",
+				Columns:    []*schema.Column{CostAllocationsColumns[5]},
+				RefColumns: []*schema.Column{EconomicTransactionsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "cost_allocations_flocks_allocations",
+				Columns:    []*schema.Column{CostAllocationsColumns[6]},
+				RefColumns: []*schema.Column{FlocksColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "cost_allocations_production_batches_allocations",
+				Columns:    []*schema.Column{CostAllocationsColumns[7]},
+				RefColumns: []*schema.Column{ProductionBatchesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "cost_allocations_sheep_cost_allocations",
+				Columns:    []*schema.Column{CostAllocationsColumns[8]},
+				RefColumns: []*schema.Column{SheepColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "costallocation_transaction_id",
+				Unique:  false,
+				Columns: []*schema.Column{CostAllocationsColumns[5]},
+			},
+			{
+				Name:    "costallocation_sheep_id",
+				Unique:  false,
+				Columns: []*schema.Column{CostAllocationsColumns[8]},
+			},
+			{
+				Name:    "costallocation_flock_id",
+				Unique:  false,
+				Columns: []*schema.Column{CostAllocationsColumns[6]},
+			},
+			{
+				Name:    "costallocation_batch_id",
+				Unique:  false,
+				Columns: []*schema.Column{CostAllocationsColumns[7]},
+			},
+			{
+				Name:    "costallocation_target_type",
+				Unique:  false,
+				Columns: []*schema.Column{CostAllocationsColumns[1]},
+			},
+		},
+	}
+	// CostCategoriesColumns holds the columns for the "cost_categories" table.
+	CostCategoriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 50},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"direct", "indirect"}, Default: "direct"},
+		{Name: "is_system", Type: field.TypeBool, Default: false},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "sort_order", Type: field.TypeInt, Default: 100},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// CostCategoriesTable holds the schema information for the "cost_categories" table.
+	CostCategoriesTable = &schema.Table{
+		Name:       "cost_categories",
+		Columns:    CostCategoriesColumns,
+		PrimaryKey: []*schema.Column{CostCategoriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "costcategory_kind_active",
+				Unique:  false,
+				Columns: []*schema.Column{CostCategoriesColumns[3], CostCategoriesColumns[5]},
+			},
+		},
+	}
 	// DueDateHistoryColumns holds the columns for the "due_date_history" table.
 	DueDateHistoryColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
@@ -262,6 +381,250 @@ var (
 			},
 		},
 	}
+	// EconomicTransactionsColumns holds the columns for the "economic_transactions" table.
+	EconomicTransactionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "type", Type: field.TypeEnum, Enums: []string{"expense", "revenue"}},
+		{Name: "amount_cents", Type: field.TypeInt64},
+		{Name: "transaction_date", Type: field.TypeString, Size: 10},
+		{Name: "quantity_milli", Type: field.TypeInt64, Default: 0},
+		{Name: "quantity_unit", Type: field.TypeString, Nullable: true, Size: 20},
+		{Name: "unit_price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "description", Type: field.TypeString, Nullable: true, Size: 255},
+		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "supplier", Type: field.TypeString, Nullable: true, Size: 200},
+		{Name: "buyer", Type: field.TypeString, Nullable: true, Size: 200},
+		{Name: "document_ref", Type: field.TypeString, Nullable: true, Size: 200},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"active", "reversed", "cancelled"}, Default: "active"},
+		{Name: "accounting_status", Type: field.TypeEnum, Enums: []string{"pending", "posted"}, Default: "posted"},
+		{Name: "payment_status", Type: field.TypeEnum, Enums: []string{"unpaid", "paid"}, Default: "paid"},
+		{Name: "payment_date", Type: field.TypeString, Nullable: true, Size: 10},
+		{Name: "recurrence", Type: field.TypeEnum, Enums: []string{"one_time", "monthly", "quarterly", "yearly"}, Default: "one_time"},
+		{Name: "recurrence_group_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "recurrence_end_date", Type: field.TypeString, Nullable: true, Size: 10},
+		{Name: "reversal_of_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "source_type", Type: field.TypeString, Nullable: true, Size: 50},
+		{Name: "source_id", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "reversed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "cost_category_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "flock_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "batch_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "revenue_category_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "sheep_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+	}
+	// EconomicTransactionsTable holds the schema information for the "economic_transactions" table.
+	EconomicTransactionsTable = &schema.Table{
+		Name:       "economic_transactions",
+		Columns:    EconomicTransactionsColumns,
+		PrimaryKey: []*schema.Column{EconomicTransactionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "economic_transactions_cost_categories_expense_transactions",
+				Columns:    []*schema.Column{EconomicTransactionsColumns[25]},
+				RefColumns: []*schema.Column{CostCategoriesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "economic_transactions_flocks_transactions",
+				Columns:    []*schema.Column{EconomicTransactionsColumns[26]},
+				RefColumns: []*schema.Column{FlocksColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "economic_transactions_production_batches_transactions",
+				Columns:    []*schema.Column{EconomicTransactionsColumns[27]},
+				RefColumns: []*schema.Column{ProductionBatchesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "economic_transactions_revenue_categories_revenue_transactions",
+				Columns:    []*schema.Column{EconomicTransactionsColumns[28]},
+				RefColumns: []*schema.Column{RevenueCategoriesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "economic_transactions_sheep_economic_transactions",
+				Columns:    []*schema.Column{EconomicTransactionsColumns[29]},
+				RefColumns: []*schema.Column{SheepColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "economictransaction_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_type_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[1], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_status_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[12], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_accounting_status_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[13], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_cost_category_id_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[25], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_revenue_category_id_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[28], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_sheep_id_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[29], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_flock_id_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[26], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_batch_id_transaction_date",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[27], EconomicTransactionsColumns[3]},
+			},
+			{
+				Name:    "economictransaction_recurrence_group_id",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[17]},
+			},
+			{
+				Name:    "economictransaction_reversal_of_id",
+				Unique:  false,
+				Columns: []*schema.Column{EconomicTransactionsColumns[19]},
+			},
+		},
+	}
+	// FlocksColumns holds the columns for the "flocks" table.
+	FlocksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "name", Type: field.TypeString, Unique: true, Size: 100},
+		{Name: "location", Type: field.TypeString, Nullable: true, Size: 120},
+		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// FlocksTable holds the schema information for the "flocks" table.
+	FlocksTable = &schema.Table{
+		Name:       "flocks",
+		Columns:    FlocksColumns,
+		PrimaryKey: []*schema.Column{FlocksColumns[0]},
+	}
+	// LivestockValuationsColumns holds the columns for the "livestock_valuations" table.
+	LivestockValuationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "valuation_date", Type: field.TypeString, Size: 10},
+		{Name: "entry_type", Type: field.TypeEnum, Enums: []string{"purchase", "self_raised", "cost_accumulation", "manual_adjustment", "write_off", "reversal"}, Default: "manual_adjustment"},
+		{Name: "amount_cents", Type: field.TypeInt64},
+		{Name: "estimated_sale_value_cents", Type: field.TypeInt64, Nullable: true},
+		{Name: "basis", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "source_type", Type: field.TypeString, Nullable: true, Size: 50},
+		{Name: "source_id", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "transaction_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "sheep_id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+	}
+	// LivestockValuationsTable holds the schema information for the "livestock_valuations" table.
+	LivestockValuationsTable = &schema.Table{
+		Name:       "livestock_valuations",
+		Columns:    LivestockValuationsColumns,
+		PrimaryKey: []*schema.Column{LivestockValuationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "livestock_valuations_economic_transactions_valuations",
+				Columns:    []*schema.Column{LivestockValuationsColumns[9]},
+				RefColumns: []*schema.Column{EconomicTransactionsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "livestock_valuations_sheep_valuations",
+				Columns:    []*schema.Column{LivestockValuationsColumns[10]},
+				RefColumns: []*schema.Column{SheepColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "livestockvaluation_sheep_id_valuation_date",
+				Unique:  false,
+				Columns: []*schema.Column{LivestockValuationsColumns[10], LivestockValuationsColumns[1]},
+			},
+			{
+				Name:    "livestockvaluation_valuation_date",
+				Unique:  false,
+				Columns: []*schema.Column{LivestockValuationsColumns[1]},
+			},
+			{
+				Name:    "livestockvaluation_transaction_id",
+				Unique:  false,
+				Columns: []*schema.Column{LivestockValuationsColumns[9]},
+			},
+		},
+	}
+	// ProductionBatchesColumns holds the columns for the "production_batches" table.
+	ProductionBatchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 50},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "start_date", Type: field.TypeString, Size: 10},
+		{Name: "end_date", Type: field.TypeString, Nullable: true, Size: 10},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"active", "closed"}, Default: "active"},
+		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProductionBatchesTable holds the schema information for the "production_batches" table.
+	ProductionBatchesTable = &schema.Table{
+		Name:       "production_batches",
+		Columns:    ProductionBatchesColumns,
+		PrimaryKey: []*schema.Column{ProductionBatchesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "productionbatch_status_start_date",
+				Unique:  false,
+				Columns: []*schema.Column{ProductionBatchesColumns[5], ProductionBatchesColumns[3]},
+			},
+		},
+	}
+	// RevenueCategoriesColumns holds the columns for the "revenue_categories" table.
+	RevenueCategoriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 50},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "is_system", Type: field.TypeBool, Default: false},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "sort_order", Type: field.TypeInt, Default: 100},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// RevenueCategoriesTable holds the schema information for the "revenue_categories" table.
+	RevenueCategoriesTable = &schema.Table{
+		Name:       "revenue_categories",
+		Columns:    RevenueCategoriesColumns,
+		PrimaryKey: []*schema.Column{RevenueCategoriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "revenuecategory_active",
+				Unique:  false,
+				Columns: []*schema.Column{RevenueCategoriesColumns[4]},
+			},
+		},
+	}
 	// SheepColumns holds the columns for the "sheep" table.
 	SheepColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
@@ -271,14 +634,33 @@ var (
 		{Name: "birth_date", Type: field.TypeString, Nullable: true, Size: 10},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"active", "sold", "deceased", "culled"}, Default: "active"},
 		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "breed", Type: field.TypeString, Nullable: true, Size: 100},
+		{Name: "birth_weight_grams", Type: field.TypeInt, Nullable: true},
+		{Name: "current_weight_grams", Type: field.TypeInt, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "flock_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
+		{Name: "batch_id", Type: field.TypeUUID, Nullable: true, SchemaType: map[string]string{"postgres": "uuid", "sqlite3": "text"}},
 	}
 	// SheepTable holds the schema information for the "sheep" table.
 	SheepTable = &schema.Table{
 		Name:       "sheep",
 		Columns:    SheepColumns,
 		PrimaryKey: []*schema.Column{SheepColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "sheep_flocks_sheep",
+				Columns:    []*schema.Column{SheepColumns[12]},
+				RefColumns: []*schema.Column{FlocksColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "sheep_production_batches_sheep",
+				Columns:    []*schema.Column{SheepColumns[13]},
+				RefColumns: []*schema.Column{ProductionBatchesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "sheep_status_sex",
@@ -292,6 +674,21 @@ var (
 			},
 			{
 				Name:    "sheep_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SheepColumns[10]},
+			},
+			{
+				Name:    "sheep_flock_id",
+				Unique:  false,
+				Columns: []*schema.Column{SheepColumns[12]},
+			},
+			{
+				Name:    "sheep_batch_id",
+				Unique:  false,
+				Columns: []*schema.Column{SheepColumns[13]},
+			},
+			{
+				Name:    "sheep_breed",
 				Unique:  false,
 				Columns: []*schema.Column{SheepColumns[7]},
 			},
@@ -378,6 +775,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AccountingPeriodsTable,
 		AdminUsersTable,
 		AppSettingsTable,
 		AuditLogsTable,
@@ -385,7 +783,14 @@ var (
 		BirthLambsTable,
 		BirthRecordsTable,
 		BreedingRecordsTable,
+		CostAllocationsTable,
+		CostCategoriesTable,
 		DueDateHistoryTable,
+		EconomicTransactionsTable,
+		FlocksTable,
+		LivestockValuationsTable,
+		ProductionBatchesTable,
+		RevenueCategoriesTable,
 		SheepTable,
 		SheepCodeSequencesTable,
 		SheepPhotosTable,
@@ -394,6 +799,9 @@ var (
 )
 
 func init() {
+	AccountingPeriodsTable.Annotation = &entsql.Annotation{
+		Table: "accounting_periods",
+	}
 	AppSettingsTable.Annotation = &entsql.Annotation{
 		Table: "app_settings",
 	}
@@ -416,10 +824,44 @@ func init() {
 	BreedingRecordsTable.Annotation = &entsql.Annotation{
 		Table: "breeding_records",
 	}
+	CostAllocationsTable.ForeignKeys[0].RefTable = EconomicTransactionsTable
+	CostAllocationsTable.ForeignKeys[1].RefTable = FlocksTable
+	CostAllocationsTable.ForeignKeys[2].RefTable = ProductionBatchesTable
+	CostAllocationsTable.ForeignKeys[3].RefTable = SheepTable
+	CostAllocationsTable.Annotation = &entsql.Annotation{
+		Table: "cost_allocations",
+	}
+	CostCategoriesTable.Annotation = &entsql.Annotation{
+		Table: "cost_categories",
+	}
 	DueDateHistoryTable.ForeignKeys[0].RefTable = BreedingRecordsTable
 	DueDateHistoryTable.Annotation = &entsql.Annotation{
 		Table: "due_date_history",
 	}
+	EconomicTransactionsTable.ForeignKeys[0].RefTable = CostCategoriesTable
+	EconomicTransactionsTable.ForeignKeys[1].RefTable = FlocksTable
+	EconomicTransactionsTable.ForeignKeys[2].RefTable = ProductionBatchesTable
+	EconomicTransactionsTable.ForeignKeys[3].RefTable = RevenueCategoriesTable
+	EconomicTransactionsTable.ForeignKeys[4].RefTable = SheepTable
+	EconomicTransactionsTable.Annotation = &entsql.Annotation{
+		Table: "economic_transactions",
+	}
+	FlocksTable.Annotation = &entsql.Annotation{
+		Table: "flocks",
+	}
+	LivestockValuationsTable.ForeignKeys[0].RefTable = EconomicTransactionsTable
+	LivestockValuationsTable.ForeignKeys[1].RefTable = SheepTable
+	LivestockValuationsTable.Annotation = &entsql.Annotation{
+		Table: "livestock_valuations",
+	}
+	ProductionBatchesTable.Annotation = &entsql.Annotation{
+		Table: "production_batches",
+	}
+	RevenueCategoriesTable.Annotation = &entsql.Annotation{
+		Table: "revenue_categories",
+	}
+	SheepTable.ForeignKeys[0].RefTable = FlocksTable
+	SheepTable.ForeignKeys[1].RefTable = ProductionBatchesTable
 	SheepTable.Annotation = &entsql.Annotation{
 		Table: "sheep",
 	}

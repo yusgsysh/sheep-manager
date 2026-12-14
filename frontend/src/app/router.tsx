@@ -21,6 +21,13 @@ import { ArchivePage } from "../features/archive/ArchivePage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SetupPage } from "../features/setup/SetupPage";
 import { MorePage } from "../features/more/MorePage";
+import { EconomicsDashboardPage } from "../features/economics/EconomicsDashboardPage";
+import { TransactionsPage } from "../features/economics/TransactionsPage";
+import { TransactionFormPage } from "../features/economics/TransactionFormPage";
+import { ValuationsPage } from "../features/economics/ValuationsPage";
+import { EconomicsSettingsPage } from "../features/economics/EconomicsSettingsPage";
+import { FlocksPage } from "../features/economics/FlocksPage";
+import { BatchesPage } from "../features/economics/BatchesPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading, setupRequired } = useAuth();
@@ -83,6 +90,14 @@ export function AppRouter() {
         <Route path="/archive" element={<ArchivePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/more" element={<MorePage />} />
+        <Route path="/economics" element={<EconomicsDashboardPage />} />
+        <Route path="/economics/transactions" element={<TransactionsPage />} />
+        <Route path="/economics/transactions/new" element={<TransactionFormPage />} />
+        <Route path="/economics/transactions/:id/edit" element={<TransactionFormPage />} />
+        <Route path="/economics/valuations" element={<ValuationsPage />} />
+        <Route path="/economics/flocks" element={<FlocksPage />} />
+        <Route path="/economics/batches" element={<BatchesPage />} />
+        <Route path="/economics/settings" element={<EconomicsSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />
     </Routes>

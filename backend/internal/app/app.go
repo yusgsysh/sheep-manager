@@ -25,6 +25,7 @@ import (
 	breedingmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/breeding"
 	calendarmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/calendar"
 	dashboardmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/dashboard"
+	economicsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/economics"
 	settingsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/settings"
 	sheepmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/internal/storage"
@@ -67,6 +68,12 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 
+	economicsService, err := economicsmodule.NewService(ctx, client, settingsService)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+
 	photoService := sheepmodule.NewPhotoService(client, store, cfg.MaxUploadBytes)
 	sheepService := sheepmodule.NewService(client, settingsService, photoService)
 	authService := auth.NewService(client, cfg)
@@ -88,6 +95,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		calendarmodule.NewHandler(calendarmodule.NewService(client, settingsService)),
 		settingsmodule.NewHandler(settingsService),
 		auditmodule.NewHandler(auditmodule.NewService(client)),
+		economicsmodule.NewHandler(economicsService),
 	)
 	a.serveFrontend()
 	return a, nil

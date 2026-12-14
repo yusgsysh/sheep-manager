@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Camera, Pencil, RefreshCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Camera, Pencil, RefreshCcw, Trash2, Wallet } from "lucide-react";
 import { useRef, useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -32,6 +32,11 @@ export function SheepDetailPage() {
     queryFn: () => api.getSheep(id!),
     enabled: Boolean(id),
   });
+  const { data: economics } = useQuery({
+    queryKey: ["economics", "sheep", id],
+    queryFn: () => api.getSheepEconomics(id!),
+    enabled: Boolean(id),
+  });
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["sheep"] });
@@ -39,6 +44,7 @@ export function SheepDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["breeding"] });
     void queryClient.invalidateQueries({ queryKey: ["birth"] });
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
+    void queryClient.invalidateQueries({ queryKey: ["economics"] });
   };
 
   const upload = useMutation({
@@ -141,6 +147,10 @@ export function SheepDetailPage() {
                 <dd className="text-stone-800">{ageLabel(data.birth_date)}</dd>
               </div>
               <div>
+                <dt className="text-xs text-stone-500">品种</dt>
+                <dd className="text-stone-800">{data.breed || "—"}</dd>
+              </div>
+              <div>
                 <dt className="text-xs text-stone-500">创建时间</dt>
                 <dd className="text-stone-800">{formatDate(data.created_at)}</dd>
               </div>
@@ -190,6 +200,42 @@ export function SheepDetailPage() {
           )}
         </div>
         <ErrorNotice message={photoError} />
+      </Card>
+
+      <Card>
+        <CardTitle action={<Link to={`/economics/transactions?sheep_id=${data.id}`} className="text-sm text-brand-700">收支明细</Link>}>
+          <span className="flex items-center gap-1.5"><Wallet className="h-4 w-4 text-brand-600" /> 经济核算</span>
+        </CardTitle>
+        {economics ? (
+          <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-xl bg-stone-50 px-3 py-2">
+                <p className="text-[11px] text-stone-500">资产账面价值</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-stone-800">{economics.book_value} 元</p>
+              </div>
+              <div className="rounded-xl bg-stone-50 px-3 py-2">
+                <p className="text-[11px] text-stone-500">预计销售价值</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-stone-800">{economics.estimated_sale_value ? `${economics.estimated_sale_value} 元` : "未评估"}</p>
+              </div>
+              <div className="rounded-xl bg-stone-50 px-3 py-2">
+                <p className="text-[11px] text-stone-500">累计成本 / 收入</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-stone-800">{economics.total_cost} / {economics.total_revenue}</p>
+              </div>
+              <div className="rounded-xl bg-stone-50 px-3 py-2">
+                <p className="text-[11px] text-stone-500">净利润</p>
+                <p className={`mt-0.5 text-sm font-semibold tabular-nums ${economics.net_profit.startsWith("-") ? "text-rose-700" : "text-brand-700"}`}>{economics.net_profit} 元</p>
+              </div>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-stone-500">成本自动累计资产价值；出售、死亡或淘汰时自动核销。估值变化不计入经营收入。</p>
+          </>
+        ) : (
+          <p className="text-sm text-stone-500">正在读取经济数据…</p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <LinkButton to={`/economics/transactions/new?type=expense&sheep_id=${data.id}`} size="sm" variant="secondary">记支出</LinkButton>
+          <LinkButton to={`/economics/transactions/new?type=revenue&sheep_id=${data.id}`} size="sm" variant="secondary">记收入</LinkButton>
+          <LinkButton to="/economics/valuations" size="sm" variant="secondary">资产估值</LinkButton>
+        </div>
       </Card>
 
       {active && (

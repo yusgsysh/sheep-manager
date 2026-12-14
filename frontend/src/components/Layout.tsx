@@ -24,6 +24,13 @@ const pageTitles: Record<string, string> = {
   "/archive": "历史档案",
   "/settings": "设置",
   "/more": "更多",
+  "/economics": "经济核算",
+  "/economics/transactions": "收支台账",
+  "/economics/transactions/new": "记一笔",
+  "/economics/valuations": "资产估值",
+  "/economics/flocks": "羊群核算",
+  "/economics/batches": "批次核算",
+  "/economics/settings": "分类与期间",
 };
 
 export function Layout() {

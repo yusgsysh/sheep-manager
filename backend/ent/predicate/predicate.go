@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// AccountingPeriod is the predicate function for accountingperiod builders.
+type AccountingPeriod func(*sql.Selector)
+
 // AdminUser is the predicate function for adminuser builders.
 type AdminUser func(*sql.Selector)
 
@@ -27,8 +30,29 @@ type BirthRecord func(*sql.Selector)
 // BreedingRecord is the predicate function for breedingrecord builders.
 type BreedingRecord func(*sql.Selector)
 
+// CostAllocation is the predicate function for costallocation builders.
+type CostAllocation func(*sql.Selector)
+
+// CostCategory is the predicate function for costcategory builders.
+type CostCategory func(*sql.Selector)
+
 // DueDateHistory is the predicate function for duedatehistory builders.
 type DueDateHistory func(*sql.Selector)
+
+// EconomicTransaction is the predicate function for economictransaction builders.
+type EconomicTransaction func(*sql.Selector)
+
+// Flock is the predicate function for flock builders.
+type Flock func(*sql.Selector)
+
+// LivestockValuation is the predicate function for livestockvaluation builders.
+type LivestockValuation func(*sql.Selector)
+
+// ProductionBatch is the predicate function for productionbatch builders.
+type ProductionBatch func(*sql.Selector)
+
+// RevenueCategory is the predicate function for revenuecategory builders.
+type RevenueCategory func(*sql.Selector)
 
 // Sheep is the predicate function for sheep builders.
 type Sheep func(*sql.Selector)

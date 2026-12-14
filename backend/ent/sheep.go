@@ -10,6 +10,8 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 )
 
@@ -30,6 +32,16 @@ type Sheep struct {
 	Status sheep.Status `json:"status,omitempty"`
 	// Notes holds the value of the "notes" field.
 	Notes string `json:"notes,omitempty"`
+	// FlockID holds the value of the "flock_id" field.
+	FlockID uuid.UUID `json:"flock_id,omitempty"`
+	// BatchID holds the value of the "batch_id" field.
+	BatchID uuid.UUID `json:"batch_id,omitempty"`
+	// Breed holds the value of the "breed" field.
+	Breed string `json:"breed,omitempty"`
+	// BirthWeightGrams holds the value of the "birth_weight_grams" field.
+	BirthWeightGrams int `json:"birth_weight_grams,omitempty"`
+	// CurrentWeightGrams holds the value of the "current_weight_grams" field.
+	CurrentWeightGrams int `json:"current_weight_grams,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -52,9 +64,19 @@ type SheepEdges struct {
 	StatusHistory []*SheepStatusHistory `json:"status_history,omitempty"`
 	// BirthLambs holds the value of the birth_lambs edge.
 	BirthLambs []*BirthLamb `json:"birth_lambs,omitempty"`
+	// Flock holds the value of the flock edge.
+	Flock *Flock `json:"flock,omitempty"`
+	// Batch holds the value of the batch edge.
+	Batch *ProductionBatch `json:"batch,omitempty"`
+	// EconomicTransactions holds the value of the economic_transactions edge.
+	EconomicTransactions []*EconomicTransaction `json:"economic_transactions,omitempty"`
+	// CostAllocations holds the value of the cost_allocations edge.
+	CostAllocations []*CostAllocation `json:"cost_allocations,omitempty"`
+	// Valuations holds the value of the valuations edge.
+	Valuations []*LivestockValuation `json:"valuations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [10]bool
 }
 
 // PhotosOrErr returns the Photos value or an error if the edge
@@ -102,16 +124,67 @@ func (e SheepEdges) BirthLambsOrErr() ([]*BirthLamb, error) {
 	return nil, &NotLoadedError{edge: "birth_lambs"}
 }
 
+// FlockOrErr returns the Flock value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SheepEdges) FlockOrErr() (*Flock, error) {
+	if e.Flock != nil {
+		return e.Flock, nil
+	} else if e.loadedTypes[5] {
+		return nil, &NotFoundError{label: flock.Label}
+	}
+	return nil, &NotLoadedError{edge: "flock"}
+}
+
+// BatchOrErr returns the Batch value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SheepEdges) BatchOrErr() (*ProductionBatch, error) {
+	if e.Batch != nil {
+		return e.Batch, nil
+	} else if e.loadedTypes[6] {
+		return nil, &NotFoundError{label: productionbatch.Label}
+	}
+	return nil, &NotLoadedError{edge: "batch"}
+}
+
+// EconomicTransactionsOrErr returns the EconomicTransactions value or an error if the edge
+// was not loaded in eager-loading.
+func (e SheepEdges) EconomicTransactionsOrErr() ([]*EconomicTransaction, error) {
+	if e.loadedTypes[7] {
+		return e.EconomicTransactions, nil
+	}
+	return nil, &NotLoadedError{edge: "economic_transactions"}
+}
+
+// CostAllocationsOrErr returns the CostAllocations value or an error if the edge
+// was not loaded in eager-loading.
+func (e SheepEdges) CostAllocationsOrErr() ([]*CostAllocation, error) {
+	if e.loadedTypes[8] {
+		return e.CostAllocations, nil
+	}
+	return nil, &NotLoadedError{edge: "cost_allocations"}
+}
+
+// ValuationsOrErr returns the Valuations value or an error if the edge
+// was not loaded in eager-loading.
+func (e SheepEdges) ValuationsOrErr() ([]*LivestockValuation, error) {
+	if e.loadedTypes[9] {
+		return e.Valuations, nil
+	}
+	return nil, &NotLoadedError{edge: "valuations"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Sheep) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case sheep.FieldSheepCode, sheep.FieldName, sheep.FieldSex, sheep.FieldBirthDate, sheep.FieldStatus, sheep.FieldNotes:
+		case sheep.FieldBirthWeightGrams, sheep.FieldCurrentWeightGrams:
+			values[i] = new(sql.NullInt64)
+		case sheep.FieldSheepCode, sheep.FieldName, sheep.FieldSex, sheep.FieldBirthDate, sheep.FieldStatus, sheep.FieldNotes, sheep.FieldBreed:
 			values[i] = new(sql.NullString)
 		case sheep.FieldCreatedAt, sheep.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
-		case sheep.FieldID:
+		case sheep.FieldID, sheep.FieldFlockID, sheep.FieldBatchID:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -170,6 +243,36 @@ func (_m *Sheep) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Notes = value.String
 			}
+		case sheep.FieldFlockID:
+			if value, ok := values[i].(*uuid.UUID); !ok {
+				return fmt.Errorf("unexpected type %T for field flock_id", values[i])
+			} else if value != nil {
+				_m.FlockID = *value
+			}
+		case sheep.FieldBatchID:
+			if value, ok := values[i].(*uuid.UUID); !ok {
+				return fmt.Errorf("unexpected type %T for field batch_id", values[i])
+			} else if value != nil {
+				_m.BatchID = *value
+			}
+		case sheep.FieldBreed:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field breed", values[i])
+			} else if value.Valid {
+				_m.Breed = value.String
+			}
+		case sheep.FieldBirthWeightGrams:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field birth_weight_grams", values[i])
+			} else if value.Valid {
+				_m.BirthWeightGrams = int(value.Int64)
+			}
+		case sheep.FieldCurrentWeightGrams:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field current_weight_grams", values[i])
+			} else if value.Valid {
+				_m.CurrentWeightGrams = int(value.Int64)
+			}
 		case sheep.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -220,6 +323,31 @@ func (_m *Sheep) QueryBirthLambs() *BirthLambQuery {
 	return NewSheepClient(_m.config).QueryBirthLambs(_m)
 }
 
+// QueryFlock queries the "flock" edge of the Sheep entity.
+func (_m *Sheep) QueryFlock() *FlockQuery {
+	return NewSheepClient(_m.config).QueryFlock(_m)
+}
+
+// QueryBatch queries the "batch" edge of the Sheep entity.
+func (_m *Sheep) QueryBatch() *ProductionBatchQuery {
+	return NewSheepClient(_m.config).QueryBatch(_m)
+}
+
+// QueryEconomicTransactions queries the "economic_transactions" edge of the Sheep entity.
+func (_m *Sheep) QueryEconomicTransactions() *EconomicTransactionQuery {
+	return NewSheepClient(_m.config).QueryEconomicTransactions(_m)
+}
+
+// QueryCostAllocations queries the "cost_allocations" edge of the Sheep entity.
+func (_m *Sheep) QueryCostAllocations() *CostAllocationQuery {
+	return NewSheepClient(_m.config).QueryCostAllocations(_m)
+}
+
+// QueryValuations queries the "valuations" edge of the Sheep entity.
+func (_m *Sheep) QueryValuations() *LivestockValuationQuery {
+	return NewSheepClient(_m.config).QueryValuations(_m)
+}
+
 // Update returns a builder for updating this Sheep.
 // Note that you need to call Sheep.Unwrap() before calling this method if this Sheep
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -260,6 +388,21 @@ func (_m *Sheep) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("notes=")
 	builder.WriteString(_m.Notes)
+	builder.WriteString(", ")
+	builder.WriteString("flock_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.FlockID))
+	builder.WriteString(", ")
+	builder.WriteString("batch_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BatchID))
+	builder.WriteString(", ")
+	builder.WriteString("breed=")
+	builder.WriteString(_m.Breed)
+	builder.WriteString(", ")
+	builder.WriteString("birth_weight_grams=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BirthWeightGrams))
+	builder.WriteString(", ")
+	builder.WriteString("current_weight_grams=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CurrentWeightGrams))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

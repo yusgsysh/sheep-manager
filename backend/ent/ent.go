@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/yusgsysh/sheep-manager/backend/ent/accountingperiod"
 	"github.com/yusgsysh/sheep-manager/backend/ent/adminuser"
 	"github.com/yusgsysh/sheep-manager/backend/ent/appsetting"
 	"github.com/yusgsysh/sheep-manager/backend/ent/auditlog"
@@ -19,7 +20,14 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costcategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/duedatehistory"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
+	"github.com/yusgsysh/sheep-manager/backend/ent/revenuecategory"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepcodesequence"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
@@ -84,18 +92,26 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			adminuser.Table:          adminuser.ValidColumn,
-			appsetting.Table:         appsetting.ValidColumn,
-			auditlog.Table:           auditlog.ValidColumn,
-			authsession.Table:        authsession.ValidColumn,
-			birthlamb.Table:          birthlamb.ValidColumn,
-			birthrecord.Table:        birthrecord.ValidColumn,
-			breedingrecord.Table:     breedingrecord.ValidColumn,
-			duedatehistory.Table:     duedatehistory.ValidColumn,
-			sheep.Table:              sheep.ValidColumn,
-			sheepcodesequence.Table:  sheepcodesequence.ValidColumn,
-			sheepphoto.Table:         sheepphoto.ValidColumn,
-			sheepstatushistory.Table: sheepstatushistory.ValidColumn,
+			accountingperiod.Table:    accountingperiod.ValidColumn,
+			adminuser.Table:           adminuser.ValidColumn,
+			appsetting.Table:          appsetting.ValidColumn,
+			auditlog.Table:            auditlog.ValidColumn,
+			authsession.Table:         authsession.ValidColumn,
+			birthlamb.Table:           birthlamb.ValidColumn,
+			birthrecord.Table:         birthrecord.ValidColumn,
+			breedingrecord.Table:      breedingrecord.ValidColumn,
+			costallocation.Table:      costallocation.ValidColumn,
+			costcategory.Table:        costcategory.ValidColumn,
+			duedatehistory.Table:      duedatehistory.ValidColumn,
+			economictransaction.Table: economictransaction.ValidColumn,
+			flock.Table:               flock.ValidColumn,
+			livestockvaluation.Table:  livestockvaluation.ValidColumn,
+			productionbatch.Table:     productionbatch.ValidColumn,
+			revenuecategory.Table:     revenuecategory.ValidColumn,
+			sheep.Table:               sheep.ValidColumn,
+			sheepcodesequence.Table:   sheepcodesequence.ValidColumn,
+			sheepphoto.Table:          sheepphoto.ValidColumn,
+			sheepstatushistory.Table:  sheepstatushistory.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

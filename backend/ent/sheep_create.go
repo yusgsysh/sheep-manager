@@ -14,6 +14,11 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthlamb"
 	"github.com/yusgsysh/sheep-manager/backend/ent/birthrecord"
 	"github.com/yusgsysh/sheep-manager/backend/ent/breedingrecord"
+	"github.com/yusgsysh/sheep-manager/backend/ent/costallocation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/economictransaction"
+	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
+	"github.com/yusgsysh/sheep-manager/backend/ent/livestockvaluation"
+	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepphoto"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheepstatushistory"
@@ -90,6 +95,76 @@ func (_c *SheepCreate) SetNotes(v string) *SheepCreate {
 func (_c *SheepCreate) SetNillableNotes(v *string) *SheepCreate {
 	if v != nil {
 		_c.SetNotes(*v)
+	}
+	return _c
+}
+
+// SetFlockID sets the "flock_id" field.
+func (_c *SheepCreate) SetFlockID(v uuid.UUID) *SheepCreate {
+	_c.mutation.SetFlockID(v)
+	return _c
+}
+
+// SetNillableFlockID sets the "flock_id" field if the given value is not nil.
+func (_c *SheepCreate) SetNillableFlockID(v *uuid.UUID) *SheepCreate {
+	if v != nil {
+		_c.SetFlockID(*v)
+	}
+	return _c
+}
+
+// SetBatchID sets the "batch_id" field.
+func (_c *SheepCreate) SetBatchID(v uuid.UUID) *SheepCreate {
+	_c.mutation.SetBatchID(v)
+	return _c
+}
+
+// SetNillableBatchID sets the "batch_id" field if the given value is not nil.
+func (_c *SheepCreate) SetNillableBatchID(v *uuid.UUID) *SheepCreate {
+	if v != nil {
+		_c.SetBatchID(*v)
+	}
+	return _c
+}
+
+// SetBreed sets the "breed" field.
+func (_c *SheepCreate) SetBreed(v string) *SheepCreate {
+	_c.mutation.SetBreed(v)
+	return _c
+}
+
+// SetNillableBreed sets the "breed" field if the given value is not nil.
+func (_c *SheepCreate) SetNillableBreed(v *string) *SheepCreate {
+	if v != nil {
+		_c.SetBreed(*v)
+	}
+	return _c
+}
+
+// SetBirthWeightGrams sets the "birth_weight_grams" field.
+func (_c *SheepCreate) SetBirthWeightGrams(v int) *SheepCreate {
+	_c.mutation.SetBirthWeightGrams(v)
+	return _c
+}
+
+// SetNillableBirthWeightGrams sets the "birth_weight_grams" field if the given value is not nil.
+func (_c *SheepCreate) SetNillableBirthWeightGrams(v *int) *SheepCreate {
+	if v != nil {
+		_c.SetBirthWeightGrams(*v)
+	}
+	return _c
+}
+
+// SetCurrentWeightGrams sets the "current_weight_grams" field.
+func (_c *SheepCreate) SetCurrentWeightGrams(v int) *SheepCreate {
+	_c.mutation.SetCurrentWeightGrams(v)
+	return _c
+}
+
+// SetNillableCurrentWeightGrams sets the "current_weight_grams" field if the given value is not nil.
+func (_c *SheepCreate) SetNillableCurrentWeightGrams(v *int) *SheepCreate {
+	if v != nil {
+		_c.SetCurrentWeightGrams(*v)
 	}
 	return _c
 }
@@ -211,6 +286,61 @@ func (_c *SheepCreate) AddBirthLambs(v ...*BirthLamb) *SheepCreate {
 	return _c.AddBirthLambIDs(ids...)
 }
 
+// SetFlock sets the "flock" edge to the Flock entity.
+func (_c *SheepCreate) SetFlock(v *Flock) *SheepCreate {
+	return _c.SetFlockID(v.ID)
+}
+
+// SetBatch sets the "batch" edge to the ProductionBatch entity.
+func (_c *SheepCreate) SetBatch(v *ProductionBatch) *SheepCreate {
+	return _c.SetBatchID(v.ID)
+}
+
+// AddEconomicTransactionIDs adds the "economic_transactions" edge to the EconomicTransaction entity by IDs.
+func (_c *SheepCreate) AddEconomicTransactionIDs(ids ...uuid.UUID) *SheepCreate {
+	_c.mutation.AddEconomicTransactionIDs(ids...)
+	return _c
+}
+
+// AddEconomicTransactions adds the "economic_transactions" edges to the EconomicTransaction entity.
+func (_c *SheepCreate) AddEconomicTransactions(v ...*EconomicTransaction) *SheepCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEconomicTransactionIDs(ids...)
+}
+
+// AddCostAllocationIDs adds the "cost_allocations" edge to the CostAllocation entity by IDs.
+func (_c *SheepCreate) AddCostAllocationIDs(ids ...uuid.UUID) *SheepCreate {
+	_c.mutation.AddCostAllocationIDs(ids...)
+	return _c
+}
+
+// AddCostAllocations adds the "cost_allocations" edges to the CostAllocation entity.
+func (_c *SheepCreate) AddCostAllocations(v ...*CostAllocation) *SheepCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCostAllocationIDs(ids...)
+}
+
+// AddValuationIDs adds the "valuations" edge to the LivestockValuation entity by IDs.
+func (_c *SheepCreate) AddValuationIDs(ids ...uuid.UUID) *SheepCreate {
+	_c.mutation.AddValuationIDs(ids...)
+	return _c
+}
+
+// AddValuations adds the "valuations" edges to the LivestockValuation entity.
+func (_c *SheepCreate) AddValuations(v ...*LivestockValuation) *SheepCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddValuationIDs(ids...)
+}
+
 // Mutation returns the SheepMutation object of the builder.
 func (_c *SheepCreate) Mutation() *SheepMutation {
 	return _c.mutation
@@ -300,6 +430,11 @@ func (_c *SheepCreate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Sheep.status": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.Breed(); ok {
+		if err := sheep.BreedValidator(v); err != nil {
+			return &ValidationError{Name: "breed", err: fmt.Errorf(`ent: validator failed for field "Sheep.breed": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Sheep.created_at"`)}
 	}
@@ -364,6 +499,18 @@ func (_c *SheepCreate) createSpec() (*Sheep, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Notes(); ok {
 		_spec.SetField(sheep.FieldNotes, field.TypeString, value)
 		_node.Notes = value
+	}
+	if value, ok := _c.mutation.Breed(); ok {
+		_spec.SetField(sheep.FieldBreed, field.TypeString, value)
+		_node.Breed = value
+	}
+	if value, ok := _c.mutation.BirthWeightGrams(); ok {
+		_spec.SetField(sheep.FieldBirthWeightGrams, field.TypeInt, value)
+		_node.BirthWeightGrams = value
+	}
+	if value, ok := _c.mutation.CurrentWeightGrams(); ok {
+		_spec.SetField(sheep.FieldCurrentWeightGrams, field.TypeInt, value)
+		_node.CurrentWeightGrams = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(sheep.FieldCreatedAt, field.TypeTime, value)
@@ -446,6 +593,88 @@ func (_c *SheepCreate) createSpec() (*Sheep, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(birthlamb.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.FlockIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.FlockTable,
+			Columns: []string{sheep.FlockColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(flock.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.FlockID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BatchIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   sheep.BatchTable,
+			Columns: []string{sheep.BatchColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productionbatch.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.BatchID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EconomicTransactionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.EconomicTransactionsTable,
+			Columns: []string{sheep.EconomicTransactionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(economictransaction.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CostAllocationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.CostAllocationsTable,
+			Columns: []string{sheep.CostAllocationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(costallocation.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ValuationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   sheep.ValuationsTable,
+			Columns: []string{sheep.ValuationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(livestockvaluation.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

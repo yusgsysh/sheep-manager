@@ -103,3 +103,57 @@ export function weekdayLabel(dateString: string): string {
   const date = new Date(`${dateString}T00:00:00Z`);
   return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getUTCDay()];
 }
+
+export const transactionTypeLabels: Record<string, string> = {
+  expense: "支出",
+  revenue: "收入",
+};
+
+export const transactionStatusLabels: Record<string, string> = {
+  active: "有效",
+  reversed: "已冲销",
+  cancelled: "已作废",
+};
+
+export const accountingStatusLabels: Record<string, string> = {
+  pending: "待入账",
+  posted: "已入账",
+};
+
+export const paymentStatusLabels: Record<string, string> = {
+  paid: "已收付",
+  unpaid: "未收付",
+};
+
+export const recurrenceLabels: Record<string, string> = {
+  one_time: "一次性",
+  monthly: "每月",
+  quarterly: "每季度",
+  yearly: "每年",
+};
+
+export const valuationEntryLabels: Record<string, string> = {
+  purchase: "购入成本",
+  self_raised: "自繁培育",
+  cost_accumulation: "成本累计",
+  manual_adjustment: "人工调整",
+  write_off: "处置核销",
+  reversal: "冲回",
+};
+
+export const costKindLabels: Record<string, string> = {
+  direct: "直接成本",
+  indirect: "间接成本",
+};
+
+export const quantityUnitLabels: Record<string, string> = {
+  head: "只",
+  kg: "公斤",
+  g: "克",
+  other: "其他",
+};
+
+export const batchStatusLabels: Record<string, string> = {
+  active: "进行中",
+  closed: "已结束",
+};

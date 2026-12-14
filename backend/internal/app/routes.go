@@ -12,6 +12,7 @@ import (
 	breedingmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/breeding"
 	calendarmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/calendar"
 	dashboardmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/dashboard"
+	economicsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/economics"
 	settingsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/settings"
 	sheepmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/sheep"
 )
@@ -26,6 +27,7 @@ func (a *App) routes(
 	calendarHandler *calendarmodule.Handler,
 	settingsHandler *settingsmodule.Handler,
 	auditHandler *auditmodule.Handler,
+	economicsHandler *economicsmodule.Handler,
 ) {
 	a.engine.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -45,4 +47,5 @@ func (a *App) routes(
 	calendarHandler.Register(protected)
 	settingsHandler.Register(protected)
 	auditHandler.Register(protected)
+	economicsHandler.Register(protected)
 }

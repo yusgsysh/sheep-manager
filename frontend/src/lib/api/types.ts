@@ -141,6 +141,11 @@ export interface Sheep {
   birth_date: string | null;
   status: SheepStatus;
   notes?: string;
+  breed?: string;
+  flock_id: string | null;
+  batch_id: string | null;
+  birth_weight_grams: number | null;
+  current_weight_grams: number | null;
   created_at: string;
   updated_at: string;
   photo_id: string | null;
@@ -241,4 +246,247 @@ export interface ApiErrorBody {
     fields?: Record<string, string>;
     details?: unknown;
   };
+}
+
+export type TransactionType = "expense" | "revenue";
+export type TransactionStatus = "active" | "reversed" | "cancelled";
+export type AccountingStatus = "pending" | "posted";
+export type PaymentStatus = "paid" | "unpaid";
+export type Recurrence = "one_time" | "monthly" | "quarterly" | "yearly";
+export type ValuationEntryType =
+  | "purchase"
+  | "self_raised"
+  | "cost_accumulation"
+  | "manual_adjustment"
+  | "write_off"
+  | "reversal";
+
+export interface CostCategory {
+  id: string;
+  code: string;
+  name: string;
+  kind: "direct" | "indirect";
+  is_system: boolean;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface RevenueCategory {
+  id: string;
+  code: string;
+  name: string;
+  is_system: boolean;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface FlockRef {
+  id: string;
+  name: string;
+}
+
+export interface BatchRef {
+  id: string;
+  code: string;
+  name: string;
+  status: "active" | "closed";
+}
+
+export interface Flock {
+  id: string;
+  name: string;
+  location?: string;
+  notes?: string;
+  active: boolean;
+  sheep_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductionBatch {
+  id: string;
+  code: string;
+  name: string;
+  start_date: string;
+  end_date: string | null;
+  status: "active" | "closed";
+  notes?: string;
+  sheep_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CostAllocation {
+  id: string;
+  target_type: "sheep" | "flock" | "batch";
+  sheep_id?: string;
+  sheep_code?: string;
+  flock_id?: string;
+  flock_name?: string;
+  batch_id?: string;
+  batch_code?: string;
+  amount: string;
+  note?: string;
+  created_at: string;
+}
+
+export interface EconomicTransaction {
+  id: string;
+  type: TransactionType;
+  cost_category?: CostCategory;
+  revenue_category?: RevenueCategory;
+  amount: string;
+  transaction_date: string;
+  quantity: string;
+  quantity_unit?: string;
+  unit_price: string;
+  description?: string;
+  notes?: string;
+  supplier?: string;
+  buyer?: string;
+  document_ref?: string;
+  status: TransactionStatus;
+  accounting_status: AccountingStatus;
+  payment_status: PaymentStatus;
+  payment_date?: string;
+  recurrence: Recurrence;
+  recurrence_group_id?: string;
+  recurrence_end_date?: string;
+  reversal_of_id?: string;
+  reversed_at?: string;
+  sheep?: SheepRef;
+  flock?: FlockRef;
+  batch?: BatchRef;
+  allocations: CostAllocation[];
+  source_type?: string;
+  source_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LivestockValuation {
+  id: string;
+  sheep_id: string;
+  sheep?: SheepRef;
+  valuation_date: string;
+  entry_type: ValuationEntryType;
+  amount: string;
+  estimated_sale_value?: string;
+  basis?: string;
+  source_type?: string;
+  source_id?: string;
+  transaction_id?: string;
+  created_at: string;
+}
+
+export interface AccountingPeriod {
+  id: string;
+  month: string;
+  status: "open" | "closed";
+  closed_at?: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SheepEconomics {
+  sheep_id: string;
+  sheep_code: string;
+  status: SheepStatus;
+  book_value: string;
+  estimated_sale_value?: string;
+  total_cost: string;
+  total_revenue: string;
+  net_profit: string;
+  valuations: LivestockValuation[];
+  transactions: EconomicTransaction[];
+}
+
+export interface EconomicsSummary {
+  total_revenue: string;
+  total_cost: string;
+  direct_cost: string;
+  indirect_cost: string;
+  gross_profit: string;
+  net_profit: string;
+  gross_margin: string;
+  net_margin: string;
+  cost_per_sheep: string;
+  revenue_per_sheep: string;
+  cost_per_kg_gain: string | null;
+  revenue_per_kg: string | null;
+  feed_cost_ratio: string;
+  cash_inflow: string;
+  cash_outflow: string;
+  active_sheep: number;
+  total_sheep: number;
+  total_gain_kg: string | null;
+}
+
+export interface CurrentAssetValue {
+  active_sheep: number;
+  book_value: string;
+  estimated_sale_value: string;
+}
+
+export interface MonthlyEconomics {
+  month: string;
+  revenue: string;
+  cost: string;
+  direct_cost: string;
+  indirect_cost: string;
+  profit: string;
+  net_margin: string;
+  avg_cost_per_sheep: string;
+  revenue_per_kg: string | null;
+  avg_sale_price: string | null;
+}
+
+export interface CostCategoryBreakdown {
+  category_id: string;
+  code: string;
+  name: string;
+  kind: "direct" | "indirect";
+  amount: string;
+  percent: string;
+}
+
+export interface BatchProfitability {
+  batch_id: string;
+  code: string;
+  name: string;
+  status: "active" | "closed";
+  start_date: string;
+  end_date?: string;
+  sheep_count: number;
+  revenue: string;
+  cost: string;
+  profit: string;
+  roi: string;
+}
+
+export interface FlockProfitability {
+  flock_id: string;
+  name: string;
+  sheep_count: number;
+  revenue: string;
+  cost: string;
+  profit: string;
+  margin: string;
+}
+
+export interface EconomicsDashboard {
+  from?: string;
+  to?: string;
+  summary: EconomicsSummary;
+  current_assets: CurrentAssetValue;
+  monthly: MonthlyEconomics[];
+  cost_breakdown: CostCategoryBreakdown[];
+  batches: BatchProfitability[];
+  flocks: FlockProfitability[];
+}
+
+export interface CSVImportResult {
+  imported: number;
+  errors: string[];
 }

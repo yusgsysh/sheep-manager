@@ -23,6 +23,7 @@ import (
 	"github.com/yusgsysh/sheep-manager/backend/internal/domain"
 	"github.com/yusgsysh/sheep-manager/backend/internal/modules/settings"
 	"github.com/yusgsysh/sheep-manager/backend/internal/sheepcode"
+	"github.com/yusgsysh/sheep-manager/backend/internal/valuation"
 )
 
 // ErrNotFound is returned when a sheep does not exist.
@@ -60,19 +61,29 @@ type ListParams struct {
 
 // CreateInput is the sheep creation payload.
 type CreateInput struct {
-	Name      string
-	Sex       string
-	BirthDate *string
-	Notes     string
+	Name               string
+	Sex                string
+	BirthDate          *string
+	Notes              string
+	Breed              string
+	FlockID            *string
+	BatchID            *string
+	BirthWeightGrams   *int
+	CurrentWeightGrams *int
 }
 
 // UpdateInput uses three-state fields: absent (do not change), null (clear) or
 // a value. This lets the client clear the optional birth date.
 type UpdateInput struct {
-	Name      nullableString `json:"name"`
-	Sex       *string        `json:"sex"`
-	BirthDate nullableString `json:"birth_date"`
-	Notes     nullableString `json:"notes"`
+	Name               nullableString `json:"name"`
+	Sex                *string        `json:"sex"`
+	BirthDate          nullableString `json:"birth_date"`
+	Notes              nullableString `json:"notes"`
+	Breed              nullableString `json:"breed"`
+	FlockID            nullableString `json:"flock_id"`
+	BatchID            nullableString `json:"batch_id"`
+	BirthWeightGrams   nullableInt    `json:"birth_weight_grams"`
+	CurrentWeightGrams nullableInt    `json:"current_weight_grams"`
 }
 
 type nullableString struct {
@@ -88,6 +99,26 @@ func (n *nullableString) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Value = &value
+	return nil
+}
+
+type nullableInt struct {
+	Set   bool
+	Value *int
+}
+
+// UnmarshalJSON implements the three-state optional integer.
+func (n *nullableInt) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if string(data) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var value int
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
@@ -280,6 +311,41 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (a
 		if in.BirthDate != nil && *in.BirthDate != "" {
 			builder = builder.SetBirthDate(*in.BirthDate)
 		}
+		if breed := strings.TrimSpace(in.Breed); breed != "" {
+			builder = builder.SetBreed(breed)
+		}
+		if in.FlockID != nil && strings.TrimSpace(*in.FlockID) != "" {
+			flockID, err := uuid.Parse(strings.TrimSpace(*in.FlockID))
+			if err != nil {
+				return &ValidationError{Fields: map[string]string{"flock_id": "无效的羊群编号"}}
+			}
+			if _, err := tx.Flock.Get(ctx, flockID); err != nil {
+				if ent.IsNotFound(err) {
+					return &ValidationError{Fields: map[string]string{"flock_id": "羊群不存在"}}
+				}
+				return err
+			}
+			builder = builder.SetFlockID(flockID)
+		}
+		if in.BatchID != nil && strings.TrimSpace(*in.BatchID) != "" {
+			batchID, err := uuid.Parse(strings.TrimSpace(*in.BatchID))
+			if err != nil {
+				return &ValidationError{Fields: map[string]string{"batch_id": "无效的批次编号"}}
+			}
+			if _, err := tx.ProductionBatch.Get(ctx, batchID); err != nil {
+				if ent.IsNotFound(err) {
+					return &ValidationError{Fields: map[string]string{"batch_id": "批次不存在"}}
+				}
+				return err
+			}
+			builder = builder.SetBatchID(batchID)
+		}
+		if in.BirthWeightGrams != nil {
+			builder = builder.SetBirthWeightGrams(*in.BirthWeightGrams)
+		}
+		if in.CurrentWeightGrams != nil {
+			builder = builder.SetCurrentWeightGrams(*in.CurrentWeightGrams)
+		}
 		row, err := builder.Save(ctx)
 		if err != nil {
 			return fmt.Errorf("create sheep: %w", err)
@@ -315,6 +381,15 @@ func (s *Service) Update(ctx context.Context, actorID, id string, in UpdateInput
 		if err := s.validateDate(*in.BirthDate.Value); err != nil {
 			return api.SheepDetail{}, err
 		}
+	}
+	if in.Breed.Set && in.Breed.Value != nil && utf8.RuneCountInString(strings.TrimSpace(*in.Breed.Value)) > 100 {
+		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"breed": "品种不能超过 100 个字符"}}
+	}
+	if in.BirthWeightGrams.Set && in.BirthWeightGrams.Value != nil && *in.BirthWeightGrams.Value < 0 {
+		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"birth_weight_grams": "初生体重不能为负数"}}
+	}
+	if in.CurrentWeightGrams.Set && in.CurrentWeightGrams.Value != nil && *in.CurrentWeightGrams.Value < 0 {
+		return api.SheepDetail{}, &ValidationError{Fields: map[string]string{"current_weight_grams": "当前体重不能为负数"}}
 	}
 	var oldValues map[string]any
 	var detail api.SheepDetail
@@ -355,6 +430,61 @@ func (s *Service) Update(ctx context.Context, actorID, id string, in UpdateInput
 				builder = builder.ClearNotes()
 			} else {
 				builder = builder.SetNotes(strings.TrimSpace(*in.Notes.Value))
+			}
+		}
+		if in.Breed.Set {
+			if in.Breed.Value == nil || strings.TrimSpace(*in.Breed.Value) == "" {
+				builder = builder.ClearBreed()
+			} else {
+				builder = builder.SetBreed(strings.TrimSpace(*in.Breed.Value))
+			}
+		}
+		if in.FlockID.Set {
+			if in.FlockID.Value == nil || strings.TrimSpace(*in.FlockID.Value) == "" {
+				builder = builder.ClearFlockID()
+			} else {
+				flockID, err := uuid.Parse(strings.TrimSpace(*in.FlockID.Value))
+				if err != nil {
+					return &ValidationError{Fields: map[string]string{"flock_id": "无效的羊群编号"}}
+				}
+				if _, err := tx.Flock.Get(ctx, flockID); err != nil {
+					if ent.IsNotFound(err) {
+						return &ValidationError{Fields: map[string]string{"flock_id": "羊群不存在"}}
+					}
+					return err
+				}
+				builder = builder.SetFlockID(flockID)
+			}
+		}
+		if in.BatchID.Set {
+			if in.BatchID.Value == nil || strings.TrimSpace(*in.BatchID.Value) == "" {
+				builder = builder.ClearBatchID()
+			} else {
+				batchID, err := uuid.Parse(strings.TrimSpace(*in.BatchID.Value))
+				if err != nil {
+					return &ValidationError{Fields: map[string]string{"batch_id": "无效的批次编号"}}
+				}
+				if _, err := tx.ProductionBatch.Get(ctx, batchID); err != nil {
+					if ent.IsNotFound(err) {
+						return &ValidationError{Fields: map[string]string{"batch_id": "批次不存在"}}
+					}
+					return err
+				}
+				builder = builder.SetBatchID(batchID)
+			}
+		}
+		if in.BirthWeightGrams.Set {
+			if in.BirthWeightGrams.Value == nil {
+				builder = builder.ClearBirthWeightGrams()
+			} else {
+				builder = builder.SetBirthWeightGrams(*in.BirthWeightGrams.Value)
+			}
+		}
+		if in.CurrentWeightGrams.Set {
+			if in.CurrentWeightGrams.Value == nil {
+				builder = builder.ClearCurrentWeightGrams()
+			} else {
+				builder = builder.SetCurrentWeightGrams(*in.CurrentWeightGrams.Value)
 			}
 		}
 		updated, err := builder.Save(ctx)
@@ -461,6 +591,12 @@ func (s *Service) ChangeStatus(ctx context.Context, actorID, id string, in Statu
 			Save(ctx); err != nil {
 			return fmt.Errorf("write status history: %w", err)
 		}
+		statusLabel := map[sheep.Status]string{
+			sheep.StatusSold: "已出售", sheep.StatusDeceased: "已死亡", sheep.StatusCulled: "已淘汰",
+		}[target]
+		if err := valuation.WriteOff(ctx, tx, sheepID, changedDate, "羊只状态变更为"+statusLabel+"，自动核销生物资产"); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, tx, actorID, "sheep.status_change", "sheep", id, map[string]any{
 			"status": string(current.Status),
 		}, map[string]any{
@@ -493,6 +629,25 @@ func (s *Service) validateCreate(in CreateInput) error {
 			fields["birth_date"] = "日期格式必须为 YYYY-MM-DD"
 		} else if s.settings.Today() < *in.BirthDate {
 			fields["birth_date"] = "出生日期不能晚于今天"
+		}
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(in.Breed)) > 100 {
+		fields["breed"] = "品种不能超过 100 个字符"
+	}
+	if in.BirthWeightGrams != nil && *in.BirthWeightGrams < 0 {
+		fields["birth_weight_grams"] = "初生体重不能为负数"
+	}
+	if in.CurrentWeightGrams != nil && *in.CurrentWeightGrams < 0 {
+		fields["current_weight_grams"] = "当前体重不能为负数"
+	}
+	if in.FlockID != nil && strings.TrimSpace(*in.FlockID) != "" {
+		if _, err := uuid.Parse(strings.TrimSpace(*in.FlockID)); err != nil {
+			fields["flock_id"] = "无效的羊群编号"
+		}
+	}
+	if in.BatchID != nil && strings.TrimSpace(*in.BatchID) != "" {
+		if _, err := uuid.Parse(strings.TrimSpace(*in.BatchID)); err != nil {
+			fields["batch_id"] = "无效的批次编号"
 		}
 	}
 	if len(fields) > 0 {
@@ -563,6 +718,23 @@ func toSheep(row *ent.Sheep) api.Sheep {
 	if row.BirthDate != "" {
 		birthDate := row.BirthDate
 		out.BirthDate = &birthDate
+	}
+	out.Breed = row.Breed
+	if row.FlockID != uuid.Nil {
+		value := row.FlockID.String()
+		out.FlockID = &value
+	}
+	if row.BatchID != uuid.Nil {
+		value := row.BatchID.String()
+		out.BatchID = &value
+	}
+	if row.BirthWeightGrams != 0 {
+		value := row.BirthWeightGrams
+		out.BirthWeightGrams = &value
+	}
+	if row.CurrentWeightGrams != 0 {
+		value := row.CurrentWeightGrams
+		out.CurrentWeightGrams = &value
 	}
 	if photo := currentPhoto(row.Edges.Photos); photo != nil {
 		id := photo.ID.String()
