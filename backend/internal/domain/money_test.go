@@ -82,7 +82,7 @@ func TestSplitEvenKeepsCentTotal(t *testing.T) {
 
 func TestRatePerUnitAndMoneyPerCount(t *testing.T) {
 	if got := RatePerUnit(10000, 50000); got != "2.00" {
-		t.Fatalf("100 yuan / 50 kg = %s, want 2.00", got)
+		t.Fatalf("100 yuan / 50 jin = %s, want 2.00", got)
 	}
 	if got := RatePerUnit(12345, 0); got != "0.00" {
 		t.Fatalf("zero quantity = %s", got)

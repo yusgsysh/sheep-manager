@@ -90,8 +90,8 @@ export function EconomicsDashboardPage() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           <MiniStat label="单只羊平均成本" value={`${summary.cost_per_sheep} 元`} />
           <MiniStat label="单只羊平均收益" value={`${summary.revenue_per_sheep} 元`} />
-          <MiniStat label="每公斤增重成本" value={summary.cost_per_kg_gain ? `${summary.cost_per_kg_gain} 元/kg` : "暂无体重数据"} />
-          <MiniStat label="每公斤销售收入" value={summary.revenue_per_kg ? `${summary.revenue_per_kg} 元/kg` : "暂无公斤销售数据"} />
+          <MiniStat label="每斤增重成本" value={summary.cost_per_jin_gain ? `${summary.cost_per_jin_gain} 元/斤` : "暂无体重数据"} />
+          <MiniStat label="每斤销售收入" value={summary.revenue_per_jin ? `${summary.revenue_per_jin} 元/斤` : "暂无斤重销售数据"} />
           <MiniStat label="饲料成本占比" value={`${summary.feed_cost_ratio}%`} />
           <MiniStat label="直接成本" value={`${summary.direct_cost} 元`} />
           <MiniStat label="间接成本" value={`${summary.indirect_cost} 元`} />
@@ -99,7 +99,7 @@ export function EconomicsDashboardPage() {
         </div>
         <p className="mt-3 text-xs leading-5 text-stone-500">
           核算羊只 {summary.total_sheep} 只，其中在养 {summary.active_sheep} 只
-          {summary.total_gain_kg ? ` · 已记录增重 ${summary.total_gain_kg} 公斤` : ""}。
+          {summary.total_gain_jin ? ` · 已记录增重 ${summary.total_gain_jin} 斤` : ""}。
         </p>
       </Card>
 
@@ -152,7 +152,7 @@ export function EconomicsDashboardPage() {
                     <th className="py-2 pr-2 font-medium">净利率</th>
                     <th className="py-2 pr-2 font-medium">单只成本</th>
                     <th className="py-2 pr-2 font-medium">销售均价</th>
-                    <th className="py-2 pr-2 font-medium">每公斤收入</th>
+                    <th className="py-2 pr-2 font-medium">每斤收入</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 tabular-nums text-stone-700">
@@ -165,7 +165,7 @@ export function EconomicsDashboardPage() {
                       <td className="py-2 pr-2">{item.net_margin}%</td>
                       <td className="py-2 pr-2">{item.avg_cost_per_sheep}</td>
                       <td className="py-2 pr-2">{item.avg_sale_price ?? "—"}</td>
-                      <td className="py-2 pr-2">{item.revenue_per_kg ?? "—"}</td>
+                      <td className="py-2 pr-2">{item.revenue_per_jin ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -251,7 +251,7 @@ func fixedZero(decimals int) string {
 }
 
 // RatePerUnit renders cents per one unit where quantityMilli is expressed in
-// thousandths of a unit (kg, head, ...), rounded to two decimal yuan.
+// thousandths of a unit (jin, head, ...), rounded to two decimal yuan.
 func RatePerUnit(cents, quantityMilli int64) string {
 	if quantityMilli == 0 {
 		return "0.00"

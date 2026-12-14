@@ -413,14 +413,14 @@ export interface EconomicsSummary {
   net_margin: string;
   cost_per_sheep: string;
   revenue_per_sheep: string;
-  cost_per_kg_gain: string | null;
-  revenue_per_kg: string | null;
+  cost_per_jin_gain: string | null;
+  revenue_per_jin: string | null;
   feed_cost_ratio: string;
   cash_inflow: string;
   cash_outflow: string;
   active_sheep: number;
   total_sheep: number;
-  total_gain_kg: string | null;
+  total_gain_jin: string | null;
 }
 
 export interface CurrentAssetValue {
@@ -438,7 +438,7 @@ export interface MonthlyEconomics {
   profit: string;
   net_margin: string;
   avg_cost_per_sheep: string;
-  revenue_per_kg: string | null;
+  revenue_per_jin: string | null;
   avg_sale_price: string | null;
 }
 

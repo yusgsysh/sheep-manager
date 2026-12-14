@@ -192,12 +192,16 @@ func matchedTransactionCents(txn *ent.EconomicTransaction, sheepByID map[uuid.UU
 	return total
 }
 
-// jinToKgMilli converts thousandths of a jin (500g) to thousandths of a kg.
-func jinToKgMilli(qtyMilli int64) int64 {
-	if qtyMilli >= 0 {
-		return (qtyMilli + 1) / 2
+// weightToJinMilli converts a recorded weight quantity into thousandths of a
+// jin (500g). Legacy kilogram rows are converted exactly: 1 kg = 2 jin.
+func weightToJinMilli(qtyMilli int64, unit string) (int64, bool) {
+	switch unit {
+	case "jin", "斤":
+		return qtyMilli, true
+	case "kg", "公斤":
+		return qtyMilli * 2, true
 	}
-	return (qtyMilli - 1) / 2
+	return 0, false
 }
 
 func scaleQuantity(quantity, matched, total int64) int64 {
@@ -272,7 +276,7 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 	monthly := map[string]*monthlyAccumulator{}
 	var totalRevenue, totalCost, directCost, indirectCost, feedCost int64
 	var cashInflow, cashOutflow int64
-	var totalKgQty, totalKgRevenue int64
+	var totalJinQty, totalJinRevenue int64
 	batchRevenue := map[uuid.UUID]int64{}
 	batchCost := map[uuid.UUID]int64{}
 	flockRevenue := map[uuid.UUID]int64{}
@@ -307,13 +311,9 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 				qty := scaleQuantity(txn.QuantityMilli, matched, txn.AmountCents)
 				acc.salesQty += qty
 				acc.salesAmountWithQty += matched
-				switch txn.QuantityUnit {
-				case "kg":
-					acc.kgQty += qty
-					acc.kgRevenue += matched
-				case "jin":
-					acc.kgQty += jinToKgMilli(qty)
-					acc.kgRevenue += matched
+				if jinQty, ok := weightToJinMilli(qty, txn.QuantityUnit); ok {
+					acc.jinQty += jinQty
+					acc.jinRevenue += matched
 				}
 			}
 		} else {
@@ -393,24 +393,26 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 		TotalSheep:      len(matchedSheep),
 	}
 	if gainGrams > 0 {
-		value := domain.FormatQuantity(gainGrams)
-		summary.TotalGainKg = &value
-		costPerKg := domain.RatePerUnit(totalCost, gainGrams)
-		summary.CostPerKgGain = &costPerKg
+		// 1 gram = 0.002 jin, so thousandths of a jin = grams * 2.
+		gainJinMilli := gainGrams * 2
+		value := domain.FormatQuantity(gainJinMilli)
+		summary.TotalGainJin = &value
+		costPerJin := domain.RatePerUnit(totalCost, gainJinMilli)
+		summary.CostPerJinGain = &costPerJin
 	}
-	// Derive kilogram totals from the monthly map so they reflect only revenue
-	// rows explicitly recorded in kilograms, never head-count sales.
-	totalKgQty = 0
-	totalKgRevenue = 0
+	// Derive jin totals from the monthly map so they reflect only revenue rows
+	// recorded with a weight unit, never head-count sales.
+	totalJinQty = 0
+	totalJinRevenue = 0
 	for _, acc := range monthly {
-		totalKgQty += acc.kgQty
-		totalKgRevenue += acc.kgRevenue
+		totalJinQty += acc.jinQty
+		totalJinRevenue += acc.jinRevenue
 	}
-	if totalKgQty > 0 {
-		value := domain.RatePerUnit(totalKgRevenue, totalKgQty)
-		summary.RevenuePerKg = &value
+	if totalJinQty > 0 {
+		value := domain.RatePerUnit(totalJinRevenue, totalJinQty)
+		summary.RevenuePerJin = &value
 	} else {
-		summary.RevenuePerKg = nil
+		summary.RevenuePerJin = nil
 	}
 
 	// Current retained livestock asset value.
@@ -460,9 +462,9 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 			NetMargin:       domain.PercentDecimal(acc.revenue-acc.cost, acc.revenue),
 			AvgCostPerSheep: domain.MoneyPerCount(acc.cost, denominator),
 		}
-		if acc.kgQty > 0 {
-			value := domain.RatePerUnit(acc.kgRevenue, acc.kgQty)
-			item.RevenuePerKg = &value
+		if acc.jinQty > 0 {
+			value := domain.RatePerUnit(acc.jinRevenue, acc.jinQty)
+			item.RevenuePerJin = &value
 		}
 		if acc.salesQty > 0 && acc.salesAmountWithQty != 0 {
 			value := domain.RatePerUnit(acc.salesAmountWithQty, acc.salesQty)
@@ -584,8 +586,8 @@ type monthlyAccumulator struct {
 	indirectCost       int64
 	salesQty           int64
 	salesAmountWithQty int64
-	kgQty              int64
-	kgRevenue          int64
+	jinQty             int64
+	jinRevenue         int64
 }
 
 func monthlyRangeKeys(filter economicsFilter, monthly map[string]*monthlyAccumulator, fallbackMonth string) []string {

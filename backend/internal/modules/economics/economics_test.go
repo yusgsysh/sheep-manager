@@ -107,8 +107,9 @@ func TestCostAccumulationDashboardAndReversal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sale.UnitPrice != "50.00" || sale.Quantity != "50" {
-		t.Fatalf("sale = %+v", sale)
+	// 50 kg is normalized to 100 jin; 50.00 yuan/kg becomes 25.00 yuan/jin.
+	if sale.UnitPrice != "25.00" || sale.Quantity != "100" || sale.QuantityUnit != "jin" {
+		t.Fatalf("normalized sale = %+v", sale)
 	}
 
 	book, err := valuation.BookValue(ctx, client, animal.ID)
@@ -138,11 +139,14 @@ func TestCostAccumulationDashboardAndReversal(t *testing.T) {
 	if dash.Summary.FeedCostRatio != "18.78" {
 		t.Fatalf("feed ratio = %s", dash.Summary.FeedCostRatio)
 	}
-	if dash.Summary.CostPerKgGain == nil || *dash.Summary.CostPerKgGain != "32.01" {
-		t.Fatalf("cost per kg gain = %v", dash.Summary.CostPerKgGain)
+	if dash.Summary.CostPerJinGain == nil || *dash.Summary.CostPerJinGain != "16.01" {
+		t.Fatalf("cost per jin gain = %v", dash.Summary.CostPerJinGain)
 	}
-	if dash.Summary.TotalGainKg == nil || *dash.Summary.TotalGainKg != "50" {
-		t.Fatalf("gain = %v", dash.Summary.TotalGainKg)
+	if dash.Summary.TotalGainJin == nil || *dash.Summary.TotalGainJin != "100" {
+		t.Fatalf("gain jin = %v", dash.Summary.TotalGainJin)
+	}
+	if dash.Summary.RevenuePerJin == nil || *dash.Summary.RevenuePerJin != "25.00" {
+		t.Fatalf("revenue per jin = %v", dash.Summary.RevenuePerJin)
 	}
 	if dash.CurrentAssets.BookValue != "1500.50" {
 		t.Fatalf("current book value = %s", dash.CurrentAssets.BookValue)
@@ -577,9 +581,9 @@ func TestSellingSheepCreatesRevenueAndUsesJinWeight(t *testing.T) {
 	if dash.Summary.TotalRevenue != "1500.00" || dash.Summary.TotalCost != "200.00" || dash.Summary.NetProfit != "1300.00" {
 		t.Fatalf("dashboard summary = %+v", dash.Summary)
 	}
-	// 1500 yuan / (120.5 jin * 0.5 kg/jin) = 24.90 yuan per kg.
-	if dash.Summary.RevenuePerKg == nil || *dash.Summary.RevenuePerKg != "24.90" {
-		t.Fatalf("revenue per kg = %v, want 24.90", dash.Summary.RevenuePerKg)
+	// 1500 yuan / 120.5 jin = 12.45 yuan per jin.
+	if dash.Summary.RevenuePerJin == nil || *dash.Summary.RevenuePerJin != "12.45" {
+		t.Fatalf("revenue per jin = %v, want 12.45", dash.Summary.RevenuePerJin)
 	}
 	// Invalid sale fields are rejected without changing status.
 	second, err := sheepService.Create(ctx, "", sheepmodule.CreateInput{Sex: "male"})

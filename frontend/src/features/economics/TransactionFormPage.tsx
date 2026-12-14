@@ -101,7 +101,7 @@ export function TransactionFormPage() {
     setAmount(existing.amount);
     setDate(existing.transaction_date);
     setQuantity(existing.quantity === "0" ? "" : existing.quantity);
-    setQuantityUnit(existing.quantity_unit || "head");
+    setQuantityUnit(existing.quantity_unit === "kg" ? "jin" : existing.quantity_unit || "head");
     setUnitPrice(existing.unit_price === "0.00" ? "" : existing.unit_price);
     setDescription(existing.description ?? "");
     setSupplier(existing.supplier ?? "");
@@ -283,9 +283,7 @@ export function TransactionFormPage() {
             <Field label="单位">
               <Select value={quantityUnit} onChange={(event) => setQuantityUnit(event.target.value)} disabled={readOnly || saving}>
                 <option value="head">只</option>
-                <option value="kg">公斤</option>
                 <option value="jin">斤</option>
-                <option value="g">克</option>
                 <option value="other">其他</option>
               </Select>
             </Field>

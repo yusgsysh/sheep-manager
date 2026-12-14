@@ -148,11 +148,25 @@ export const costKindLabels: Record<string, string> = {
 
 export const quantityUnitLabels: Record<string, string> = {
   head: "只",
-  kg: "公斤",
   jin: "斤",
-  g: "克",
   other: "其他",
 };
+
+/** Converts stored grams to a jin (500g) input value. */
+export function gramsToJin(grams?: number | null): string {
+  if (!grams) return "";
+  const jin = grams / 500;
+  return Number.isInteger(jin) ? String(jin) : String(Number(jin.toFixed(3)));
+}
+
+/** Converts a jin input value to stored integer grams. */
+export function jinToGrams(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const jin = Number(trimmed);
+  if (!Number.isFinite(jin) || jin < 0) return null;
+  return Math.round(jin * 500);
+}
 
 export const batchStatusLabels: Record<string, string> = {
   active: "进行中",

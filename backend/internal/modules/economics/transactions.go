@@ -173,6 +173,26 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 			out.unitPrice = int64(parsed)
 		}
 	}
+	// Unify weight quantities on jin (500g). Legacy kg inputs are accepted and
+	// converted exactly (1 kg = 2 jin), including a per-kg unit price.
+	switch strings.ToLower(out.quantityUnit) {
+	case "jin", "斤":
+		out.quantityUnit = "jin"
+	case "kg", "公斤":
+		out.quantityUnit = "jin"
+		out.quantity *= 2
+		if out.unitPrice > 0 {
+			out.unitPrice = (out.unitPrice + 1) / 2
+		}
+	case "g", "克":
+		out.quantityUnit = "jin"
+		if out.quantity > 0 {
+			out.quantity = (out.quantity + 250) / 500
+		}
+		if out.unitPrice > 0 {
+			out.unitPrice *= 500
+		}
+	}
 	if utf8.RuneCountInString(trim(in.Description)) > 255 {
 		fields["description"] = "摘要不能超过 255 个字符"
 	}

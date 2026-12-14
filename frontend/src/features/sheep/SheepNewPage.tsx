@@ -6,7 +6,7 @@ import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, Card, ErrorNotice, Field, Input, LinkButton, PageHeader, Select, Textarea } from "../../components/ui";
-import { todayString } from "../../lib/format";
+import { jinToGrams, todayString } from "../../lib/format";
 
 export function SheepNewPage() {
   const navigate = useNavigate();
@@ -64,8 +64,8 @@ export function SheepNewPage() {
         breed: breed.trim() || null,
         flock_id: flockId || null,
         batch_id: batchId || null,
-        birth_weight_grams: birthWeight.trim() ? Math.round(Number(birthWeight)) : null,
-        current_weight_grams: currentWeight.trim() ? Math.round(Number(currentWeight)) : null,
+        birth_weight_grams: jinToGrams(birthWeight),
+        current_weight_grams: jinToGrams(currentWeight),
       });
       void queryClient.invalidateQueries({ queryKey: ["sheep"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -193,10 +193,10 @@ export function SheepNewPage() {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="初生体重（克）" error={fields.birth_weight_grams}>
+            <Field label="初生体重（斤）" error={fields.birth_weight_grams}>
               <Input type="number" min={0} inputMode="numeric" value={birthWeight} onChange={(event) => setBirthWeight(event.target.value)} placeholder="可留空" disabled={saving} />
             </Field>
-            <Field label="当前体重（克）" error={fields.current_weight_grams}>
+            <Field label="当前体重（斤）" error={fields.current_weight_grams}>
               <Input type="number" min={0} inputMode="numeric" value={currentWeight} onChange={(event) => setCurrentWeight(event.target.value)} placeholder="可留空" disabled={saving} />
             </Field>
           </div>

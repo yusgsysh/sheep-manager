@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { addDays, daysBetween, dueLabel, formatDate, weekdayLabel } from "./format";
+import { addDays, daysBetween, dueLabel, formatDate, gramsToJin, jinToGrams, weekdayLabel } from "./format";
 
 describe("calendar date helpers", () => {
   test("addDays crosses leap days and year boundaries", () => {
@@ -23,5 +23,16 @@ describe("calendar date helpers", () => {
     expect(formatDate("2026-12-12T10:00:00Z")).toBe("2026-12-12");
     expect(formatDate(null)).toBe("—");
     expect(weekdayLabel("2026-12-12")).toBe("周六");
+  });
+});
+
+describe("weight unit conversion", () => {
+  test("converts between jin input and stored grams", () => {
+    expect(jinToGrams("120.5")).toBe(60250);
+    expect(jinToGrams("2")).toBe(1000);
+    expect(jinToGrams("")).toBeNull();
+    expect(gramsToJin(60250)).toBe("120.5");
+    expect(gramsToJin(500)).toBe("1");
+    expect(gramsToJin(null)).toBe("");
   });
 });

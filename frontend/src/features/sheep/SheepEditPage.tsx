@@ -6,7 +6,7 @@ import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, Card, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
-import { todayString } from "../../lib/format";
+import { gramsToJin, jinToGrams, todayString } from "../../lib/format";
 
 export function SheepEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,15 +39,15 @@ export function SheepEditPage() {
     setBreed(data.breed ?? "");
     setFlockId(data.flock_id ?? "");
     setBatchId(data.batch_id ?? "");
-    setBirthWeight(data.birth_weight_grams ? String(data.birth_weight_grams) : "");
-    setCurrentWeight(data.current_weight_grams ? String(data.current_weight_grams) : "");
+    setBirthWeight(gramsToJin(data.birth_weight_grams));
+    setCurrentWeight(gramsToJin(data.current_weight_grams));
   }, [data]);
 
   const dirty = Boolean(data && (
     name !== (data.name ?? "") || sex !== data.sex || birthDate !== (data.birth_date ?? "") || notes !== (data.notes ?? "")
     || breed !== (data.breed ?? "") || flockId !== (data.flock_id ?? "") || batchId !== (data.batch_id ?? "")
-    || birthWeight !== (data.birth_weight_grams ? String(data.birth_weight_grams) : "")
-    || currentWeight !== (data.current_weight_grams ? String(data.current_weight_grams) : "")
+    || birthWeight !== gramsToJin(data.birth_weight_grams)
+    || currentWeight !== gramsToJin(data.current_weight_grams)
   ));
   useEffect(() => {
     if (!dirty) return;
@@ -73,8 +73,8 @@ export function SheepEditPage() {
         breed: breed.trim() || null,
         flock_id: flockId || null,
         batch_id: batchId || null,
-        birth_weight_grams: birthWeight.trim() ? Math.round(Number(birthWeight)) : null,
-        current_weight_grams: currentWeight.trim() ? Math.round(Number(currentWeight)) : null,
+        birth_weight_grams: jinToGrams(birthWeight),
+        current_weight_grams: jinToGrams(currentWeight),
       });
       void queryClient.invalidateQueries({ queryKey: ["sheep"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -137,10 +137,10 @@ export function SheepEditPage() {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="初生体重（克）" error={fields.birth_weight_grams}>
+            <Field label="初生体重（斤）" error={fields.birth_weight_grams}>
               <Input type="number" min={0} inputMode="numeric" value={birthWeight} onChange={(event) => setBirthWeight(event.target.value)} placeholder="可留空" disabled={saving} />
             </Field>
-            <Field label="当前体重（克）" error={fields.current_weight_grams}>
+            <Field label="当前体重（斤）" error={fields.current_weight_grams}>
               <Input type="number" min={0} inputMode="numeric" value={currentWeight} onChange={(event) => setCurrentWeight(event.target.value)} placeholder="可留空" disabled={saving} />
             </Field>
           </div>

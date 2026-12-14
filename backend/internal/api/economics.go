@@ -166,14 +166,14 @@ type EconomicsSummary struct {
 	NetMargin       string  `json:"net_margin"`
 	CostPerSheep    string  `json:"cost_per_sheep"`
 	RevenuePerSheep string  `json:"revenue_per_sheep"`
-	CostPerKgGain   *string `json:"cost_per_kg_gain"`
-	RevenuePerKg    *string `json:"revenue_per_kg"`
+	CostPerJinGain  *string `json:"cost_per_jin_gain"`
+	RevenuePerJin   *string `json:"revenue_per_jin"`
 	FeedCostRatio   string  `json:"feed_cost_ratio"`
 	CashInflow      string  `json:"cash_inflow"`
 	CashOutflow     string  `json:"cash_outflow"`
 	ActiveSheep     int     `json:"active_sheep"`
 	TotalSheep      int     `json:"total_sheep"`
-	TotalGainKg     *string `json:"total_gain_kg"`
+	TotalGainJin    *string `json:"total_gain_jin"`
 }
 
 // CurrentAssetValue distinguishes retained livestock book value from estimates.
@@ -193,7 +193,7 @@ type MonthlyEconomics struct {
 	Profit          string  `json:"profit"`
 	NetMargin       string  `json:"net_margin"`
 	AvgCostPerSheep string  `json:"avg_cost_per_sheep"`
-	RevenuePerKg    *string `json:"revenue_per_kg"`
+	RevenuePerJin   *string `json:"revenue_per_jin"`
 	AvgSalePrice    *string `json:"avg_sale_price"`
 }
 
