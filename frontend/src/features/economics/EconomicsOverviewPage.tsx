@@ -140,8 +140,8 @@ export function EconomicsOverviewPage() {
               const category = item.cost_category ?? item.revenue_category;
               const isRevenue = item.type === "revenue";
               return (
-                <li key={item.id}>
-                  <Link to={`/economics/transactions/${item.id}/edit`} className="flex items-start gap-3.5 py-3.5 first:pt-0 last:pb-0">
+                <li key={item.id} className="py-3.5 first:pt-0 last:pb-0">
+                  <Link to={`/economics/transactions/${item.id}/edit`} className="flex items-start gap-3.5">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${isRevenue ? "bg-brand-50 text-brand-700 ring-brand-100" : "bg-amber-50 text-amber-700 ring-amber-100"}`}>
                       <Receipt className="h-4 w-4" />
                     </span>
