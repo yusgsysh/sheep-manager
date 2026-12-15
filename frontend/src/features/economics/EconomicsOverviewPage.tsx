@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BarChart3, Package, Plus, Receipt, Tag, Wallet } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { Card, CardTitle, EmptyState, ErrorState, LinkButton, PageHeader, PageLoading } from "../../components/ui";
-import { formatDate, transactionTypeLabels } from "../../lib/format";
+import { formatDate, todayString, transactionTypeLabels } from "../../lib/format";
 
 export function EconomicsOverviewPage() {
+  const year = todayString().slice(0, 4);
   const dashboard = useQuery({
-    queryKey: ["economics", "overview"],
-    queryFn: () => api.economicsDashboard(),
+    queryKey: ["economics", "overview", year],
+    queryFn: () => api.economicsDashboard({ from: `${year}-01-01`, to: `${year}-12-31` }),
   });
   const recent = useQuery({
     queryKey: ["economics", "transactions", "recent"],
@@ -44,7 +45,7 @@ export function EconomicsOverviewPage() {
       <PageHeader
         eyebrow="ECONOMICS OVERVIEW"
         title="经济概览"
-        subtitle="快速了解经营情况，直接进入常用功能"
+        subtitle={`快速了解 ${year} 年经营情况，直接进入常用功能`}
         action={
           <LinkButton to="/economics/statistics" size="sm" variant="secondary">
             <BarChart3 className="h-4 w-4" /> 详细统计
@@ -55,21 +56,21 @@ export function EconomicsOverviewPage() {
       <Card className="border-brand-200/80 bg-brand-50/40">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-stone-500">累计净利润</p>
+            <p className="text-xs font-medium text-stone-500">{year} 年净利润</p>
             <p className={`mt-1 text-[30px] font-bold leading-none tabular-nums ${profitNegative ? "text-rose-700" : "text-brand-700"}`}>
               {summary.net_profit}
               <span className="ml-1 text-base font-semibold text-stone-500">元</span>
             </p>
-            <p className="mt-2 text-xs text-stone-500">净利率 {summary.net_margin}% · 已入账记录口径</p>
+            <p className="mt-2 text-xs text-stone-500">净利率 {summary.net_margin}% · {year} 年已入账记录口径</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-white/85 px-3 py-2.5 ring-1 ring-stone-100">
-            <p className="text-[11px] text-stone-500">总收入</p>
+            <p className="text-[11px] text-stone-500">{year} 年总收入</p>
             <p className="mt-1 text-base font-semibold tabular-nums text-stone-900">{summary.total_revenue} 元</p>
           </div>
           <div className="rounded-xl bg-white/85 px-3 py-2.5 ring-1 ring-stone-100">
-            <p className="text-[11px] text-stone-500">总成本</p>
+            <p className="text-[11px] text-stone-500">{year} 年总成本</p>
             <p className="mt-1 text-base font-semibold tabular-nums text-stone-900">{summary.total_cost} 元</p>
           </div>
         </div>
