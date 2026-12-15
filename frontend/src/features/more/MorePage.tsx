@@ -1,15 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Archive, Baby, BarChart3, CalendarDays, ChevronRight, LogOut, Package, Receipt, Settings, Tag, Users, Wallet } from "lucide-react";
+import type { AppMode } from "../../components/AppSwitcher";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, PageHeader } from "../../components/ui";
 
-const links = [
-  { to: "/economics", label: "经济核算", description: "收入、成本、利润与生物资产仪表盘", icon: BarChart3 },
-  { to: "/economics/transactions", label: "收支台账", description: "成本收入记录、分摊、冲销与 CSV 导入导出", icon: Receipt },
-  { to: "/economics/valuations", label: "资产估值", description: "羊只账面价值、预计销售价值与核销", icon: Wallet },
-  { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
-  { to: "/economics/settings", label: "分类与核算期间", description: "自定义收支分类与月度关账", icon: Tag },
+const breedingLinks = [
   { to: "/breeding", label: "配种记录", description: "所有配种、确认与预产期调整", icon: Users },
   { to: "/births", label: "生产记录", description: "生产结果与羔羊明细", icon: Baby },
   { to: "/calendar", label: "繁殖日历", description: "按月份查看预产和生产", icon: CalendarDays },
@@ -17,10 +13,20 @@ const links = [
   { to: "/settings", label: "设置", description: "妊娠天数、提醒天数、时区", icon: Settings },
 ];
 
-export function MorePage() {
+const economicsLinks = [
+  { to: "/economics", label: "经济统计", description: "收入、成本、利润与生物资产仪表盘", icon: BarChart3 },
+  { to: "/economics/transactions", label: "收支台账", description: "成本收入记录、分摊、冲销与 CSV 导入导出", icon: Receipt },
+  { to: "/economics/valuations", label: "资产估值", description: "羊只账面价值、预计销售价值与核销", icon: Wallet },
+  { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
+  { to: "/economics/settings", label: "分类与核算期间", description: "自定义收支分类与月度关账", icon: Tag },
+  { to: "/settings", label: "设置", description: "提醒天数、时区与登录设备", icon: Settings },
+];
+
+export function MorePage({ app = "breeding" }: { app?: AppMode }) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const links = app === "economics" ? economicsLinks : breedingLinks;
 
   async function logout() {
     if (loading) return;
@@ -35,7 +41,11 @@ export function MorePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="MORE & SETTINGS" title="更多" subtitle="牧场管理工具与账号设置" />
+      <PageHeader
+        eyebrow={app === "economics" ? "ECONOMICS & SETTINGS" : "MORE & SETTINGS"}
+        title="更多"
+        subtitle={app === "economics" ? "经济统计工具与账号设置" : "牧场管理工具与账号设置"}
+      />
 
       <Card className="space-y-1 p-2">
         {links.map(({ to, label, description, icon: Icon }) => (

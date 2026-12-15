@@ -96,6 +96,7 @@ export function AppRouter() {
         <Route path="/economics/valuations" element={<ValuationsPage />} />
         <Route path="/economics/batches" element={<BatchesPage />} />
         <Route path="/economics/settings" element={<EconomicsSettingsPage />} />
+        <Route path="/economics/more" element={<MorePage app="economics" />} />
       </Route>
       <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />
     </Routes>

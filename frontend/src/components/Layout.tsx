@@ -1,15 +1,34 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { CalendarDays, Home, List, Menu, Settings2 } from "lucide-react";
+import { BarChart3, CalendarDays, Home, List, Menu, Receipt, Settings2, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { AppSwitcher } from "./AppSwitcher";
+import type { AppMode } from "./AppSwitcher";
 import { Brand } from "./Brand";
 import { cn } from "./ui";
 import { useAuth } from "../lib/auth";
 
-const items = [
+const APP_STORAGE_KEY = "sheep-manager:app";
+
+type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end: boolean;
+};
+
+const breedingItems: NavItem[] = [
   { to: "/", label: "今日", icon: Home, end: true },
   { to: "/sheep", label: "羊群", icon: List, end: false },
   { to: "/calendar", label: "日历", icon: CalendarDays, end: false },
   { to: "/more", label: "更多", icon: Menu, end: false },
+];
+
+const economicsItems: NavItem[] = [
+  { to: "/economics", label: "概览", icon: BarChart3, end: true },
+  { to: "/economics/transactions", label: "台账", icon: Receipt, end: false },
+  { to: "/economics/valuations", label: "估值", icon: Wallet, end: false },
+  { to: "/economics/more", label: "更多", icon: Menu, end: false },
 ];
 
 const pageTitles: Record<string, string> = {
@@ -24,17 +43,46 @@ const pageTitles: Record<string, string> = {
   "/archive": "历史档案",
   "/settings": "设置",
   "/more": "更多",
-  "/economics": "经济核算",
+  "/economics": "经济统计",
   "/economics/transactions": "收支台账",
   "/economics/transactions/new": "记一笔",
   "/economics/valuations": "资产估值",
   "/economics/batches": "批次核算",
   "/economics/settings": "分类与期间",
+  "/economics/more": "更多",
 };
+
+function readStoredApp(): AppMode {
+  try {
+    return window.localStorage.getItem(APP_STORAGE_KEY) === "economics" ? "economics" : "breeding";
+  } catch {
+    return "breeding";
+  }
+}
+
+function appFromPath(pathname: string): AppMode | null {
+  if (pathname === "/economics" || pathname.startsWith("/economics/")) return "economics";
+  if (pathname === "/settings") return null;
+  return "breeding";
+}
 
 export function Layout() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const [storedApp, setStoredApp] = useState<AppMode>(readStoredApp);
+  const pathApp = appFromPath(pathname);
+  const app: AppMode = pathApp ?? storedApp;
+  const items = app === "economics" ? economicsItems : breedingItems;
+
+  useEffect(() => {
+    if (!pathApp) return;
+    setStoredApp(pathApp);
+    try {
+      window.localStorage.setItem(APP_STORAGE_KEY, pathApp);
+    } catch {
+      // Storage may be unavailable (for example, private mode); path-based detection still works.
+    }
+  }, [pathApp]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -42,11 +90,20 @@ export function Layout() {
     document.title = `${title} · 牧记`;
   }, [pathname]);
 
+  function selectApp(next: AppMode) {
+    setStoredApp(next);
+    try {
+      window.localStorage.setItem(APP_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage failures; navigation still switches the app.
+    }
+  }
+
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
-          <NavLink to="/" aria-label="牧记首页" className="rounded-xl">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6 lg:px-8">
+          <NavLink to={app === "economics" ? "/economics" : "/"} aria-label={app === "economics" ? "经济统计首页" : "牧记首页"} className="rounded-xl">
             <Brand />
           </NavLink>
 
@@ -69,24 +126,20 @@ export function Layout() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 md:hidden">
-            <span className="flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-stone-500 ring-1 ring-stone-200/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-              牧场工作台
-            </span>
+          <div className="flex items-center gap-2">
+            <AppSwitcher app={app} onSelect={selectApp} />
+            <NavLink
+              to="/settings"
+              className="hidden items-center gap-2 rounded-xl py-1.5 pl-2 pr-1 text-sm text-stone-500 transition hover:bg-white hover:text-stone-900 md:flex"
+              aria-label="打开设置"
+            >
+              <Settings2 className="h-4 w-4" />
+              <span className="max-w-20 truncate">{user?.username ?? "管理员"}</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                {(user?.username ?? "管").slice(0, 1)}
+              </span>
+            </NavLink>
           </div>
-
-          <NavLink
-            to="/settings"
-            className="hidden items-center gap-2 rounded-xl py-1.5 pl-2 pr-1 text-sm text-stone-500 transition hover:bg-white hover:text-stone-900 md:flex"
-            aria-label="打开设置"
-          >
-            <Settings2 className="h-4 w-4" />
-            <span className="max-w-20 truncate">{user?.username ?? "管理员"}</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-              {(user?.username ?? "管").slice(0, 1)}
-            </span>
-          </NavLink>
         </div>
       </header>
 

@@ -34,7 +34,7 @@ export function EconomicsDashboardPage() {
     <div className="space-y-4">
       <PageHeader
         eyebrow="FARM ECONOMICS"
-        title="经济核算"
+        title="经济统计"
         subtitle="自动汇总养殖成本、销售收入与生物资产价值"
         action={<LinkButton to="/economics/transactions/new?type=expense" size="sm"><Plus className="h-4 w-4" /> 记账</LinkButton>}
       />
