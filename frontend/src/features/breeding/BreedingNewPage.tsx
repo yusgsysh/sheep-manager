@@ -114,7 +114,7 @@ export function BreedingNewPage() {
       <PageHeader
         eyebrow="NEW BREEDING"
         title="登记配种"
-        subtitle="保存后自动计算预产期，进入待确认状态"
+        subtitle="保存后自动计算预产期"
         back={<BackButton fallback="/breeding" label="返回配种记录" />}
       />
       <form onSubmit={submit} className="space-y-4">
@@ -133,7 +133,7 @@ export function BreedingNewPage() {
           <Field label="配种日期" required error={fields.mating_date}>
             <Input type="date" max={todayString()} value={matingDate} onChange={(event) => setMatingDate(event.target.value)} required disabled={saving} />
           </Field>
-          <Field label="妊娠天数" required error={fields.gestation_days} hint="默认来自设置">
+          <Field label="妊娠天数" required error={fields.gestation_days} hint="默认来自繁殖设置">
             <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} required disabled={saving} />
           </Field>
           <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3.5 py-3 text-sm ring-1 ring-inset ring-brand-100">

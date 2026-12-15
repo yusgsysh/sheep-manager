@@ -62,11 +62,11 @@ export function SetupPage() {
   return (
     <AuthShell
       title="初始化你的牧场"
-      subtitle="设置管理员账号以开始使用。"
-      footer="初始化完成后，此页面将不可再访问"
+      subtitle="创建管理员账号"
+      footer="仅可初始化一次"
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="用户名" required error={fieldErrors.username} hint="用于登录，创建后不可更改">
+        <Field label="用户名" required error={fieldErrors.username} hint="创建后不可更改">
           <div className="relative">
             <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <Input
@@ -86,7 +86,7 @@ export function SetupPage() {
             />
           </div>
         </Field>
-        <Field label="密码" required error={fieldErrors.password} hint="至少 8 位，建议含字母和数字">
+        <Field label="密码" required error={fieldErrors.password} hint="至少 8 位，建议字母+数字">
           <div className="relative">
             <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <Input

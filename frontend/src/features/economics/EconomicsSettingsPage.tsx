@@ -81,7 +81,7 @@ export function EconomicsSettingsPage() {
       <PageHeader
         eyebrow="CATEGORIES & PERIODS"
         title="分类与核算期间"
-        subtitle="自定义收支分类，按月关账锁定历史数据"
+        subtitle="收支分类与月度关账"
         back={<BackButton fallback="/economics" label="返回经济概览" />}
       />
 
@@ -136,7 +136,7 @@ export function EconomicsSettingsPage() {
 
       <Card className="space-y-4">
         <CardTitle action={<CalendarClock className="h-4 w-4 text-stone-400" />}>核算期间关账</CardTitle>
-        <p className="text-xs leading-5 text-stone-500">关账后该月份不能再新增、修改、冲销交易或估值；需要调整时先反结账。所有关账与反结账操作写入审计日志。</p>
+        <p className="text-xs leading-5 text-stone-500">关账后锁定该月交易与估值，反结账后可修改。</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="月份">
             <Input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
@@ -187,7 +187,7 @@ export function EconomicsSettingsPage() {
         onClose={() => setPendingClose(false)}
         onConfirm={() => close.mutate()}
       >
-        将锁定 {month} 的所有收支、分摊与估值记录，确认前请检查该月数据是否已录完。
+        将锁定 {month} 的收支、分摊与估值记录。
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -198,7 +198,7 @@ export function EconomicsSettingsPage() {
         onClose={() => setPendingReopenId(null)}
         onConfirm={() => pendingReopenId && reopen.mutate(pendingReopenId)}
       >
-        反结账后该月份重新允许修改，历史审计日志仍会保留。
+        反结账后该月份可再次修改。
       </ConfirmDialog>
     </div>
   );

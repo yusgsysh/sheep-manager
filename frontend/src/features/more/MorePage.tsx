@@ -6,18 +6,18 @@ import { useAuth } from "../../lib/auth";
 import { Button, Card, PageHeader } from "../../components/ui";
 
 const breedingLinks = [
-  { to: "/breeding", label: "配种记录", description: "所有配种、确认与预产期调整", icon: Users },
-  { to: "/births", label: "生产记录", description: "生产结果与羔羊明细", icon: Baby },
-  { to: "/archive", label: "历史档案", description: "已出售、死亡、淘汰的羊只", icon: Archive },
-  { to: "/breeding/settings", label: "繁殖设置", description: "默认妊娠天数与提前提醒天数", icon: CalendarClock },
-  { to: "/settings", label: "系统设置", description: "应用时区与登录设备", icon: Settings },
+  { to: "/breeding", label: "配种记录", description: "配种、确认与预产期调整", icon: Users },
+  { to: "/births", label: "生产记录", description: "产羔结果与羔羊明细", icon: Baby },
+  { to: "/archive", label: "历史档案", description: "已离栏羊只", icon: Archive },
+  { to: "/breeding/settings", label: "繁殖设置", description: "妊娠与提醒天数", icon: CalendarClock },
+  { to: "/settings", label: "系统设置", description: "时区与登录设备", icon: Settings },
 ];
 
 const economicsLinks = [
-  { to: "/economics/statistics", label: "经济统计", description: "详细指标、月度趋势与成本构成分析", icon: BarChart3 },
-  { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
-  { to: "/economics/settings", label: "分类与核算期间", description: "自定义收支分类与月度关账", icon: Tag },
-  { to: "/settings", label: "系统设置", description: "应用时区与登录设备", icon: Settings },
+  { to: "/economics/statistics", label: "经济统计", description: "指标、趋势与成本构成", icon: BarChart3 },
+  { to: "/economics/batches", label: "批次核算", description: "投入产出与 ROI 对比", icon: Package },
+  { to: "/economics/settings", label: "分类与核算期间", description: "分类管理与月度关账", icon: Tag },
+  { to: "/settings", label: "系统设置", description: "时区与登录设备", icon: Settings },
 ];
 
 export function MorePage({ app = "breeding" }: { app?: AppMode }) {
@@ -33,7 +33,7 @@ export function MorePage({ app = "breeding" }: { app?: AppMode }) {
       await signOut();
       navigate("/login", { replace: true });
     } catch {
-      navigate("/login", { replace: true, state: { notice: "网络连接异常，已清除本地登录状态。请重新登录。" } });
+      navigate("/login", { replace: true, state: { notice: "网络异常，请重新登录。" } });
     }
   }
 
@@ -42,7 +42,6 @@ export function MorePage({ app = "breeding" }: { app?: AppMode }) {
       <PageHeader
         eyebrow={app === "economics" ? "ECONOMICS & SETTINGS" : "MORE & SETTINGS"}
         title="更多"
-        subtitle={app === "economics" ? "经济统计工具与账号设置" : "牧场管理工具与账号设置"}
       />
 
       <Card className="space-y-1 p-2">

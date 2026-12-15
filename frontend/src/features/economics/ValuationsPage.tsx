@@ -108,7 +108,7 @@ export function ValuationsPage() {
       <PageHeader
         eyebrow="BIOLOGICAL ASSETS"
         title="生物资产估值"
-        subtitle="累计羊只成本价值、人工调整依据与处置核销台账"
+        subtitle="羊只账面价值与核销"
         back={<BackButton fallback="/economics" label="返回经济概览" />}
         action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 登记估值</Button>}
       />
@@ -128,7 +128,7 @@ export function ValuationsPage() {
             {sheepOptions.map((item) => <option key={item.id} value={item.id}>{item.sheep_code} {item.name || ""}（{item.status === "active" ? "在养" : "已离栏"}）</option>)}
           </Select>
         </Field>
-        <p className="text-xs leading-5 text-stone-500">购入成本、直接归集到羊只的支出会自动累计账面价值；出售、死亡或淘汰时系统自动生成核销记录。</p>
+        <p className="text-xs leading-5 text-stone-500">成本自动累计账面价值，离栏时自动核销。</p>
       </Card>
 
       {isLoading ? (
@@ -199,10 +199,10 @@ export function ValuationsPage() {
               <option value="manual_adjustment">人工调整估值</option>
             </Select>
           </Field>
-          <Field label="金额（元）" required error={fieldErrors.amount} hint="人工调整可填写负数，其余类型须大于 0">
+          <Field label="金额（元）" required error={fieldErrors.amount} hint="仅人工调整可为负数">
             <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" disabled={create.isPending} />
           </Field>
-          <Field label="预计销售价值（元）" error={fieldErrors.estimated_sale_value} hint="可选。只影响资产参考价值，不计入经营收入。">
+          <Field label="预计销售价值（元）" error={fieldErrors.estimated_sale_value} hint="选填，不计入经营收入">
             <Input value={estimate} onChange={(event) => setEstimate(event.target.value)} inputMode="decimal" placeholder="可留空" disabled={create.isPending} />
           </Field>
           <Field label="估值依据" required={entryType === "manual_adjustment"} error={fieldErrors.basis}>

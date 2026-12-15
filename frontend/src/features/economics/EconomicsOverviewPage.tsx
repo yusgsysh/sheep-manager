@@ -34,7 +34,7 @@ export function EconomicsOverviewPage() {
 
   const shortcuts = [
     { to: "/economics/batches", label: "批次核算", hint: activeBatches > 0 ? `${activeBatches} 个进行中` : "投入产出与 ROI", icon: Package },
-    { to: "/economics/settings", label: "分类与期间", hint: "分类管理与月度关账", icon: Tag },
+    { to: "/economics/settings", label: "分类与期间", hint: "分类与月度关账", icon: Tag },
   ];
 
   return (
@@ -42,7 +42,6 @@ export function EconomicsOverviewPage() {
       <PageHeader
         eyebrow="ECONOMICS OVERVIEW"
         title="经济概览"
-        subtitle={`快速了解 ${year} 年经营情况，直接进入常用功能`}
         action={
           <LinkButton to="/economics/statistics" size="sm" variant="secondary">
             <BarChart3 className="h-4 w-4" /> 详细统计
@@ -58,7 +57,7 @@ export function EconomicsOverviewPage() {
               {summary.net_profit}
               <span className="ml-1 text-base font-semibold text-stone-500">元</span>
             </p>
-            <p className="mt-2 text-xs text-stone-500">净利率 {summary.net_margin}% · {year} 年已入账记录口径</p>
+            <p className="mt-2 text-xs text-stone-500">净利率 {summary.net_margin}%</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
@@ -133,7 +132,6 @@ export function EconomicsOverviewPage() {
             compact
             icon={Receipt}
             title="还没有收支记录"
-            description="记录第一笔收入或支出后，这里会显示最近动态。"
             action={<LinkButton to="/economics/transactions/new?type=expense" size="sm">记第一笔支出</LinkButton>}
           />
         ) : (

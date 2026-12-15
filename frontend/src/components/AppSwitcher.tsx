@@ -9,14 +9,14 @@ export const appOptions = [
   {
     id: "breeding" as const,
     label: "繁育记录",
-    description: "羊群档案、配种、生产与繁殖日历",
+    description: "羊群、配种、生产与日历",
     to: "/",
     icon: Sprout,
   },
   {
     id: "economics" as const,
     label: "经济统计",
-    description: "收支台账、资产估值、批次与经营分析",
+    description: "台账、估值、批次与经营分析",
     to: "/economics",
     icon: BarChart3,
   },

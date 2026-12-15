@@ -77,7 +77,7 @@ export function SheepListPage() {
       <PageHeader
         eyebrow="FLOCK ARCHIVE"
         title="羊群档案"
-        subtitle={data ? `共 ${total} 只在养羊只` : "管理在养羊只资料与状态"}
+        subtitle={data ? `共 ${total} 只在养羊只` : undefined}
         action={<LinkButton to="/sheep/new" size="sm"><Plus className="h-4 w-4" /> 新增</LinkButton>}
       />
 
@@ -116,7 +116,6 @@ export function SheepListPage() {
       ) : items.length === 0 ? (
         <EmptyState
           title={hasFilters ? "没有找到符合条件的羊只" : "羊群档案还是空的"}
-          description={hasFilters ? undefined : "添加第一只羊，开始记录档案。"}
           action={hasFilters ? <Button variant="secondary" onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>清除筛选</Button> : <LinkButton to="/sheep/new" size="sm"><Plus className="h-4 w-4" /> 添加羊只</LinkButton>}
         />
       ) : (

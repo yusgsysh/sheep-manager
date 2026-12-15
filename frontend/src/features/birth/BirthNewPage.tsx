@@ -115,7 +115,6 @@ export function BirthNewPage() {
       <PageHeader
         eyebrow="NEW BIRTH"
         title="登记生产"
-        subtitle="保存后自动建立存活羔羊档案"
         back={<BackButton fallback="/births" label="返回生产记录" />}
       />
       <form onSubmit={submit} className="space-y-4">
@@ -132,7 +131,7 @@ export function BirthNewPage() {
           </Field>
           {records.length === 0 && (
             <div className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-              没有待确认或已确认怀孕的配种记录。<Link to="/breeding/new" className="font-medium underline">先登记配种</Link>
+              没有可登记生产的配种记录。<Link to="/breeding/new" className="font-medium underline">先登记配种</Link>
             </div>
           )}
           {selected && (
@@ -187,7 +186,7 @@ export function BirthNewPage() {
                       <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={lamb.createProfile} onChange={(event) => updateLamb(lamb.key, { createProfile: event.target.checked })} disabled={saving} />
                       立即建立小羊档案
                     </label>
-                    {lamb.createProfile && <Field label="小羊名称" hint="可留空，编号由系统分配"><Input value={lamb.name} onChange={(event) => updateLamb(lamb.key, { name: event.target.value })} disabled={saving} /></Field>}
+                    {lamb.createProfile && <Field label="小羊名称" hint="可留空，自动编号"><Input value={lamb.name} onChange={(event) => updateLamb(lamb.key, { name: event.target.value })} disabled={saving} /></Field>}
                   </div>
                 )}
               </div>
@@ -210,7 +209,7 @@ export function BirthNewPage() {
 
         <ErrorNotice message={error} />
         <Button type="submit" className="w-full" loading={saving} disabled={!breedingId}>完成生产登记</Button>
-        <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-stone-400"><Baby className="h-3.5 w-3.5" /> 漏登记的羔羊可稍后补建</p>
+        <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-stone-400"><Baby className="h-3.5 w-3.5" /> 漏建档可稍后补建</p>
       </form>
     </div>
   );

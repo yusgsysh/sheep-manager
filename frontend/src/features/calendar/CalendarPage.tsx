@@ -65,7 +65,7 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="BREEDING CALENDAR" title="繁殖日历" subtitle="在一张日历里安排预产与生产" />
+      <PageHeader eyebrow="BREEDING CALENDAR" title="繁殖日历" />
 
       <Card>
         <div className="mb-4 flex items-center justify-between">

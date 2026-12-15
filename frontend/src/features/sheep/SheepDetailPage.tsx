@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { BreedingSummary, SheepDetail, SheepStatus } from "../../lib/api/types";
-import { useAuth } from "../../lib/auth";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge, SheepStatusBadge, SexDot } from "../../components/StatusBadge";
@@ -15,7 +14,6 @@ import { ageLabel, breedingStatusLabels, formatDate, formatDateTime, sexLabels, 
 
 export function SheepDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -122,7 +120,7 @@ export function SheepDetailPage() {
 
   if (isLoading) return <PageLoading label="正在加载羊只档案" />;
   if (isError) return <ErrorState title="羊只档案加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />;
-  if (!data) return <ErrorState title="羊只不存在" description="档案可能已被删除。" />;
+  if (!data) return <ErrorState title="羊只不存在" description="档案不存在。" />;
 
   const active = data.active_breeding;
   const currentPhoto = data.photos.find((photo) => photo.is_current) ?? null;
@@ -238,7 +236,6 @@ export function SheepDetailPage() {
                 <p className={`mt-0.5 text-sm font-semibold tabular-nums ${economics.net_profit.startsWith("-") ? "text-rose-700" : "text-brand-700"}`}>{economics.net_profit} 元</p>
               </div>
             </div>
-            <p className="mt-2 text-xs leading-5 text-stone-500">成本自动累计资产价值；出售、死亡或淘汰时自动核销。估值变化不计入经营收入。</p>
           </>
         ) : (
           <p className="text-sm text-stone-500">正在读取经济数据…</p>
@@ -372,10 +369,6 @@ export function SheepDetailPage() {
         )}
       </Card>
 
-      <p className="text-center text-xs text-stone-400">
-        操作人：{user?.username} · 编号创建后不可修改
-      </p>
-
       <ConfirmDialog
         open={pendingDelete !== null}
         title="删除照片"
@@ -385,7 +378,7 @@ export function SheepDetailPage() {
         onClose={() => setPendingDelete(null)}
         onConfirm={() => pendingDelete && removePhoto.mutate(pendingDelete)}
       >
-        确认删除这张照片？删除后无法恢复。
+        删除后无法恢复，确认删除？
       </ConfirmDialog>
 
       <Modal
@@ -410,9 +403,7 @@ export function SheepDetailPage() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-stone-600">
-            变更后不再参与日常提醒，历史档案、照片和繁殖记录仍会保留。
-          </p>
+          <p className="text-sm text-stone-600">变更后移出日常提醒，历史记录保留。</p>
           <Field label="新状态" required>
             <Select value={status} onChange={(event) => setStatus(event.target.value as Exclude<SheepStatus, "active">)} disabled={changeStatus.isPending}>
               <option value="sold">已出售</option>
@@ -434,7 +425,7 @@ export function SheepDetailPage() {
                 </Field>
               </div>
               <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs leading-5 text-brand-800">
-                确认出售后将自动登记一笔“活羊销售”收入，并按填写的斤数更新出栏体重；原生物资产账面价值自动核销。
+                确认后自动登记销售收入并核销账面价值。
               </p>
             </>
           )}
@@ -443,7 +434,7 @@ export function SheepDetailPage() {
           </Field>
           {blocking.length > 0 && (
             <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-              <p className="font-medium">该羊只有未结束的配种记录：</p>
+              <p className="font-medium">存在未结束的配种记录：</p>
               <ul className="mt-1 list-disc pl-5">
                 {blocking.map((record) => (
                   <li key={record.id}>
@@ -454,7 +445,7 @@ export function SheepDetailPage() {
               </ul>
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} />
-                记录仍会保留，仍然变更
+                仍要变更
               </label>
             </div>
           )}

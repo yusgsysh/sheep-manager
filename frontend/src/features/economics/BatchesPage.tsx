@@ -86,12 +86,12 @@ export function BatchesPage() {
       <PageHeader
         eyebrow="PRODUCTION BATCHES"
         title="养殖批次核算"
-        subtitle="按批次分析投入产出、利润与投资回报率 ROI"
+        subtitle="投入产出与 ROI 对比"
         back={<BackButton fallback="/economics" label="返回经济概览" />}
         action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 新建批次</Button>}
       />
       <Card className="bg-white/65">
-        <p className="text-xs leading-5 text-stone-500">在羊只档案中将羊只归入养殖批次。批次 ROI = 净利润 ÷ 总成本 × 100%。</p>
+        <p className="text-xs leading-5 text-stone-500">在羊只档案中分配批次；ROI = 净利润 ÷ 总成本。</p>
       </Card>
 
       {isLoading ? (
@@ -146,7 +146,7 @@ export function BatchesPage() {
         }
       >
         <form id="batch-form" onSubmit={submit} className="space-y-3">
-          <Field label="批次编号" error={fieldErrors.code} hint="留空自动生成，创建后用于导入导出匹配">
+          <Field label="批次编号" error={fieldErrors.code} hint="留空自动生成，用于导入导出匹配">
             <Input value={code} onChange={(event) => setCode(event.target.value)} maxLength={50} placeholder="例如：B-2026-01" disabled={save.isPending || Boolean(editing)} />
           </Field>
           <Field label="批次名称" required error={fieldErrors.name}>

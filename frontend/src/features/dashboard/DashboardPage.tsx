@@ -117,8 +117,8 @@ export function DashboardPage() {
           <EmptyState
             compact
             icon={Sparkles}
-            title="近期生产安排很从容"
-            action={<Link to="/calendar" className="text-sm font-medium text-brand-700 hover:underline">查看繁殖日历</Link>}
+            title="暂无逾期或临近预产"
+            action={<Link to="/calendar" className="text-sm font-medium text-brand-700 hover:underline">查看日历</Link>}
           />
         </Card>
       )}
@@ -139,7 +139,7 @@ export function DashboardPage() {
               <Check className="h-4 w-4" />
             </span>
             <p className="text-sm text-stone-600">
-              {data.pending.length === 0 ? "全部处理完毕。" : "待确认配种已显示在上方提醒中。"}
+              {data.pending.length === 0 ? "全部处理完毕。" : "其余待确认记录见上方提醒。"}
             </p>
           </div>
         ) : (
@@ -165,7 +165,7 @@ export function DashboardPage() {
       </Card>
 
       <Card className="bg-white/65">
-        <CardTitle action={<span className="text-[11px] text-stone-400">本月牧场小结</span>}>生产概览</CardTitle>
+        <CardTitle>生产概览</CardTitle>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <MiniStat label="本月预计" value={counts.month_expected} icon={Clock3} />
           <MiniStat label="本月生产" value={counts.month_births} icon={Baby} />
@@ -183,7 +183,7 @@ export function DashboardPage() {
         onClose={closeConfirm}
         onConfirm={() => confirmTarget && confirm.mutate(confirmTarget)}
       >
-        确认后将进入正式预产统计，并继续产生提醒。
+        确认后进入预产统计与提醒。
       </ConfirmDialog>
     </div>
   );

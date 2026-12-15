@@ -52,7 +52,7 @@ export function AppRouter() {
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-canvas text-brand-700">
         <Brand />
         <Spinner className="h-6 w-6" />
-        <p className="text-xs text-stone-400">正在准备你的牧场工作台…</p>
+        <p className="text-xs text-stone-400">正在加载…</p>
       </div>
     );
   }

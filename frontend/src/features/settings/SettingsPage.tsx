@@ -111,7 +111,7 @@ export function SettingsPage({ section = "general" }: { section?: "general" | "b
     try {
       new Intl.DateTimeFormat("zh-CN", { timeZone: timezone }).format();
     } catch {
-      setError("时区格式无效，请输入有效的 IANA 时区，例如 Asia/Shanghai");
+      setError("请输入有效的 IANA 时区，如 Asia/Shanghai");
       return;
     }
     save.mutate();
@@ -125,7 +125,7 @@ export function SettingsPage({ section = "general" }: { section?: "general" | "b
       <PageHeader
         eyebrow={breedingSection ? "BREEDING PREFERENCES" : "SYSTEM PREFERENCES"}
         title={breedingSection ? "繁殖设置" : "系统设置"}
-        subtitle={breedingSection ? "应用到新建配种与首页繁殖提醒" : "应用时区与账号登录设备"}
+        subtitle={breedingSection ? "新建配种与提醒默认值" : "时区与登录设备"}
         back={<BackButton fallback={breedingSection ? "/more" : "/"} label="返回" />}
       />
 
@@ -137,15 +137,15 @@ export function SettingsPage({ section = "general" }: { section?: "general" | "b
           </div>
           {breedingSection ? (
             <>
-              <Field label="默认妊娠天数" required hint="仅用于新建配种记录">
+              <Field label="默认妊娠天数" required hint="仅用于新建配种">
                 <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} disabled={save.isPending} />
               </Field>
-              <Field label="提前提醒天数" required hint="首页预产提醒的范围">
+              <Field label="提前提醒天数" required hint="预产提醒范围">
                 <Input type="number" min={0} max={60} value={reminder} onChange={(event) => setReminder(Number(event.target.value))} disabled={save.isPending} />
               </Field>
             </>
           ) : (
-            <Field label="应用时区" required hint="决定“今天”的时区，如 Asia/Shanghai">
+            <Field label="应用时区" required hint="如 Asia/Shanghai">
               <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} list="timezone-options" disabled={save.isPending} />
               <datalist id="timezone-options">
                 <option value="Asia/Shanghai" />
@@ -206,7 +206,7 @@ export function SettingsPage({ section = "general" }: { section?: "general" | "b
             onClose={() => { if (!revoke.isPending) setRevokeTarget(null); }}
             onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
           >
-            该设备需重新登录后才能访问数据。
+            退出后该设备需重新登录。
           </ConfirmDialog>
         </>
       )}

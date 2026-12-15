@@ -43,7 +43,7 @@ export function BirthListPage() {
       <PageHeader
         eyebrow="BIRTH RECORDS"
         title="生产记录"
-        subtitle={data ? `共 ${total} 胎生产记录` : "记录每胎羔羊与存活情况"}
+        subtitle={data ? `共 ${total} 胎生产记录` : undefined}
         action={<LinkButton to="/birth/new" size="sm"><Plus className="h-4 w-4" /> 登记</LinkButton>}
       />
 
@@ -84,7 +84,7 @@ export function BirthListPage() {
         <EmptyState
           icon={Baby}
           title={hasFilters ? "没有符合条件的生产记录" : "还没有生产记录"}
-          description={hasFilters ? undefined : "从预产提醒或配种详情登记生产。"}
+          description={hasFilters ? undefined : "可从首页提醒或配种详情登记。"}
           action={<LinkButton to="/birth/new" size="sm"><Plus className="h-4 w-4" /> 登记生产</LinkButton>}
         />
       ) : (

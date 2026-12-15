@@ -144,7 +144,6 @@ export function TransactionsPage() {
       <PageHeader
         eyebrow="ECONOMICS LEDGER"
         title="收支台账"
-        subtitle="所有成本与收入记录、分摊、冲销与凭证"
         back={<BackButton fallback="/economics" label="返回经济概览" />}
       />
 
@@ -184,7 +183,7 @@ export function TransactionsPage() {
         />
         {sheepId && (
           <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800 ring-1 ring-inset ring-brand-100">
-            <span>仅显示指定羊只的收支记录</span>
+            <span>仅显示指定羊只</span>
             <button type="button" className="font-medium hover:underline" onClick={() => updateSheepFilter("")}>
               查看全部
             </button>
@@ -234,7 +233,7 @@ export function TransactionsPage() {
       >
         <div className="space-y-3">
           <p className="text-sm leading-6 text-stone-600">
-            支持从导出文件修改后导入。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>；可用列：数量、单位、单价、摘要、供应商、买方、单据号、核算/收付状态、羊只编号、批次编号等。
+            可导入导出文件。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>。
           </p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => { void pickCSV(event.target.files?.[0]); event.target.value = ""; }} />
           <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()} disabled={importCSV.isPending}>
@@ -272,7 +271,7 @@ export function TransactionsPage() {
       >
         <div className="space-y-3">
           <p className="text-sm leading-6 text-stone-600">
-            将对这笔记录生成一条等额负数冲销记录，原记录标记为已冲销。历史保留可追溯，不可删除。
+            生成等额负数冲销记录，原记录保留并标记为已冲销。
           </p>
           {reverseTarget && (
             <div className="rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">

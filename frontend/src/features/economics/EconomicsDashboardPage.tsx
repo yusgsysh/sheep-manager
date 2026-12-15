@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, CalendarClock, Package, Plus, Receipt, Scale, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, Package, Plus, Receipt, Scale, Wallet } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { Badge, Card, CardTitle, EmptyState, ErrorState, Input, LinkButton, PageHeader, PageLoading, Select } from "../../components/ui";
 import { costKindLabels, formatDate } from "../../lib/format";
@@ -35,7 +35,7 @@ export function EconomicsDashboardPage() {
       <PageHeader
         eyebrow="FARM ECONOMICS"
         title="经济统计"
-        subtitle="自动汇总养殖成本、销售收入与生物资产价值"
+        subtitle="成本、收入与生物资产分析"
         action={<LinkButton to="/economics/transactions/new?type=expense" size="sm"><Plus className="h-4 w-4" /> 记账</LinkButton>}
       />
 
@@ -61,7 +61,7 @@ export function EconomicsDashboardPage() {
             </button>
           )}
         </div>
-        <p className="text-xs text-stone-500">当前口径：已入账、未作废记录；冲销记录自动抵减。存栏资产账面价值与预计销售价值不计入经营收入。</p>
+        <p className="text-xs text-stone-500">口径：已入账、未作废记录；冲销自动抵减；估值变动不计入收入。</p>
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -72,7 +72,7 @@ export function EconomicsDashboardPage() {
       </div>
 
       <Card>
-        <CardTitle action={<span className="text-[11px] text-stone-400">权责发生制 vs 现金口径</span>}>关键经营指标</CardTitle>
+        <CardTitle>关键经营指标</CardTitle>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           <MiniStat label="单只羊平均成本" value={`${summary.cost_per_sheep} 元`} />
           <MiniStat label="单只羊平均收益" value={`${summary.revenue_per_sheep} 元`} />
@@ -96,7 +96,6 @@ export function EconomicsDashboardPage() {
           <MiniStat label="资产账面价值" value={`${assets.book_value} 元`} />
           <MiniStat label="预计销售价值" value={`${assets.estimated_sale_value} 元`} />
         </div>
-        <p className="mt-2 text-xs leading-5 text-stone-600">内部估值变动只影响资产价值，不直接计入经营收入。</p>
       </Card>
 
       <Card>
@@ -164,7 +163,7 @@ export function EconomicsDashboardPage() {
       <Card>
         <CardTitle>成本分类占比</CardTitle>
         {breakdown.length === 0 ? (
-          <EmptyState compact icon={Receipt} title="暂无成本数据" description="录入支出后这里会自动按分类归集。" action={<LinkButton to="/economics/transactions/new?type=expense" size="sm">记一笔支出</LinkButton>} />
+          <EmptyState compact icon={Receipt} title="暂无成本数据" action={<LinkButton to="/economics/transactions/new?type=expense" size="sm">记一笔支出</LinkButton>} />
         ) : (
           <ul className="space-y-3">
             {breakdown.map((item) => (
@@ -185,7 +184,7 @@ export function EconomicsDashboardPage() {
       <Card>
         <CardTitle action={<Link to="/economics/batches" className="flex items-center gap-1 text-xs font-medium text-brand-700">管理批次 <ArrowRight className="h-3.5 w-3.5" /></Link>}>养殖批次利润对比</CardTitle>
         {batches.length === 0 ? (
-          <EmptyState compact icon={Package} title="还没有养殖批次" description="创建批次后可核算投入产出与 ROI。" action={<LinkButton to="/economics/batches" size="sm" variant="secondary">创建批次</LinkButton>} />
+          <EmptyState compact icon={Package} title="还没有养殖批次" action={<LinkButton to="/economics/batches" size="sm" variant="secondary">创建批次</LinkButton>} />
         ) : (
           <div className="space-y-3">
             {batches.map((item) => (
@@ -214,14 +213,6 @@ export function EconomicsDashboardPage() {
         )}
       </Card>
 
-      <Card className="bg-white/65">
-        <CardTitle action={<CalendarClock className="h-4 w-4 text-stone-400" />}>核算口径说明</CardTitle>
-        <ul className="space-y-1.5 text-xs leading-5 text-stone-500">
-          <li>· 利润按“已入账”交易计算；待入账记录保留在台账但不参与利润。</li>
-          <li>· 支出分摊到羊只时会自动累计该羊只的生物资产账面价值；羊只出售、死亡或淘汰时自动核销。</li>
-          <li>· 资产估值增加不计入销售收入；实际销售需另外登记收入记录。</li>
-        </ul>
-      </Card>
     </div>
   );
 }

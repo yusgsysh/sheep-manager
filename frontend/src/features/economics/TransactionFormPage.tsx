@@ -218,12 +218,12 @@ export function TransactionFormPage() {
       <PageHeader
         eyebrow="ECONOMICS LEDGER"
         title={editing ? (readOnly ? "查看交易记录" : "编辑交易记录") : type === "expense" ? "记一笔支出" : "记一笔收入"}
-        subtitle="金额请填写到分，例如 128.50"
+        subtitle="金额精确到分，如 128.50"
         back={<BackButton fallback="/economics/transactions" label="返回交易列表" />}
       />
       {readOnly && existing && (
         <Card className="border-amber-200 bg-amber-50/60">
-          <p className="text-sm text-amber-800">该记录已{existing.status === "reversed" ? "冲销" : "作废"}，只能查看不能修改。</p>
+          <p className="text-sm text-amber-800">该记录已{existing.status === "reversed" ? "冲销" : "作废"}，仅可查看。</p>
           {existing.reversal_of_id && (
             <LinkButton to={`/economics/transactions/${existing.reversal_of_id}/edit`} size="sm" variant="secondary" className="mt-3">查看原记录</LinkButton>
           )}
@@ -365,7 +365,7 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "auto" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">按所选批次内的在养羊只平均分摊，分位差额按羊只顺序分配，合计始终等于支出金额。</p>
+              <p className="text-xs leading-5 text-stone-500">按批次在养羊只平均分摊，合计等于支出金额。</p>
               <Field label="目标批次" required error={fieldErrors["auto_allocate.target_id"]}>
                 <Select value={autoTargetId} onChange={(event) => setAutoTargetId(event.target.value)} disabled={readOnly || saving}>
                   <option value="">请选择</option>
@@ -377,7 +377,7 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "manual" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">各行分摊金额合计必须等于支出总额。可分摊到羊只或批次。</p>
+              <p className="text-xs leading-5 text-stone-500">分摊合计须等于支出总额。</p>
               {allocations.map((row, index) => (
                 <div key={index} className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
                   <div className="flex items-center justify-between">
@@ -429,7 +429,7 @@ export function TransactionFormPage() {
               <Input type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} disabled={readOnly || saving} />
             </Field>
           </div>
-          <Field label="核算状态" hint="待入账记录保留在台账中，但不计入经营利润与资产累计。">
+          <Field label="核算状态" hint="待入账不计入利润与资产累计。">
             <Select value={accountingStatus} onChange={(event) => setAccountingStatus(event.target.value)} disabled={readOnly || saving}>
               <option value="posted">已入账（权责发生制口径）</option>
               <option value="pending">待入账</option>
@@ -453,7 +453,7 @@ export function TransactionFormPage() {
             </div>
           )}
           {editing && existing?.recurrence !== "one_time" && (
-            <p className="text-xs leading-5 text-stone-500">该记录属于周期性台账，编辑只影响当前这一期，不会重新生成其他期。</p>
+            <p className="text-xs leading-5 text-stone-500">周期记录仅修改本期。</p>
           )}
           <Field label="备注">
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} disabled={readOnly || saving} />

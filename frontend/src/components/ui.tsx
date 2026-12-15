@@ -307,7 +307,7 @@ export function EmptyState({
 
 export function ErrorState({
   title = "数据加载失败",
-  description = "请检查网络连接后重试。",
+  description = "请检查网络后重试。",
   onRetry,
 }: {
   title?: string;

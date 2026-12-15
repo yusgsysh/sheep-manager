@@ -97,7 +97,7 @@ export function SheepEditPage() {
       <PageHeader
         eyebrow="EDIT SHEEP"
         title="编辑羊只档案"
-        subtitle={`${data.sheep_code} · 编号创建后不可修改`}
+        subtitle={`${data.sheep_code} · 编号不可修改`}
         back={<BackButton fallback={`/sheep/${id}`} label="返回羊只档案" />}
       />
       <form onSubmit={submit} className="space-y-4">
@@ -105,7 +105,7 @@ export function SheepEditPage() {
           <Field label="名称" error={fields.name} hint="可留空">
             <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：大花" maxLength={100} disabled={saving} />
           </Field>
-          <Field label="性别" required error={fields.sex} hint="不影响已有繁殖记录">
+          <Field label="性别" required error={fields.sex} hint="不影响已有记录">
             <Select value={sex} onChange={(event) => setSex(event.target.value as Sex)} disabled={saving}>
               <option value="female">母羊</option>
               <option value="male">公羊</option>
@@ -115,7 +115,7 @@ export function SheepEditPage() {
           <Field label="出生日期" error={fields.birth_date}>
             <Input type="date" max={todayString()} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} disabled={saving} />
           </Field>
-          <Field label="品种" error={fields.breed} hint="用于经济分析按品种筛选">
+          <Field label="品种" error={fields.breed} hint="用于经济分析筛选">
             <Input value={breed} onChange={(event) => setBreed(event.target.value)} placeholder="例如：湖羊、小尾寒羊" maxLength={100} disabled={saving} />
           </Field>
           <Field label="养殖批次" error={fields.batch_id}>
