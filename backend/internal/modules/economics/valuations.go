@@ -81,7 +81,7 @@ func (s *Service) ListValuations(ctx context.Context, params ValuationListParams
 }
 
 // CreateValuation appends a manual, purchase, self-raised or accumulated value
-// entry. Write-offs happen automatically when sheep leave the flock.
+// entry. Write-offs happen automatically when sheep leave the herd.
 func (s *Service) CreateValuation(ctx context.Context, actorID string, in ValuationInput) (api.LivestockValuation, error) {
 	fields := map[string]string{}
 	sheepID, err := uuid.Parse(trim(in.SheepID))

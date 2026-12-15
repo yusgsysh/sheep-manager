@@ -10,7 +10,7 @@ import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkBut
 import { todayString } from "../../lib/format";
 
 interface AllocationRow {
-  target_type: "sheep" | "flock" | "batch";
+  target_type: "sheep" | "batch";
   target_id: string;
   amount: string;
   note: string;
@@ -26,7 +26,6 @@ export function TransactionFormPage() {
 
   const { data: categoryData } = useQuery({ queryKey: ["economics", "categories"], queryFn: api.getEconomicsCategories });
   const { data: sheepPage } = useQuery({ queryKey: ["sheep", "economics-options"], queryFn: () => api.listSheep({ limit: 200 }) });
-  const { data: flockData } = useQuery({ queryKey: ["economics", "flocks"], queryFn: api.listFlocks });
   const { data: batchData } = useQuery({ queryKey: ["economics", "batches"], queryFn: api.listBatches });
   const { data: existing, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["economics", "transaction", id],
@@ -53,11 +52,9 @@ export function TransactionFormPage() {
   const [recurrence, setRecurrence] = useState("one_time");
   const [recurrenceEndDate, setRecurrenceEndDate] = useState("");
   const [allocationMode, setAllocationMode] = useState<"direct" | "auto" | "manual">("direct");
-  const [targetType, setTargetType] = useState<"none" | "sheep" | "flock" | "batch">("none");
+  const [targetType, setTargetType] = useState<"none" | "sheep" | "batch">("none");
   const [sheepId, setSheepId] = useState("");
-  const [flockId, setFlockId] = useState("");
   const [batchId, setBatchId] = useState("");
-  const [autoTargetType, setAutoTargetType] = useState<"flock" | "batch">("flock");
   const [autoTargetId, setAutoTargetId] = useState("");
   const [allocations, setAllocations] = useState<AllocationRow[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,19 +68,14 @@ export function TransactionFormPage() {
     if (!revenueCategoryId && categoryData.revenue_categories[0]) setRevenueCategoryId(categoryData.revenue_categories[0].id);
   }, [categoryData, editing, costCategoryId, revenueCategoryId]);
 
-  // Prefill direct target from query parameters (from sheep/flock/batch pages).
+  // Prefill direct target from query parameters (from sheep/batch pages).
   useEffect(() => {
     if (editing) return;
     const sheep = searchParams.get("sheep_id");
-    const flock = searchParams.get("flock_id");
     const batch = searchParams.get("batch_id");
     if (sheep) {
       setTargetType("sheep");
       setSheepId(sheep);
-      setAllocationMode("direct");
-    } else if (flock) {
-      setTargetType("flock");
-      setFlockId(flock);
       setAllocationMode("direct");
     } else if (batch) {
       setTargetType("batch");
@@ -118,7 +110,7 @@ export function TransactionFormPage() {
       setAllocations(
         existing.allocations.map((item) => ({
           target_type: item.target_type,
-          target_id: item.sheep_id ?? item.flock_id ?? item.batch_id ?? "",
+          target_id: item.sheep_id ?? item.batch_id ?? "",
           amount: item.amount,
           note: item.note ?? "",
         })),
@@ -126,9 +118,6 @@ export function TransactionFormPage() {
     } else if (existing.sheep) {
       setTargetType("sheep");
       setSheepId(existing.sheep.id);
-    } else if (existing.flock) {
-      setTargetType("flock");
-      setFlockId(existing.flock.id);
     } else if (existing.batch) {
       setTargetType("batch");
       setBatchId(existing.batch.id);
@@ -143,7 +132,6 @@ export function TransactionFormPage() {
   const costCategories = categoryData?.cost_categories ?? [];
   const revenueCategories = categoryData?.revenue_categories ?? [];
   const sheepOptions = sheepPage?.items ?? [];
-  const flockOptions = flockData?.items ?? [];
   const batchOptions = batchData?.items ?? [];
   const readOnly = Boolean(existing && existing.status !== "active");
 
@@ -178,15 +166,13 @@ export function TransactionFormPage() {
         input.revenue_category_id = revenueCategoryId;
       }
       if (type === "expense" && allocationMode === "auto") {
-        input.auto_allocate = { target_type: autoTargetType, target_id: autoTargetType === "flock" ? autoTargetId : autoTargetId };
+        input.auto_allocate = { target_type: "batch", target_id: autoTargetId };
       } else if (type === "expense" && allocationMode === "manual") {
         input.allocations = allocations
           .filter((row) => row.target_id && row.amount.trim())
           .map((row) => ({ target_type: row.target_type, target_id: row.target_id, amount: row.amount.trim(), note: row.note.trim() }));
       } else if (targetType === "sheep") {
         input.sheep_id = sheepId;
-      } else if (targetType === "flock") {
-        input.flock_id = flockId;
       } else if (targetType === "batch") {
         input.batch_id = batchId;
       }
@@ -338,7 +324,6 @@ export function TransactionFormPage() {
                 >
                   <option value="none">不指定（经营公共口径）</option>
                   <option value="sheep">指定羊只</option>
-                  <option value="flock">指定羊群</option>
                   <option value="batch">指定养殖批次</option>
                 </Select>
               </Field>
@@ -348,16 +333,6 @@ export function TransactionFormPage() {
                     <option value="">请选择</option>
                     {sheepOptions.map((item) => (
                       <option key={item.id} value={item.id}>{item.sheep_code} {item.name || ""}</option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-              {targetType === "flock" && (
-                <Field label="选择羊群" required error={fieldErrors.flock_id}>
-                  <Select value={flockId} onChange={(event) => setFlockId(event.target.value)} disabled={readOnly || saving}>
-                    <option value="">请选择</option>
-                    {flockOptions.map((item) => (
-                      <option key={item.id} value={item.id}>{item.name}（{item.sheep_count} 只）</option>
                     ))}
                   </Select>
                 </Field>
@@ -377,19 +352,11 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "auto" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">按所选羊群或批次内的在养羊只平均分摊，分位差额按羊只顺序分配，合计始终等于支出金额。</p>
-              <Field label="分摊范围">
-                <Select value={autoTargetType} onChange={(event) => { setAutoTargetType(event.target.value as "flock" | "batch"); setAutoTargetId(""); }} disabled={readOnly || saving}>
-                  <option value="flock">按羊群成员</option>
-                  <option value="batch">按批次成员</option>
-                </Select>
-              </Field>
-              <Field label={autoTargetType === "flock" ? "目标羊群" : "目标批次"} required error={fieldErrors["auto_allocate.target_id"]}>
+              <p className="text-xs leading-5 text-stone-500">按所选批次内的在养羊只平均分摊，分位差额按羊只顺序分配，合计始终等于支出金额。</p>
+              <Field label="目标批次" required error={fieldErrors["auto_allocate.target_id"]}>
                 <Select value={autoTargetId} onChange={(event) => setAutoTargetId(event.target.value)} disabled={readOnly || saving}>
                   <option value="">请选择</option>
-                  {autoTargetType === "flock"
-                    ? flockOptions.map((item) => <option key={item.id} value={item.id}>{item.name}（{item.sheep_count} 只）</option>)
-                    : batchOptions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
+                  {batchOptions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
                 </Select>
               </Field>
             </div>
@@ -397,7 +364,7 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "manual" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">各行分摊金额合计必须等于支出总额。可分摊到羊只、羊群或批次。</p>
+              <p className="text-xs leading-5 text-stone-500">各行分摊金额合计必须等于支出总额。可分摊到羊只或批次。</p>
               {allocations.map((row, index) => (
                 <div key={index} className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
                   <div className="flex items-center justify-between">
@@ -409,7 +376,6 @@ export function TransactionFormPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <Select value={row.target_type} onChange={(event) => updateAllocation(index, { target_type: event.target.value as AllocationRow["target_type"], target_id: "" })} disabled={readOnly || saving}>
                       <option value="sheep">羊只</option>
-                      <option value="flock">羊群</option>
                       <option value="batch">批次</option>
                     </Select>
                     <Input value={row.amount} onChange={(event) => updateAllocation(index, { amount: event.target.value })} inputMode="decimal" placeholder="金额" disabled={readOnly || saving} />
@@ -417,7 +383,6 @@ export function TransactionFormPage() {
                   <Select value={row.target_id} onChange={(event) => updateAllocation(index, { target_id: event.target.value })} disabled={readOnly || saving}>
                     <option value="">选择对象</option>
                     {row.target_type === "sheep" && sheepOptions.map((item) => <option key={item.id} value={item.id}>{item.sheep_code} {item.name || ""}</option>)}
-                    {row.target_type === "flock" && flockOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     {row.target_type === "batch" && batchOptions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
                   </Select>
                   <Input value={row.note} onChange={(event) => updateAllocation(index, { note: event.target.value })} placeholder="分摊备注（可选）" disabled={readOnly || saving} />

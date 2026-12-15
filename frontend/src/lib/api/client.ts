@@ -14,7 +14,6 @@ import type {
   DashboardSummary,
   EconomicsDashboard,
   EconomicTransaction,
-  Flock,
   LivestockValuation,
   AccountingPeriod,
   ProductionBatch,
@@ -310,7 +309,6 @@ export interface SheepInput {
   birth_date?: string | null;
   notes?: string;
   breed?: string | null;
-  flock_id?: string | null;
   batch_id?: string | null;
   birth_weight_grams?: number | null;
   current_weight_grams?: number | null;
@@ -513,7 +511,6 @@ export interface TransactionQuery {
   from?: string;
   to?: string;
   sheep_id?: string;
-  flock_id?: string;
   batch_id?: string;
   q?: string;
   limit?: number;
@@ -521,14 +518,14 @@ export interface TransactionQuery {
 }
 
 export interface AllocationInput {
-  target_type: "sheep" | "flock" | "batch";
+  target_type: "sheep" | "batch";
   target_id: string;
   amount: string;
   note?: string;
 }
 
 export interface AutoAllocationInput {
-  target_type: "sheep" | "flock" | "batch";
+  target_type: "sheep" | "batch";
   target_id: string;
 }
 
@@ -552,7 +549,6 @@ export interface TransactionInput {
   recurrence?: string;
   recurrence_end_date?: string;
   sheep_id?: string;
-  flock_id?: string;
   batch_id?: string;
   source_type?: string;
   source_id?: string;
@@ -570,25 +566,6 @@ export function createCostCategory(input: { name: string; kind: "direct" | "indi
 
 export function createRevenueCategory(input: { name: string }): Promise<RevenueCategory> {
   return request("/economics/revenue-categories", { method: "POST", ...jsonBody(input) });
-}
-
-export function listFlocks(): Promise<{ items: Flock[] }> {
-  return request("/economics/flocks");
-}
-
-export interface FlockInput {
-  name: string;
-  location?: string;
-  notes?: string;
-  active?: boolean;
-}
-
-export function createFlock(input: FlockInput): Promise<Flock> {
-  return request("/economics/flocks", { method: "POST", ...jsonBody(input) });
-}
-
-export function updateFlock(id: string, input: FlockInput): Promise<Flock> {
-  return request(`/economics/flocks/${id}`, { method: "PATCH", ...jsonBody(input) });
 }
 
 export function listBatches(): Promise<{ items: ProductionBatch[] }> {
@@ -702,7 +679,6 @@ export function reopenPeriod(id: string): Promise<AccountingPeriod> {
 export interface EconomicsDashboardQuery {
   from?: string;
   to?: string;
-  flock_id?: string;
   batch_id?: string;
   breed?: string;
   sheep_id?: string;

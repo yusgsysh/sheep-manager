@@ -19,7 +19,6 @@ export function TransactionsPage() {
   const [from, setFrom] = useState(searchParams.get("from") ?? "");
   const [to, setTo] = useState(searchParams.get("to") ?? "");
   const [categoryId, setCategoryId] = useState("");
-  const [flockId, setFlockId] = useState(searchParams.get("flock_id") ?? "");
   const [batchId, setBatchId] = useState(searchParams.get("batch_id") ?? "");
   const [sheepId] = useState(searchParams.get("sheep_id") ?? "");
   const [q, setQ] = useState("");
@@ -36,10 +35,9 @@ export function TransactionsPage() {
   const [reverseError, setReverseError] = useState<string | null>(null);
 
   const { data: categoryData } = useQuery({ queryKey: ["economics", "categories"], queryFn: api.getEconomicsCategories });
-  const { data: flockData } = useQuery({ queryKey: ["economics", "flocks"], queryFn: api.listFlocks });
   const { data: batchData } = useQuery({ queryKey: ["economics", "batches"], queryFn: api.listBatches });
 
-  const filters = { type, from, to, category_id: categoryId, flock_id: flockId, batch_id: batchId, sheep_id: sheepId, q };
+  const filters = { type, from, to, category_id: categoryId, batch_id: batchId, sheep_id: sheepId, q };
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["economics", "transactions", filters, offset],
     queryFn: () => api.listTransactions({ ...filters, limit: PAGE_SIZE, offset }),
@@ -110,7 +108,7 @@ export function TransactionsPage() {
   const categories = [...(categoryData?.cost_categories ?? []).map((item) => ({ id: item.id, label: `支出 · ${item.name}` })), ...(categoryData?.revenue_categories ?? []).map((item) => ({ id: item.id, label: `收入 · ${item.name}` }))];
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
-  const hasFilters = Boolean(type || from || to || categoryId || flockId || batchId || sheepId || q);
+  const hasFilters = Boolean(type || from || to || categoryId || batchId || sheepId || q);
 
   return (
     <div className="space-y-4">
@@ -143,10 +141,6 @@ export function TransactionsPage() {
           </Select>
           <Input type="date" value={from} onChange={(event) => resetPage(setFrom)(event.target.value)} aria-label="开始日期" />
           <Input type="date" value={to} onChange={(event) => resetPage(setTo)(event.target.value)} aria-label="结束日期" />
-          <Select value={flockId} onChange={(event) => resetPage(setFlockId)(event.target.value)} aria-label="羊群">
-            <option value="">全部羊群</option>
-            {(flockData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </Select>
           <Select value={batchId} onChange={(event) => resetPage(setBatchId)(event.target.value)} aria-label="养殖批次">
             <option value="">全部批次</option>
             {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
@@ -154,7 +148,7 @@ export function TransactionsPage() {
         </div>
         <Input value={q} onChange={(event) => resetPage(setQ)(event.target.value)} placeholder="搜索摘要、供应商、买方、单据号、备注" />
         {hasFilters && (
-          <button type="button" className="text-xs font-medium text-brand-700" onClick={() => { setType(""); setFrom(""); setTo(""); setCategoryId(""); setFlockId(""); setBatchId(""); setQ(""); setOffset(0); }}>
+          <button type="button" className="text-xs font-medium text-brand-700" onClick={() => { setType(""); setFrom(""); setTo(""); setCategoryId(""); setBatchId(""); setQ(""); setOffset(0); }}>
             清空筛选
           </button>
         )}
@@ -197,7 +191,7 @@ export function TransactionsPage() {
       >
         <div className="space-y-3">
           <p className="text-sm leading-6 text-stone-600">
-            支持从导出文件修改后导入。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>；可用列：数量、单位、单价、摘要、供应商、买方、单据号、核算/收付状态、羊只编号、羊群名称、批次编号等。
+            支持从导出文件修改后导入。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>；可用列：数量、单位、单价、摘要、供应商、买方、单据号、核算/收付状态、羊只编号、批次编号等。
           </p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => { void pickCSV(event.target.files?.[0]); event.target.value = ""; }} />
           <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()} disabled={importCSV.isPending}>选择 CSV 文件</Button>
@@ -259,9 +253,7 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
   const category = item.cost_category ?? item.revenue_category;
   const target = item.sheep
     ? `${item.sheep.sheep_code}${item.sheep.name ? ` ${item.sheep.name}` : ""}`
-    : item.flock
-      ? `羊群：${item.flock.name}`
-      : item.batch
+    : item.batch
         ? `批次：${item.batch.code} ${item.batch.name}`
         : "经营公共";
   const negative = item.amount.startsWith("-");
@@ -291,7 +283,7 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
               <span className="font-medium text-stone-700">成本分摊：</span>
               {item.allocations.map((alloc) => (
                 <span key={alloc.id} className="mr-2 inline-block">
-                  {alloc.sheep_code || alloc.flock_name || alloc.batch_code || "对象"} {alloc.amount}
+                  {alloc.sheep_code || alloc.batch_code || "对象"} {alloc.amount}
                 </span>
               ))}
             </div>

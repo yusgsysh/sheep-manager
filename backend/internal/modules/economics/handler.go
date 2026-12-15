@@ -29,10 +29,6 @@ func (h *Handler) Register(group *gin.RouterGroup) {
 	group.POST("/economics/cost-categories", h.createCostCategory)
 	group.POST("/economics/revenue-categories", h.createRevenueCategory)
 
-	group.GET("/economics/flocks", h.listFlocks)
-	group.POST("/economics/flocks", h.createFlock)
-	group.PATCH("/economics/flocks/:id", h.updateFlock)
-
 	group.GET("/economics/batches", h.listBatches)
 	group.POST("/economics/batches", h.createBatch)
 	group.PATCH("/economics/batches/:id", h.updateBatch)
@@ -98,54 +94,6 @@ func (h *Handler) createRevenueCategory(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, out)
-}
-
-type flockRequest struct {
-	Name     string `json:"name"`
-	Location string `json:"location"`
-	Notes    string `json:"notes"`
-	Active   *bool  `json:"active"`
-}
-
-func (h *Handler) listFlocks(c *gin.Context) {
-	items, err := h.service.ListFlocks(c.Request.Context())
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": items})
-}
-
-func (h *Handler) createFlock(c *gin.Context) {
-	var req flockRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
-		return
-	}
-	out, err := h.service.CreateFlock(c.Request.Context(), auth.AdminID(c), FlockInput{
-		Name: req.Name, Location: req.Location, Notes: req.Notes, Active: req.Active,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, out)
-}
-
-func (h *Handler) updateFlock(c *gin.Context) {
-	var req flockRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
-		return
-	}
-	out, err := h.service.UpdateFlock(c.Request.Context(), auth.AdminID(c), c.Param("id"), FlockInput{
-		Name: req.Name, Location: req.Location, Notes: req.Notes, Active: req.Active,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, out)
 }
 
 type batchRequest struct {
@@ -230,7 +178,6 @@ type transactionRequest struct {
 	Recurrence        string                 `json:"recurrence"`
 	RecurrenceEndDate string                 `json:"recurrence_end_date"`
 	SheepID           string                 `json:"sheep_id"`
-	FlockID           string                 `json:"flock_id"`
 	BatchID           string                 `json:"batch_id"`
 	SourceType        string                 `json:"source_type"`
 	SourceID          string                 `json:"source_id"`
@@ -259,7 +206,6 @@ func (req transactionRequest) toInput() TransactionInput {
 		Recurrence:        req.Recurrence,
 		RecurrenceEndDate: req.RecurrenceEndDate,
 		SheepID:           req.SheepID,
-		FlockID:           req.FlockID,
 		BatchID:           req.BatchID,
 		SourceType:        req.SourceType,
 		SourceID:          req.SourceID,
@@ -281,7 +227,6 @@ func listParams(c *gin.Context) TransactionListParams {
 		From:       c.Query("from"),
 		To:         c.Query("to"),
 		SheepID:    c.Query("sheep_id"),
-		FlockID:    c.Query("flock_id"),
 		BatchID:    c.Query("batch_id"),
 		Query:      c.Query("q"),
 		Limit:      httpx.Limit(c.Query("limit"), 50, 200),
@@ -486,7 +431,6 @@ func (h *Handler) dashboard(c *gin.Context) {
 	out, err := h.service.Dashboard(c.Request.Context(), DashboardParams{
 		From:    c.Query("from"),
 		To:      c.Query("to"),
-		FlockID: c.Query("flock_id"),
 		BatchID: c.Query("batch_id"),
 		Breed:   c.Query("breed"),
 		SheepID: c.Query("sheep_id"),

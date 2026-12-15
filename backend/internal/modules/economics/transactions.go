@@ -29,8 +29,8 @@ type AllocationInput struct {
 	Note       string
 }
 
-// AutoAllocationInput splits a cost evenly across the active sheep of a flock
-// or batch before creating per-sheep allocations.
+// AutoAllocationInput splits a cost evenly across the active sheep of a batch
+// (or a single sheep) before creating per-sheep allocations.
 type AutoAllocationInput struct {
 	TargetType string
 	TargetID   string
@@ -57,7 +57,6 @@ type TransactionInput struct {
 	Recurrence        string
 	RecurrenceEndDate string
 	SheepID           string
-	FlockID           string
 	BatchID           string
 	SourceType        string
 	SourceID          string
@@ -73,7 +72,6 @@ type TransactionListParams struct {
 	From       string
 	To         string
 	SheepID    string
-	FlockID    string
 	BatchID    string
 	Query      string
 	Limit      int
@@ -83,7 +81,6 @@ type TransactionListParams struct {
 type allocationSpec struct {
 	targetType costallocation.TargetType
 	sheepID    *uuid.UUID
-	flockID    *uuid.UUID
 	batchID    *uuid.UUID
 	amount     int64
 	note       string
@@ -109,7 +106,6 @@ type validatedTransaction struct {
 	recurrence        economictransaction.Recurrence
 	recurrenceEndDate string
 	sheepID           *uuid.UUID
-	flockID           *uuid.UUID
 	batchID           *uuid.UUID
 	sourceType        string
 	sourceID          string
@@ -284,36 +280,22 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 	}
 
 	out.sheepID = parseOptionalUUID(in.SheepID, "sheep_id", fields)
-	out.flockID = parseOptionalUUID(in.FlockID, "flock_id", fields)
 	out.batchID = parseOptionalUUID(in.BatchID, "batch_id", fields)
 	targetCount := 0
 	if out.sheepID != nil {
-		targetCount++
-	}
-	if out.flockID != nil {
 		targetCount++
 	}
 	if out.batchID != nil {
 		targetCount++
 	}
 	if targetCount > 1 {
-		fields["target"] = "直接归属只能选择羊只、羊群或批次之一"
+		fields["target"] = "直接归属只能选择羊只或批次之一"
 	}
 	if out.sheepID != nil {
 		if _, err := tx.Sheep.Get(ctx, *out.sheepID); err != nil {
 			if ent.IsNotFound(err) {
 				fields["sheep_id"] = "羊只不存在"
 				out.sheepID = nil
-			} else {
-				return out, err
-			}
-		}
-	}
-	if out.flockID != nil {
-		if _, err := tx.Flock.Get(ctx, *out.flockID); err != nil {
-			if ent.IsNotFound(err) {
-				fields["flock_id"] = "羊群不存在"
-				out.flockID = nil
 			} else {
 				return out, err
 			}
@@ -349,9 +331,8 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 		for index, item := range in.Allocations {
 			prefix := fmt.Sprintf("allocations.%d", index)
 			targetType := costallocation.TargetType(trim(item.TargetType))
-			if targetType != costallocation.TargetTypeSheep && targetType != costallocation.TargetTypeFlock &&
-				targetType != costallocation.TargetTypeBatch {
-				fields[prefix+".target_type"] = "分摊对象必须为 sheep、flock 或 batch"
+			if targetType != costallocation.TargetTypeSheep && targetType != costallocation.TargetTypeBatch {
+				fields[prefix+".target_type"] = "分摊对象必须为 sheep 或 batch"
 				continue
 			}
 			targetID, err := uuid.Parse(trim(item.TargetID))
@@ -381,15 +362,6 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 					return out, err
 				}
 				spec.sheepID = &targetID
-			case costallocation.TargetTypeFlock:
-				if _, err := tx.Flock.Get(ctx, targetID); err != nil {
-					if ent.IsNotFound(err) {
-						fields[prefix+".target_id"] = "羊群不存在"
-						continue
-					}
-					return out, err
-				}
-				spec.flockID = &targetID
 			case costallocation.TargetTypeBatch:
 				if _, err := tx.ProductionBatch.Get(ctx, targetID); err != nil {
 					if ent.IsNotFound(err) {
@@ -427,39 +399,6 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 				} else {
 					out.allocations = []allocationSpec{{targetType: costallocation.TargetTypeSheep, sheepID: &targetID, amount: int64(amount), note: "自动分摊"}}
 				}
-			case costallocation.TargetTypeFlock:
-				if _, err := tx.Flock.Get(ctx, targetID); err != nil {
-					if ent.IsNotFound(err) {
-						fields["auto_allocate.target_id"] = "羊群不存在"
-					} else {
-						return out, err
-					}
-				} else {
-					members, err := tx.Sheep.Query().
-						Where(sheep.FlockIDEQ(targetID), sheep.StatusEQ(sheep.StatusActive)).
-						Order(ent.Asc(sheep.FieldSheepCode)).
-						IDs(ctx)
-					if err != nil {
-						return out, err
-					}
-					if len(members) == 0 {
-						fields["auto_allocate.target_id"] = "目标羊群没有在养羊只可供分摊"
-					} else {
-						parts, err := domain.SplitEven(int64(amount), len(members))
-						if err != nil {
-							return out, err
-						}
-						for i, member := range members {
-							id := member
-							out.allocations = append(out.allocations, allocationSpec{
-								targetType: costallocation.TargetTypeSheep,
-								sheepID:    &id,
-								amount:     parts[i],
-								note:       "按羊群成员平均分摊",
-							})
-						}
-					}
-				}
 			case costallocation.TargetTypeBatch:
 				if _, err := tx.ProductionBatch.Get(ctx, targetID); err != nil {
 					if ent.IsNotFound(err) {
@@ -494,7 +433,7 @@ func validateTransactionTx(ctx context.Context, tx *ent.Tx, in TransactionInput)
 					}
 				}
 			default:
-				fields["auto_allocate.target_type"] = "自动分摊对象必须为 sheep、flock 或 batch"
+				fields["auto_allocate.target_type"] = "自动分摊对象必须为 sheep 或 batch"
 			}
 		}
 	}
@@ -555,9 +494,6 @@ func createTransactionRow(ctx context.Context, tx *ent.Tx, actorID string, base 
 	if base.sheepID != nil {
 		builder = builder.SetSheepID(*base.sheepID)
 	}
-	if base.flockID != nil {
-		builder = builder.SetFlockID(*base.flockID)
-	}
 	if base.batchID != nil {
 		builder = builder.SetBatchID(*base.batchID)
 	}
@@ -609,9 +545,6 @@ func createTransactionRow(ctx context.Context, tx *ent.Tx, actorID string, base 
 			SetAmountCents(spec.amount)
 		if spec.sheepID != nil {
 			ab = ab.SetSheepID(*spec.sheepID)
-		}
-		if spec.flockID != nil {
-			ab = ab.SetFlockID(*spec.flockID)
 		}
 		if spec.batchID != nil {
 			ab = ab.SetBatchID(*spec.batchID)
@@ -872,18 +805,13 @@ func (s *Service) UpdateTransaction(ctx context.Context, actorID, id string, in 
 			builder = builder.ClearSourceID()
 		}
 		if base.sheepID != nil {
-			builder = builder.SetSheepID(*base.sheepID).ClearFlockID().ClearBatchID()
+			builder = builder.SetSheepID(*base.sheepID).ClearBatchID()
 		} else {
 			builder = builder.ClearSheepID()
 		}
-		if base.flockID != nil {
-			builder = builder.SetFlockID(*base.flockID).ClearSheepID().ClearBatchID()
-		} else if base.sheepID == nil {
-			builder = builder.ClearFlockID()
-		}
 		if base.batchID != nil {
-			builder = builder.SetBatchID(*base.batchID).ClearSheepID().ClearFlockID()
-		} else if base.sheepID == nil && base.flockID == nil {
+			builder = builder.SetBatchID(*base.batchID).ClearSheepID()
+		} else if base.sheepID == nil {
 			builder = builder.ClearBatchID()
 		}
 		updated, err := builder.Save(ctx)
@@ -897,9 +825,6 @@ func (s *Service) UpdateTransaction(ctx context.Context, actorID, id string, in 
 				SetAmountCents(spec.amount)
 			if spec.sheepID != nil {
 				ab = ab.SetSheepID(*spec.sheepID)
-			}
-			if spec.flockID != nil {
-				ab = ab.SetFlockID(*spec.flockID)
 			}
 			if spec.batchID != nil {
 				ab = ab.SetBatchID(*spec.batchID)
@@ -996,9 +921,6 @@ func (s *Service) ReverseTransaction(ctx context.Context, actorID, id string, in
 		if original.SheepID != uuid.Nil {
 			reversalBuilder = reversalBuilder.SetSheepID(original.SheepID)
 		}
-		if original.FlockID != uuid.Nil {
-			reversalBuilder = reversalBuilder.SetFlockID(original.FlockID)
-		}
 		if original.BatchID != uuid.Nil {
 			reversalBuilder = reversalBuilder.SetBatchID(original.BatchID)
 		}
@@ -1045,10 +967,6 @@ func (s *Service) ReverseTransaction(ctx context.Context, actorID, id string, in
 				id := alloc.SheepID
 				spec.sheepID = &id
 			}
-			if alloc.FlockID != uuid.Nil {
-				id := alloc.FlockID
-				spec.flockID = &id
-			}
 			if alloc.BatchID != uuid.Nil {
 				id := alloc.BatchID
 				spec.batchID = &id
@@ -1059,9 +977,6 @@ func (s *Service) ReverseTransaction(ctx context.Context, actorID, id string, in
 				SetAmountCents(-alloc.AmountCents)
 			if alloc.SheepID != uuid.Nil {
 				ab = ab.SetSheepID(alloc.SheepID)
-			}
-			if alloc.FlockID != uuid.Nil {
-				ab = ab.SetFlockID(alloc.FlockID)
 			}
 			if alloc.BatchID != uuid.Nil {
 				ab = ab.SetBatchID(alloc.BatchID)
@@ -1151,10 +1066,9 @@ func withTransactionEdges(q *ent.EconomicTransactionQuery) *ent.EconomicTransact
 		WithCostCategory().
 		WithRevenueCategory().
 		WithSheep().
-		WithFlock().
 		WithBatch().
 		WithAllocations(func(aq *ent.CostAllocationQuery) {
-			aq.WithSheep().WithFlock().WithBatch()
+			aq.WithSheep().WithBatch()
 		})
 }
 
@@ -1199,20 +1113,6 @@ func transactionQuery(ctx context.Context, client *ent.Client, params Transactio
 		query = query.Where(economictransaction.Or(
 			economictransaction.SheepIDEQ(id),
 			economictransaction.HasAllocationsWith(costallocation.SheepIDEQ(id)),
-		))
-	}
-	if value := trim(params.FlockID); value != "" {
-		id, err := uuid.Parse(value)
-		if err != nil {
-			return nil, &ValidationError{Fields: map[string]string{"flock_id": "无效的羊群编号"}}
-		}
-		query = query.Where(economictransaction.Or(
-			economictransaction.FlockIDEQ(id),
-			economictransaction.HasSheepWith(sheep.FlockIDEQ(id)),
-			economictransaction.HasAllocationsWith(costallocation.Or(
-				costallocation.FlockIDEQ(id),
-				costallocation.HasSheepWith(sheep.FlockIDEQ(id)),
-			)),
 		))
 	}
 	if value := trim(params.BatchID); value != "" {
@@ -1326,9 +1226,6 @@ func toTransaction(row *ent.EconomicTransaction) api.EconomicTransaction {
 	if row.SheepID != uuid.Nil && row.Edges.Sheep != nil {
 		out.Sheep = toSheepRef(row.Edges.Sheep)
 	}
-	if row.FlockID != uuid.Nil && row.Edges.Flock != nil {
-		out.Flock = &api.FlockRef{ID: row.Edges.Flock.ID.String(), Name: row.Edges.Flock.Name}
-	}
 	if row.BatchID != uuid.Nil && row.Edges.Batch != nil {
 		out.Batch = &api.BatchRef{
 			ID:     row.Edges.Batch.ID.String(),
@@ -1362,13 +1259,6 @@ func toTransaction(row *ent.EconomicTransaction) api.EconomicTransaction {
 			item.SheepID = &value
 			if alloc.Edges.Sheep != nil {
 				item.SheepCode = alloc.Edges.Sheep.SheepCode
-			}
-		}
-		if alloc.FlockID != uuid.Nil {
-			value := alloc.FlockID.String()
-			item.FlockID = &value
-			if alloc.Edges.Flock != nil {
-				item.FlockName = alloc.Edges.Flock.Name
 			}
 		}
 		if alloc.BatchID != uuid.Nil {

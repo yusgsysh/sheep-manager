@@ -23,7 +23,6 @@ import (
 type DashboardParams struct {
 	From    string
 	To      string
-	FlockID string
 	BatchID string
 	Breed   string
 	SheepID string
@@ -32,21 +31,19 @@ type DashboardParams struct {
 type economicsFilter struct {
 	From    string
 	To      string
-	FlockID uuid.UUID
 	BatchID uuid.UUID
 	Breed   string
 	SheepID uuid.UUID
 }
 
 func (f economicsFilter) hasDimension() bool {
-	return f.FlockID != uuid.Nil || f.BatchID != uuid.Nil || f.Breed != "" || f.SheepID != uuid.Nil
+	return f.BatchID != uuid.Nil || f.Breed != "" || f.SheepID != uuid.Nil
 }
 
 type sheepMeta struct {
 	ID                 uuid.UUID
 	Code               string
 	Status             sheep.Status
-	FlockID            uuid.UUID
 	BatchID            uuid.UUID
 	Breed              string
 	BirthWeightGrams   int
@@ -55,7 +52,6 @@ type sheepMeta struct {
 
 type attributionPart struct {
 	sheepID uuid.UUID
-	flockID uuid.UUID
 	batchID uuid.UUID
 	amount  int64
 }
@@ -75,14 +71,6 @@ func parseFilter(in DashboardParams) (economicsFilter, error) {
 	}
 	if out.From != "" && out.To != "" && out.From > out.To {
 		fields["to"] = "结束日期不能早于开始日期"
-	}
-	if value := trim(in.FlockID); value != "" {
-		id, err := uuid.Parse(value)
-		if err != nil {
-			fields["flock_id"] = "无效的羊群编号"
-		} else {
-			out.FlockID = id
-		}
 	}
 	if value := trim(in.BatchID); value != "" {
 		id, err := uuid.Parse(value)
@@ -110,9 +98,6 @@ func sheepMatchesFilter(meta sheepMeta, filter economicsFilter) bool {
 	if filter.SheepID != uuid.Nil && meta.ID != filter.SheepID {
 		return false
 	}
-	if filter.FlockID != uuid.Nil && meta.FlockID != filter.FlockID {
-		return false
-	}
 	if filter.BatchID != uuid.Nil && meta.BatchID != filter.BatchID {
 		return false
 	}
@@ -131,11 +116,8 @@ func attributionParts(txn *ent.EconomicTransaction, sheepByID map[uuid.UUID]shee
 			case costallocation.TargetTypeSheep:
 				part.sheepID = alloc.SheepID
 				if meta, ok := sheepByID[alloc.SheepID]; ok {
-					part.flockID = meta.FlockID
 					part.batchID = meta.BatchID
 				}
-			case costallocation.TargetTypeFlock:
-				part.flockID = alloc.FlockID
 			case costallocation.TargetTypeBatch:
 				part.batchID = alloc.BatchID
 			}
@@ -146,13 +128,9 @@ func attributionParts(txn *ent.EconomicTransaction, sheepByID map[uuid.UUID]shee
 	if txn.SheepID != uuid.Nil {
 		part := attributionPart{sheepID: txn.SheepID, amount: txn.AmountCents}
 		if meta, ok := sheepByID[txn.SheepID]; ok {
-			part.flockID = meta.FlockID
 			part.batchID = meta.BatchID
 		}
 		return []attributionPart{part}
-	}
-	if txn.FlockID != uuid.Nil {
-		return []attributionPart{{flockID: txn.FlockID, amount: txn.AmountCents}}
 	}
 	if txn.BatchID != uuid.Nil {
 		return []attributionPart{{batchID: txn.BatchID, amount: txn.AmountCents}}
@@ -162,9 +140,6 @@ func attributionParts(txn *ent.EconomicTransaction, sheepByID map[uuid.UUID]shee
 
 func partMatches(part attributionPart, sheepByID map[uuid.UUID]sheepMeta, filter economicsFilter) bool {
 	if filter.SheepID != uuid.Nil && part.sheepID != filter.SheepID {
-		return false
-	}
-	if filter.FlockID != uuid.Nil && part.flockID != filter.FlockID {
 		return false
 	}
 	if filter.BatchID != uuid.Nil && part.batchID != filter.BatchID {
@@ -239,7 +214,6 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 			ID:                 row.ID,
 			Code:               row.SheepCode,
 			Status:             row.Status,
-			FlockID:            row.FlockID,
 			BatchID:            row.BatchID,
 			Breed:              row.Breed,
 			BirthWeightGrams:   row.BirthWeightGrams,
@@ -279,8 +253,6 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 	var totalJinQty, totalJinRevenue int64
 	batchRevenue := map[uuid.UUID]int64{}
 	batchCost := map[uuid.UUID]int64{}
-	flockRevenue := map[uuid.UUID]int64{}
-	flockCost := map[uuid.UUID]int64{}
 	categoryCosts := map[uuid.UUID]*api.CostCategoryBreakdown{}
 
 	for _, txn := range txns {
@@ -353,15 +325,9 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 				if part.batchID != uuid.Nil {
 					batchRevenue[part.batchID] += part.amount
 				}
-				if part.flockID != uuid.Nil {
-					flockRevenue[part.flockID] += part.amount
-				}
 			} else {
 				if part.batchID != uuid.Nil {
 					batchCost[part.batchID] += part.amount
-				}
-				if part.flockID != uuid.Nil {
-					flockCost[part.flockID] += part.amount
 				}
 			}
 		}
@@ -530,39 +496,6 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 		return li > lj
 	})
 
-	flockRows, err := s.client.Flock.Query().Order(ent.Asc("name")).All(ctx)
-	if err != nil {
-		return api.EconomicsDashboard{}, fmt.Errorf("load flocks for dashboard: %w", err)
-	}
-	flockSheepCounts := map[uuid.UUID]int{}
-	for _, meta := range sheepByID {
-		if meta.FlockID != uuid.Nil {
-			flockSheepCounts[meta.FlockID]++
-		}
-	}
-	flocks := make([]api.FlockProfitability, 0, len(flockRows))
-	for _, row := range flockRows {
-		if filter.FlockID != uuid.Nil && row.ID != filter.FlockID {
-			continue
-		}
-		revenue := flockRevenue[row.ID]
-		cost := flockCost[row.ID]
-		flocks = append(flocks, api.FlockProfitability{
-			FlockID:    row.ID.String(),
-			Name:       row.Name,
-			SheepCount: flockSheepCounts[row.ID],
-			Revenue:    domain.FormatCents(revenue),
-			Cost:       domain.FormatCents(cost),
-			Profit:     domain.FormatCents(revenue - cost),
-			Margin:     domain.PercentDecimal(revenue-cost, revenue),
-		})
-	}
-	sort.SliceStable(flocks, func(i, j int) bool {
-		li := mustCents(flocks[i].Revenue) + mustCents(flocks[i].Cost)
-		lj := mustCents(flocks[j].Revenue) + mustCents(flocks[j].Cost)
-		return li > lj
-	})
-
 	return api.EconomicsDashboard{
 		From:    filter.From,
 		To:      filter.To,
@@ -575,7 +508,6 @@ func (s *Service) Dashboard(ctx context.Context, params DashboardParams) (api.Ec
 		Monthly:       monthlyItems,
 		CostBreakdown: breakdown,
 		Batches:       batches,
-		Flocks:        flocks,
 	}, nil
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, CalendarClock, Layers, Package, Plus, Receipt, Scale, Tag, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarClock, Package, Plus, Receipt, Scale, Tag, Wallet } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { Badge, Card, CardTitle, EmptyState, ErrorState, Input, LinkButton, PageHeader, PageLoading, Select } from "../../components/ui";
 import { costKindLabels, formatDate } from "../../lib/format";
@@ -9,28 +9,26 @@ import { costKindLabels, formatDate } from "../../lib/format";
 export function EconomicsDashboardPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [flockId, setFlockId] = useState("");
   const [batchId, setBatchId] = useState("");
   const [breed, setBreed] = useState("");
 
-  const { data: flockData } = useQuery({ queryKey: ["economics", "flocks"], queryFn: api.listFlocks });
   const { data: batchData } = useQuery({ queryKey: ["economics", "batches"], queryFn: api.listBatches });
   const { data: sheepPage } = useQuery({ queryKey: ["sheep", "economics-options"], queryFn: () => api.listSheep({ limit: 200 }) });
 
-  const filters = { from, to, flock_id: flockId, batch_id: batchId, breed };
+  const filters = { from, to, batch_id: batchId, breed };
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["economics", "dashboard", filters],
     queryFn: () => api.economicsDashboard(filters),
   });
 
   const breeds = Array.from(new Set((sheepPage?.items ?? []).map((item) => item.breed ?? "").filter(Boolean))).sort();
-  const hasFilters = Boolean(from || to || flockId || batchId || breed);
+  const hasFilters = Boolean(from || to || batchId || breed);
 
   if (isLoading) return <PageLoading label="正在核算经营数据" />;
   if (isError || !data) {
     return <ErrorState title="经济仪表盘加载失败" description={error instanceof Error ? error.message : "请稍后重试"} onRetry={() => void refetch()} />;
   }
-  const { summary, current_assets: assets, monthly, cost_breakdown: breakdown, batches, flocks } = data;
+  const { summary, current_assets: assets, monthly, cost_breakdown: breakdown, batches } = data;
 
   return (
     <div className="space-y-4">
@@ -44,7 +42,6 @@ export function EconomicsDashboardPage() {
       <div className="flex flex-wrap gap-2">
         <LinkButton to="/economics/transactions" size="sm" variant="secondary"><Receipt className="h-4 w-4" /> 收支台账</LinkButton>
         <LinkButton to="/economics/valuations" size="sm" variant="secondary"><Wallet className="h-4 w-4" /> 资产估值</LinkButton>
-        <LinkButton to="/economics/flocks" size="sm" variant="secondary"><Layers className="h-4 w-4" /> 羊群核算</LinkButton>
         <LinkButton to="/economics/batches" size="sm" variant="secondary"><Package className="h-4 w-4" /> 批次核算</LinkButton>
         <LinkButton to="/economics/settings" size="sm" variant="secondary"><Tag className="h-4 w-4" /> 分类与期间</LinkButton>
       </div>
@@ -57,10 +54,6 @@ export function EconomicsDashboardPage() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="开始日期" />
           <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="结束日期" />
-          <Select value={flockId} onChange={(event) => setFlockId(event.target.value)} aria-label="羊群">
-            <option value="">全部羊群</option>
-            {(flockData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </Select>
           <Select value={batchId} onChange={(event) => setBatchId(event.target.value)} aria-label="养殖批次">
             <option value="">全部批次</option>
             {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
@@ -70,7 +63,7 @@ export function EconomicsDashboardPage() {
             {breeds.map((item) => <option key={item} value={item}>{item}</option>)}
           </Select>
           {hasFilters && (
-            <button type="button" className="h-11 rounded-xl text-sm font-medium text-brand-700 hover:bg-brand-50" onClick={() => { setFrom(""); setTo(""); setFlockId(""); setBatchId(""); setBreed(""); }}>
+            <button type="button" className="h-11 rounded-xl text-sm font-medium text-brand-700 hover:bg-brand-50" onClick={() => { setFrom(""); setTo(""); setBatchId(""); setBreed(""); }}>
               清空筛选
             </button>
           )}
@@ -225,35 +218,6 @@ export function EconomicsDashboardPage() {
               </div>
             ))}
           </div>
-        )}
-      </Card>
-
-      <Card>
-        <CardTitle action={<Link to="/economics/flocks" className="flex items-center gap-1 text-xs font-medium text-brand-700">管理羊群 <ArrowRight className="h-3.5 w-3.5" /></Link>}>羊群盈利能力对比</CardTitle>
-        {flocks.length === 0 ? (
-          <EmptyState compact icon={Layers} title="还没有羊群" description="创建羊群后可按羊群核算成本与利润。" action={<LinkButton to="/economics/flocks" size="sm" variant="secondary">创建羊群</LinkButton>} />
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {flocks.map((item) => (
-              <li key={item.flock_id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-stone-900">{item.name}</p>
-                    <p className="text-xs text-stone-500">{item.sheep_count} 只 · 收入 {item.revenue} · 成本 {item.cost}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`text-sm font-semibold tabular-nums ${item.profit.startsWith("-") ? "text-rose-700" : "text-brand-700"}`}>{item.profit} 元</p>
-                    <p className="text-xs text-stone-500">利润率 {item.margin}%</p>
-                  </div>
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-3 text-xs font-medium">
-                  <Link to={`/economics/transactions?flock_id=${item.flock_id}`} className="text-brand-700 hover:underline">收支明细</Link>
-                  <Link to={`/economics/transactions/new?type=expense&flock_id=${item.flock_id}`} className="text-stone-600 hover:underline">记支出</Link>
-                  <Link to={`/economics/transactions/new?type=revenue&flock_id=${item.flock_id}`} className="text-stone-600 hover:underline">记收入</Link>
-                </div>
-              </li>
-            ))}
-          </ul>
         )}
       </Card>
 

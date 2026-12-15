@@ -214,16 +214,16 @@ func TestAllocationsManualAutoAndValidation(t *testing.T) {
 	ctx := context.Background()
 	client, _, service := newService(t)
 	costCats, _ := categoryIDs(t, service)
-	flock, err := service.CreateFlock(ctx, "", economics.FlockInput{Name: "繁殖母羊群"})
+	allocBatch, err := service.CreateBatch(ctx, "", economics.BatchInput{Code: "B-ALLOC", Name: "分摊批次", StartDate: "2026-03-01"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	flockID := uuid.MustParse(flock.ID)
+	allocBatchID := uuid.MustParse(allocBatch.ID)
 	a := testutil.Sheep(t, client, "SHEEP-A1", "甲", sheep.SexFemale, sheep.StatusActive)
 	b := testutil.Sheep(t, client, "SHEEP-A2", "乙", sheep.SexFemale, sheep.StatusActive)
 	c := testutil.Sheep(t, client, "SHEEP-A3", "丙", sheep.SexFemale, sheep.StatusSold)
 	for _, id := range []uuid.UUID{a.ID, b.ID, c.ID} {
-		if _, err := client.Sheep.UpdateOneID(id).SetFlockID(flockID).Save(ctx); err != nil {
+		if _, err := client.Sheep.UpdateOneID(id).SetBatchID(allocBatchID).Save(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -231,7 +231,7 @@ func TestAllocationsManualAutoAndValidation(t *testing.T) {
 	auto, err := service.CreateTransaction(ctx, "", economics.TransactionInput{
 		Type: "expense", CostCategoryID: costCats["feed"], Amount: "100.00",
 		TransactionDate: "2026-03-01",
-		AutoAllocate:    &economics.AutoAllocationInput{TargetType: "flock", TargetID: flock.ID},
+		AutoAllocate:    &economics.AutoAllocationInput{TargetType: "batch", TargetID: allocBatch.ID},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +239,7 @@ func TestAllocationsManualAutoAndValidation(t *testing.T) {
 	if len(auto.Allocations) != 2 || auto.Allocations[0].Amount != "50.00" || auto.Allocations[1].Amount != "50.00" {
 		t.Fatalf("auto allocations = %+v", auto.Allocations)
 	}
-	// Odd cents split preserves the exact total: 10.00 over 2 is fine, test 3
-	// sheep via manual allocation sum validation.
+	// Manual allocation to individual sheep without specifying the sum.
 	manual, err := service.CreateTransaction(ctx, "", economics.TransactionInput{
 		Type: "expense", CostCategoryID: costCats["medicine"], Amount: "30.00",
 		TransactionDate: "2026-03-02",
@@ -276,15 +275,15 @@ func TestAllocationsManualAutoAndValidation(t *testing.T) {
 	if summary.TotalCost != "60.01" {
 		t.Fatalf("sheep cost = %s, want 60.01", summary.TotalCost)
 	}
-	// Flock filter dashboard attributes only this flock's share.
-	dash, err := service.Dashboard(ctx, economics.DashboardParams{FlockID: flock.ID})
+	// Batch filter dashboard attributes only sheep belonging to this batch.
+	dash, err := service.Dashboard(ctx, economics.DashboardParams{BatchID: allocBatch.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if dash.Summary.TotalCost != "130.00" {
-		t.Fatalf("flock filtered cost = %s", dash.Summary.TotalCost)
+		t.Fatalf("batch filtered cost = %s", dash.Summary.TotalCost)
 	}
-	// Add a batch and verify batch ROI math.
+	// Add a second batch and verify batch ROI math.
 	batch, err := service.CreateBatch(ctx, "", economics.BatchInput{Code: "B-001", Name: "育肥一批", StartDate: "2026-03-01"})
 	if err != nil {
 		t.Fatal(err)
@@ -480,10 +479,10 @@ func TestCSVImportExportAndFilters(t *testing.T) {
 	ctx := context.Background()
 	client, _, service := newService(t)
 	animal := testutil.Sheep(t, client, "SHEEP-CSV", "表格羊", sheep.SexMale, sheep.StatusActive)
-	header := "type,transaction_date,category_code,amount,quantity,quantity_unit,unit_price,description,supplier,buyer,document_ref,accounting_status,payment_status,payment_date,sheep_code,flock_name,batch_code,source_type,source_id,notes,status"
-	expenseRow := strings.Join([]string{"expense", "2026-07-01", "feed", "88.80", "20", "kg", "4.44", "玉米", "supplier-a", "", "", "posted", "paid", "2026-07-01", "SHEEP-CSV", "", "", "", "", "", "active"}, ",")
-	revenueRow := strings.Join([]string{"revenue", "2026-07-02", "live_sheep", "900.00", "", "", "", "卖羊", "", "buyer-b", "", "posted", "paid", "", "SHEEP-CSV", "", "", "", "", "", "active"}, ",")
-	badRow := strings.Join([]string{"expense", "2026-07-03", "missing_cat", "1.00", "", "", "", "bad", "", "", "", "posted", "paid", "", "SHEEP-CSV", "", "", "", "", "", "active"}, ",")
+	header := "type,transaction_date,category_code,amount,quantity,quantity_unit,unit_price,description,supplier,buyer,document_ref,accounting_status,payment_status,payment_date,sheep_code,batch_code,source_type,source_id,notes,status"
+	expenseRow := strings.Join([]string{"expense", "2026-07-01", "feed", "88.80", "20", "kg", "4.44", "玉米", "supplier-a", "", "", "posted", "paid", "2026-07-01", "SHEEP-CSV", "", "", "", "", "active"}, ",")
+	revenueRow := strings.Join([]string{"revenue", "2026-07-02", "live_sheep", "900.00", "", "", "", "卖羊", "", "buyer-b", "", "posted", "paid", "", "SHEEP-CSV", "", "", "", "", "active"}, ",")
+	badRow := strings.Join([]string{"expense", "2026-07-03", "missing_cat", "1.00", "", "", "", "bad", "", "", "", "posted", "paid", "", "SHEEP-CSV", "", "", "", "", "active"}, ",")
 	csvText := header + "\n" + expenseRow + "\n" + revenueRow + "\n" + badRow + "\n"
 	result, err := service.ImportTransactionsCSV(ctx, "", csvText)
 	if err != nil {

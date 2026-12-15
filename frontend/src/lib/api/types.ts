@@ -142,7 +142,6 @@ export interface Sheep {
   status: SheepStatus;
   notes?: string;
   breed?: string;
-  flock_id: string | null;
   batch_id: string | null;
   birth_weight_grams: number | null;
   current_weight_grams: number | null;
@@ -280,27 +279,11 @@ export interface RevenueCategory {
   sort_order: number;
 }
 
-export interface FlockRef {
-  id: string;
-  name: string;
-}
-
 export interface BatchRef {
   id: string;
   code: string;
   name: string;
   status: "active" | "closed";
-}
-
-export interface Flock {
-  id: string;
-  name: string;
-  location?: string;
-  notes?: string;
-  active: boolean;
-  sheep_count: number;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface ProductionBatch {
@@ -318,11 +301,9 @@ export interface ProductionBatch {
 
 export interface CostAllocation {
   id: string;
-  target_type: "sheep" | "flock" | "batch";
+  target_type: "sheep" | "batch";
   sheep_id?: string;
   sheep_code?: string;
-  flock_id?: string;
-  flock_name?: string;
   batch_id?: string;
   batch_code?: string;
   amount: string;
@@ -355,7 +336,6 @@ export interface EconomicTransaction {
   reversal_of_id?: string;
   reversed_at?: string;
   sheep?: SheepRef;
-  flock?: FlockRef;
   batch?: BatchRef;
   allocations: CostAllocation[];
   source_type?: string;
@@ -465,16 +445,6 @@ export interface BatchProfitability {
   roi: string;
 }
 
-export interface FlockProfitability {
-  flock_id: string;
-  name: string;
-  sheep_count: number;
-  revenue: string;
-  cost: string;
-  profit: string;
-  margin: string;
-}
-
 export interface EconomicsDashboard {
   from?: string;
   to?: string;
@@ -483,7 +453,6 @@ export interface EconomicsDashboard {
   monthly: MonthlyEconomics[];
   cost_breakdown: CostCategoryBreakdown[];
   batches: BatchProfitability[];
-  flocks: FlockProfitability[];
 }
 
 export interface CSVImportResult {

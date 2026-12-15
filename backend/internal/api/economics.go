@@ -23,30 +23,12 @@ type RevenueCategory struct {
 	SortOrder int    `json:"sort_order"`
 }
 
-// FlockRef is the compact flock representation embedded in economic records.
-type FlockRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 // BatchRef is the compact batch representation embedded in economic records.
 type BatchRef struct {
 	ID     string `json:"id"`
 	Code   string `json:"code"`
 	Name   string `json:"name"`
 	Status string `json:"status"`
-}
-
-// Flock is a costing and reporting group of sheep.
-type Flock struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Location   string    `json:"location,omitempty"`
-	Notes      string    `json:"notes,omitempty"`
-	Active     bool      `json:"active"`
-	SheepCount int       `json:"sheep_count"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // ProductionBatch is a bounded production cohort.
@@ -69,8 +51,6 @@ type CostAllocation struct {
 	TargetType string    `json:"target_type"`
 	SheepID    *string   `json:"sheep_id,omitempty"`
 	SheepCode  string    `json:"sheep_code,omitempty"`
-	FlockID    *string   `json:"flock_id,omitempty"`
-	FlockName  string    `json:"flock_name,omitempty"`
 	BatchID    *string   `json:"batch_id,omitempty"`
 	BatchCode  string    `json:"batch_code,omitempty"`
 	Amount     string    `json:"amount"`
@@ -104,7 +84,6 @@ type EconomicTransaction struct {
 	ReversalOfID      *string          `json:"reversal_of_id,omitempty"`
 	ReversedAt        *time.Time       `json:"reversed_at,omitempty"`
 	Sheep             *SheepRef        `json:"sheep,omitempty"`
-	Flock             *FlockRef        `json:"flock,omitempty"`
 	Batch             *BatchRef        `json:"batch,omitempty"`
 	Allocations       []CostAllocation `json:"allocations"`
 	SourceType        string           `json:"source_type,omitempty"`
@@ -222,17 +201,6 @@ type BatchProfitability struct {
 	ROI        string  `json:"roi"`
 }
 
-// FlockProfitability compares flocks by revenue, cost and margin.
-type FlockProfitability struct {
-	FlockID    string `json:"flock_id"`
-	Name       string `json:"name"`
-	SheepCount int    `json:"sheep_count"`
-	Revenue    string `json:"revenue"`
-	Cost       string `json:"cost"`
-	Profit     string `json:"profit"`
-	Margin     string `json:"margin"`
-}
-
 // EconomicsDashboard is the complete economics analytics response.
 type EconomicsDashboard struct {
 	From          string                  `json:"from,omitempty"`
@@ -242,7 +210,6 @@ type EconomicsDashboard struct {
 	Monthly       []MonthlyEconomics      `json:"monthly"`
 	CostBreakdown []CostCategoryBreakdown `json:"cost_breakdown"`
 	Batches       []BatchProfitability    `json:"batches"`
-	Flocks        []FlockProfitability    `json:"flocks"`
 }
 
 // CSVImportResult reports the outcome of a CSV import batch.

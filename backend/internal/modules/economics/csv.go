@@ -8,7 +8,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/yusgsysh/sheep-manager/backend/ent/flock"
 	"github.com/yusgsysh/sheep-manager/backend/ent/productionbatch"
 	"github.com/yusgsysh/sheep-manager/backend/ent/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/internal/api"
@@ -18,7 +17,7 @@ var transactionCSVHeader = []string{
 	"type", "transaction_date", "category_code", "amount", "quantity", "quantity_unit",
 	"unit_price", "description", "supplier", "buyer", "document_ref",
 	"accounting_status", "payment_status", "payment_date",
-	"sheep_code", "flock_name", "batch_code", "source_type", "source_id", "notes", "status",
+	"sheep_code", "batch_code", "source_type", "source_id", "notes", "status",
 }
 
 // ImportTransactionsCSV imports cost and revenue rows. Valid rows are created
@@ -41,10 +40,6 @@ func (s *Service) ImportTransactionsCSV(ctx context.Context, actorID, content st
 		}
 	}
 	sheepMap, err := s.sheepCodeMap(ctx)
-	if err != nil {
-		return api.CSVImportResult{}, err
-	}
-	flockMap, err := s.flockNameMap(ctx)
 	if err != nil {
 		return api.CSVImportResult{}, err
 	}
@@ -117,14 +112,6 @@ func (s *Service) ImportTransactionsCSV(ctx context.Context, actorID, content st
 			}
 			input.SheepID = id
 		}
-		if name := get(record, "flock_name"); name != "" {
-			id, ok := flockMap[name]
-			if !ok {
-				result.Errors = append(result.Errors, fmt.Sprintf("第 %d 行：羊群 %s 不存在", rows+1, name))
-				continue
-			}
-			input.FlockID = id
-		}
 		if code := get(record, "batch_code"); code != "" {
 			id, ok := batchMap[strings.ToUpper(code)]
 			if !ok {
@@ -175,10 +162,6 @@ func (s *Service) ExportTransactionsCSV(ctx context.Context, params TransactionL
 		if item.Sheep != nil {
 			sheepCode = item.Sheep.SheepCode
 		}
-		flockName := ""
-		if item.Flock != nil {
-			flockName = item.Flock.Name
-		}
 		batchCode := ""
 		if item.Batch != nil {
 			batchCode = item.Batch.Code
@@ -187,7 +170,7 @@ func (s *Service) ExportTransactionsCSV(ctx context.Context, params TransactionL
 			item.Type, item.TransactionDate, categoryCode, item.Amount, item.Quantity, item.QuantityUnit,
 			item.UnitPrice, item.Description, item.Supplier, item.Buyer, item.DocumentRef,
 			item.AccountingStatus, item.PaymentStatus, item.PaymentDate,
-			sheepCode, flockName, batchCode, item.SourceType, item.SourceID, item.Notes, item.Status,
+			sheepCode, batchCode, item.SourceType, item.SourceID, item.Notes, item.Status,
 		}
 		if err := writer.Write(row); err != nil {
 			return nil, err
@@ -208,18 +191,6 @@ func (s *Service) sheepCodeMap(ctx context.Context) (map[string]string, error) {
 	out := make(map[string]string, len(rows))
 	for _, row := range rows {
 		out[row.SheepCode] = row.ID.String()
-	}
-	return out, nil
-}
-
-func (s *Service) flockNameMap(ctx context.Context) (map[string]string, error) {
-	rows, err := s.client.Flock.Query().Select(flock.FieldID, flock.FieldName).All(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("load flocks: %w", err)
-	}
-	out := make(map[string]string, len(rows))
-	for _, row := range rows {
-		out[row.Name] = row.ID.String()
 	}
 	return out, nil
 }

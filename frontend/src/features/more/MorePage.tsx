@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Archive, Baby, BarChart3, CalendarDays, ChevronRight, Layers, LogOut, Package, Receipt, Settings, Tag, Users, Wallet } from "lucide-react";
+import { Archive, Baby, BarChart3, CalendarDays, ChevronRight, LogOut, Package, Receipt, Settings, Tag, Users, Wallet } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, PageHeader } from "../../components/ui";
 
@@ -8,7 +8,6 @@ const links = [
   { to: "/economics", label: "经济核算", description: "收入、成本、利润与生物资产仪表盘", icon: BarChart3 },
   { to: "/economics/transactions", label: "收支台账", description: "成本收入记录、分摊、冲销与 CSV 导入导出", icon: Receipt },
   { to: "/economics/valuations", label: "资产估值", description: "羊只账面价值、预计销售价值与核销", icon: Wallet },
-  { to: "/economics/flocks", label: "羊群核算", description: "羊群分组、成本收入归集与盈利能力", icon: Layers },
   { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
   { to: "/economics/settings", label: "分类与核算期间", description: "自定义收支分类与月度关账", icon: Tag },
   { to: "/breeding", label: "配种记录", description: "所有配种、确认与预产期调整", icon: Users },

@@ -18,11 +18,9 @@ export function SheepEditPage() {
   const [birthDate, setBirthDate] = useState("");
   const [notes, setNotes] = useState("");
   const [breed, setBreed] = useState("");
-  const [flockId, setFlockId] = useState("");
   const [batchId, setBatchId] = useState("");
   const [birthWeight, setBirthWeight] = useState("");
   const [currentWeight, setCurrentWeight] = useState("");
-  const { data: flockData } = useQuery({ queryKey: ["economics", "flocks"], queryFn: api.listFlocks });
   const { data: batchData } = useQuery({ queryKey: ["economics", "batches"], queryFn: api.listBatches });
   const [saveError, setSaveError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -37,7 +35,6 @@ export function SheepEditPage() {
     setBirthDate(data.birth_date ?? "");
     setNotes(data.notes ?? "");
     setBreed(data.breed ?? "");
-    setFlockId(data.flock_id ?? "");
     setBatchId(data.batch_id ?? "");
     setBirthWeight(gramsToJin(data.birth_weight_grams));
     setCurrentWeight(gramsToJin(data.current_weight_grams));
@@ -45,7 +42,7 @@ export function SheepEditPage() {
 
   const dirty = Boolean(data && (
     name !== (data.name ?? "") || sex !== data.sex || birthDate !== (data.birth_date ?? "") || notes !== (data.notes ?? "")
-    || breed !== (data.breed ?? "") || flockId !== (data.flock_id ?? "") || batchId !== (data.batch_id ?? "")
+    || breed !== (data.breed ?? "") || batchId !== (data.batch_id ?? "")
     || birthWeight !== gramsToJin(data.birth_weight_grams)
     || currentWeight !== gramsToJin(data.current_weight_grams)
   ));
@@ -71,7 +68,6 @@ export function SheepEditPage() {
         birth_date: birthDate || null,
         notes: notes.trim(),
         breed: breed.trim() || null,
-        flock_id: flockId || null,
         batch_id: batchId || null,
         birth_weight_grams: jinToGrams(birthWeight),
         current_weight_grams: jinToGrams(currentWeight),
@@ -122,20 +118,12 @@ export function SheepEditPage() {
           <Field label="品种" error={fields.breed} hint="用于经济分析按品种筛选">
             <Input value={breed} onChange={(event) => setBreed(event.target.value)} placeholder="例如：湖羊、小尾寒羊" maxLength={100} disabled={saving} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="所属羊群" error={fields.flock_id}>
-              <Select value={flockId} onChange={(event) => setFlockId(event.target.value)} disabled={saving}>
-                <option value="">未分组</option>
-                {(flockData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="养殖批次" error={fields.batch_id}>
-              <Select value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={saving}>
-                <option value="">未分配</option>
-                {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-              </Select>
-            </Field>
-          </div>
+          <Field label="养殖批次" error={fields.batch_id}>
+            <Select value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={saving}>
+              <option value="">未分配</option>
+              {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
+            </Select>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="初生体重（斤）" error={fields.birth_weight_grams}>
               <Input type="number" min={0} inputMode="numeric" value={birthWeight} onChange={(event) => setBirthWeight(event.target.value)} placeholder="可留空" disabled={saving} />

@@ -24,7 +24,6 @@ type Sheep struct {
 	Status             string           `json:"status"`
 	Notes              string           `json:"notes,omitempty"`
 	Breed              string           `json:"breed,omitempty"`
-	FlockID            *string          `json:"flock_id"`
 	BatchID            *string          `json:"batch_id"`
 	BirthWeightGrams   *int             `json:"birth_weight_grams"`
 	CurrentWeightGrams *int             `json:"current_weight_grams"`

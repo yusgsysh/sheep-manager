@@ -26,7 +26,6 @@ import { TransactionsPage } from "../features/economics/TransactionsPage";
 import { TransactionFormPage } from "../features/economics/TransactionFormPage";
 import { ValuationsPage } from "../features/economics/ValuationsPage";
 import { EconomicsSettingsPage } from "../features/economics/EconomicsSettingsPage";
-import { FlocksPage } from "../features/economics/FlocksPage";
 import { BatchesPage } from "../features/economics/BatchesPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -95,7 +94,6 @@ export function AppRouter() {
         <Route path="/economics/transactions/new" element={<TransactionFormPage />} />
         <Route path="/economics/transactions/:id/edit" element={<TransactionFormPage />} />
         <Route path="/economics/valuations" element={<ValuationsPage />} />
-        <Route path="/economics/flocks" element={<FlocksPage />} />
         <Route path="/economics/batches" element={<BatchesPage />} />
         <Route path="/economics/settings" element={<EconomicsSettingsPage />} />
       </Route>

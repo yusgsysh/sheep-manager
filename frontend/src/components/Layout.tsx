@@ -28,7 +28,6 @@ const pageTitles: Record<string, string> = {
   "/economics/transactions": "收支台账",
   "/economics/transactions/new": "记一笔",
   "/economics/valuations": "资产估值",
-  "/economics/flocks": "羊群核算",
   "/economics/batches": "批次核算",
   "/economics/settings": "分类与期间",
 };

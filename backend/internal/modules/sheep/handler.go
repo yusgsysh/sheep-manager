@@ -48,7 +48,6 @@ type createRequest struct {
 	BirthDate          *string `json:"birth_date"`
 	Notes              string  `json:"notes"`
 	Breed              string  `json:"breed"`
-	FlockID            *string `json:"flock_id"`
 	BatchID            *string `json:"batch_id"`
 	BirthWeightGrams   *int    `json:"birth_weight_grams"`
 	CurrentWeightGrams *int    `json:"current_weight_grams"`
