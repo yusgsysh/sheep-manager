@@ -22,7 +22,7 @@ No multi-tenant/RBAC, PostgreSQL, S3, Redis/queues, microservices, Atlas, OpenAP
 - Mobile first. Status must be readable as text or an icon, never colour alone.
 - Confirm irreversible actions. Never render an unsaved change as saved; keep form data on failure.
 - Reuse the Chinese labels in `frontend/src/lib/format.ts`.
-- Keep UI copy terse. Show status or available actions; omit obvious, repeated, or marketing-style explanations. Necessary rules and constraints get one short hint or confirmation line. For empty states, prefer a concise factual title plus an action, e.g. 「暂无逾期或临近预产」+「查看日历」.
+- Keep UI copy terse. Show status or available actions; omit obvious, repeated, or marketing-style explanations. Necessary rules and constraints get one short hint or confirmation line. For empty states, prefer a concise factual title plus an action, e.g. 「暂无逾期或临近预产」+「查看日历」. Keep layouts comfortable: do not truncate core labels or squeeze rows to fit more copy.
 
 ## Commands
 

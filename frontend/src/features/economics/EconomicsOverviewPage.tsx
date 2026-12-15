@@ -38,7 +38,7 @@ export function EconomicsOverviewPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="ECONOMICS OVERVIEW"
         title="经济概览"
@@ -60,7 +60,7 @@ export function EconomicsOverviewPage() {
             <p className="mt-2 text-xs text-stone-500">净利率 {summary.net_margin}%</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-white/85 px-3 py-2.5 ring-1 ring-stone-100">
             <p className="text-[11px] text-stone-500">{year} 年总收入</p>
             <p className="mt-1 text-base font-semibold tabular-nums text-stone-900">{summary.total_revenue} 元</p>
@@ -72,7 +72,7 @@ export function EconomicsOverviewPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <LinkButton to="/economics/transactions/new?type=expense" variant="secondary" className="w-full">
           <Plus className="h-4 w-4" /> 记支出
         </LinkButton>
@@ -81,19 +81,19 @@ export function EconomicsOverviewPage() {
         </LinkButton>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         {shortcuts.map(({ to, label, hint, icon: Icon }) => (
           <Link
             key={to}
             to={to}
-            className="group flex items-center gap-3 rounded-2xl border border-stone-200/85 bg-white px-3 py-3 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float"
+            className="group flex flex-col gap-3 rounded-2xl border border-stone-200/85 bg-white p-3.5 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float sm:flex-row sm:items-center"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 transition group-hover:bg-brand-100">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 transition group-hover:bg-brand-100 sm:h-9 sm:w-9">
               <Icon className="h-4 w-4" />
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-stone-800">{label}</span>
-              <span className="mt-0.5 block truncate text-[11px] text-stone-500">{hint}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold leading-5 text-stone-800">{label}</span>
+              <span className="mt-1 block text-[11px] leading-4 text-stone-500">{hint}</span>
             </span>
           </Link>
         ))}
@@ -103,18 +103,18 @@ export function EconomicsOverviewPage() {
         <CardTitle action={<Link to="/economics/valuations" className="flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline">查看估值 <ArrowRight className="h-3.5 w-3.5" /></Link>}>
           当前存栏资产
         </CardTitle>
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-stone-50/80 px-3 py-2.5">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-xl bg-stone-50/80 px-3 py-3">
             <p className="text-[11px] text-stone-500">在养存栏</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums text-stone-800">{assets.active_sheep} 只</p>
+            <p className="mt-1.5 text-sm font-semibold tabular-nums text-stone-800">{assets.active_sheep} 只</p>
           </div>
-          <div className="rounded-xl bg-stone-50/80 px-3 py-2.5">
+          <div className="rounded-xl bg-stone-50/80 px-3 py-3">
             <p className="text-[11px] text-stone-500">账面价值</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums text-stone-800">{assets.book_value} 元</p>
+            <p className="mt-1.5 text-sm font-semibold tabular-nums text-stone-800">{assets.book_value} 元</p>
           </div>
-          <div className="rounded-xl bg-stone-50/80 px-3 py-2.5">
+          <div className="rounded-xl bg-stone-50/80 px-3 py-3">
             <p className="text-[11px] text-stone-500">预计销售</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums text-stone-800">{assets.estimated_sale_value} 元</p>
+            <p className="mt-1.5 text-sm font-semibold tabular-nums text-stone-800">{assets.estimated_sale_value} 元</p>
           </div>
         </div>
       </Card>
@@ -124,9 +124,9 @@ export function EconomicsOverviewPage() {
           最近收支
         </CardTitle>
         {recent.isLoading ? (
-          <p className="py-3 text-sm text-stone-500">正在加载最近收支…</p>
+          <p className="py-3.5 text-sm leading-6 text-stone-500">正在加载最近收支…</p>
         ) : recent.isError ? (
-          <p className="py-3 text-sm text-stone-500">最近收支加载失败，请稍后重试。</p>
+          <p className="py-3.5 text-sm leading-6 text-stone-500">最近收支加载失败，请稍后重试。</p>
         ) : transactions.length === 0 ? (
           <EmptyState
             compact
@@ -141,18 +141,22 @@ export function EconomicsOverviewPage() {
               const isRevenue = item.type === "revenue";
               return (
                 <li key={item.id}>
-                  <Link to={`/economics/transactions/${item.id}/edit`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${isRevenue ? "bg-brand-50 text-brand-700 ring-brand-100" : "bg-amber-50 text-amber-700 ring-amber-100"}`}>
+                  <Link to={`/economics/transactions/${item.id}/edit`} className="flex items-start gap-3.5 py-3.5 first:pt-0 last:pb-0">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${isRevenue ? "bg-brand-50 text-brand-700 ring-brand-100" : "bg-amber-50 text-amber-700 ring-amber-100"}`}>
                       <Receipt className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-stone-900">{item.description || category?.name || "未填写摘要"}</span>
-                      <span className="mt-0.5 block truncate text-[11px] text-stone-500">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="line-clamp-2 min-w-0 text-sm font-medium leading-5 text-stone-900">
+                          {item.description || category?.name || "未填写摘要"}
+                        </span>
+                        <span className={`shrink-0 whitespace-nowrap text-sm font-semibold leading-5 tabular-nums ${isRevenue ? "text-brand-700" : "text-stone-900"}`}>
+                          {item.amount} 元
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-stone-500">
                         {formatDate(item.transaction_date)} · {category?.name ?? transactionTypeLabels[item.type]}
                       </span>
-                    </span>
-                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${isRevenue ? "text-brand-700" : "text-stone-900"}`}>
-                      {item.amount} 元
                     </span>
                   </Link>
                 </li>
