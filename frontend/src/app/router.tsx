@@ -21,6 +21,7 @@ import { ArchivePage } from "../features/archive/ArchivePage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SetupPage } from "../features/setup/SetupPage";
 import { MorePage } from "../features/more/MorePage";
+import { EconomicsOverviewPage } from "../features/economics/EconomicsOverviewPage";
 import { EconomicsDashboardPage } from "../features/economics/EconomicsDashboardPage";
 import { TransactionsPage } from "../features/economics/TransactionsPage";
 import { TransactionFormPage } from "../features/economics/TransactionFormPage";
@@ -89,7 +90,8 @@ export function AppRouter() {
         <Route path="/archive" element={<ArchivePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/more" element={<MorePage />} />
-        <Route path="/economics" element={<EconomicsDashboardPage />} />
+        <Route path="/economics" element={<EconomicsOverviewPage />} />
+        <Route path="/economics/statistics" element={<EconomicsDashboardPage />} />
         <Route path="/economics/transactions" element={<TransactionsPage />} />
         <Route path="/economics/transactions/new" element={<TransactionFormPage />} />
         <Route path="/economics/transactions/:id/edit" element={<TransactionFormPage />} />

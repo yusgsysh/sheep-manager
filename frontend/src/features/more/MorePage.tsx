@@ -14,7 +14,7 @@ const breedingLinks = [
 ];
 
 const economicsLinks = [
-  { to: "/economics", label: "经济统计", description: "收入、成本、利润与生物资产仪表盘", icon: BarChart3 },
+  { to: "/economics/statistics", label: "经济统计", description: "详细指标、月度趋势与成本构成分析", icon: BarChart3 },
   { to: "/economics/transactions", label: "收支台账", description: "成本收入记录、分摊、冲销与 CSV 导入导出", icon: Receipt },
   { to: "/economics/valuations", label: "资产估值", description: "羊只账面价值、预计销售价值与核销", icon: Wallet },
   { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
