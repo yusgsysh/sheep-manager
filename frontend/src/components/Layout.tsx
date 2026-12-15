@@ -8,8 +8,6 @@ import { Brand } from "./Brand";
 import { cn } from "./ui";
 import { useAuth } from "../lib/auth";
 
-const APP_STORAGE_KEY = "sheep-manager:app";
-
 type NavItem = {
   to: string;
   label: string;
@@ -52,14 +50,6 @@ const pageTitles: Record<string, string> = {
   "/economics/more": "更多",
 };
 
-function readStoredApp(): AppMode {
-  try {
-    return window.localStorage.getItem(APP_STORAGE_KEY) === "economics" ? "economics" : "breeding";
-  } catch {
-    return "breeding";
-  }
-}
-
 function appFromPath(pathname: string): AppMode | null {
   if (pathname === "/economics" || pathname.startsWith("/economics/")) return "economics";
   if (pathname === "/settings") return null;
@@ -69,19 +59,13 @@ function appFromPath(pathname: string): AppMode | null {
 export function Layout() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const [storedApp, setStoredApp] = useState<AppMode>(readStoredApp);
+  const [selectedApp, setSelectedApp] = useState<AppMode>("breeding");
   const pathApp = appFromPath(pathname);
-  const app: AppMode = pathApp ?? storedApp;
+  const app: AppMode = pathApp ?? selectedApp;
   const items = app === "economics" ? economicsItems : breedingItems;
 
   useEffect(() => {
-    if (!pathApp) return;
-    setStoredApp(pathApp);
-    try {
-      window.localStorage.setItem(APP_STORAGE_KEY, pathApp);
-    } catch {
-      // Storage may be unavailable (for example, private mode); path-based detection still works.
-    }
+    if (pathApp) setSelectedApp(pathApp);
   }, [pathApp]);
 
   useEffect(() => {
@@ -91,12 +75,7 @@ export function Layout() {
   }, [pathname]);
 
   function selectApp(next: AppMode) {
-    setStoredApp(next);
-    try {
-      window.localStorage.setItem(APP_STORAGE_KEY, next);
-    } catch {
-      // Ignore storage failures; navigation still switches the app.
-    }
+    setSelectedApp(next);
   }
 
   return (
