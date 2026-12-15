@@ -5,6 +5,7 @@ import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { Session } from "../../lib/api/types";
 import { Badge, Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Skeleton } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { formatDateTime } from "../../lib/format";
 
@@ -120,7 +121,12 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="PREFERENCES" title="设置" subtitle="应用到新记录和首页提醒" />
+      <PageHeader
+        eyebrow="PREFERENCES"
+        title="设置"
+        subtitle="应用到新记录和首页提醒"
+        back={<BackButton fallback="/" label="返回" />}
+      />
 
       <form onSubmit={submit}>
         <Card className="space-y-4">
