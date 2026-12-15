@@ -50,7 +50,7 @@ export function MorePage() {
         ))}
       </Card>
 
-      <Button variant="secondary" className="w-full text-rose-700 hover:border-rose-200 hover:bg-rose-50" loading={loading} onClick={() => void logout()}>
+      <Button variant="secondary" className="w-full" loading={loading} onClick={() => void logout()}>
         {!loading && <LogOut className="h-4 w-4" />} 退出登录
       </Button>
     </div>

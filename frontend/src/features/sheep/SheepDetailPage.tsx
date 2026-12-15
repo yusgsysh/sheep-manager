@@ -402,7 +402,6 @@ export function SheepDetailPage() {
               取消
             </Button>
             <Button
-              variant="danger"
               size="sm"
               loading={changeStatus.isPending}
               disabled={!changedDate || (status === "sold" && (!salePrice.trim() || !saleWeight.trim()))}

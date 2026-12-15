@@ -242,7 +242,6 @@ export function BreedingDetailPage() {
       <ConfirmDialog
         open={action === "not_pregnant"}
         title="标记未受孕"
-        destructive
         confirmText="标记未受孕"
         loading={notPregnant.isPending}
         error={actionError ?? undefined}
