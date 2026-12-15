@@ -82,6 +82,7 @@ export function AppRouter() {
         <Route path="/sheep/:id/edit" element={<SheepEditPage />} />
         <Route path="/breeding" element={<BreedingListPage />} />
         <Route path="/breeding/new" element={<BreedingNewPage />} />
+        <Route path="/breeding/settings" element={<SettingsPage section="breeding" />} />
         <Route path="/breeding/:id" element={<BreedingDetailPage />} />
         <Route path="/births" element={<BirthListPage />} />
         <Route path="/birth/new" element={<BirthNewPage />} />

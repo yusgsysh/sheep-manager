@@ -19,10 +19,11 @@ function deviceLabel(session: Session): { label: string; mobile: boolean } {
   return { label: session.device_name?.slice(0, 40) || "未知设备", mobile: false };
 }
 
-export function SettingsPage() {
+export function SettingsPage({ section = "general" }: { section?: "general" | "breeding" }) {
+  const breedingSection = section === "breeding";
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
-  const sessions = useQuery({ queryKey: ["sessions"], queryFn: api.listSessions });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: api.listSessions, enabled: !breedingSection });
 
   const [gestation, setGestation] = useState(147);
   const [reminder, setReminder] = useState(5);
@@ -116,89 +117,99 @@ export function SettingsPage() {
     save.mutate();
   }
 
-  if (settings.isLoading) return <PageLoading label="正在加载牧场设置" />;
+  if (settings.isLoading) return <PageLoading label="正在加载设置" />;
   if (settings.isError) return <ErrorState title="设置加载失败" description="请检查网络后重试。" onRetry={() => void settings.refetch()} />;
 
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="PREFERENCES"
-        title="设置"
-        subtitle="应用到新记录和首页提醒"
-        back={<BackButton fallback="/" label="返回" />}
+        eyebrow={breedingSection ? "BREEDING PREFERENCES" : "SYSTEM PREFERENCES"}
+        title={breedingSection ? "繁殖设置" : "系统设置"}
+        subtitle={breedingSection ? "应用到新建配种与首页繁殖提醒" : "应用时区与账号登录设备"}
+        back={<BackButton fallback={breedingSection ? "/more" : "/"} label="返回" />}
       />
 
       <form onSubmit={submit}>
         <Card className="space-y-4">
           <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
             <Settings2 className="h-4 w-4 text-brand-600" />
-            <h2 className="text-[15px] font-semibold text-stone-900">牧场规则</h2>
+            <h2 className="text-[15px] font-semibold text-stone-900">{breedingSection ? "繁殖规则" : "通用设置"}</h2>
           </div>
-          <Field label="默认妊娠天数" required hint="仅用于新建配种记录">
-            <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} disabled={save.isPending} />
-          </Field>
-          <Field label="提前提醒天数" required hint="首页预产提醒的范围">
-            <Input type="number" min={0} max={60} value={reminder} onChange={(event) => setReminder(Number(event.target.value))} disabled={save.isPending} />
-          </Field>
-          <Field label="应用时区" required hint="决定“今天”的时区，如 Asia/Shanghai">
-            <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} list="timezone-options" disabled={save.isPending} />
-            <datalist id="timezone-options">
-              <option value="Asia/Shanghai" />
-              <option value="Asia/Hong_Kong" />
-              <option value="Asia/Tokyo" />
-              <option value="UTC" />
-            </datalist>
-          </Field>
+          {breedingSection ? (
+            <>
+              <Field label="默认妊娠天数" required hint="仅用于新建配种记录">
+                <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} disabled={save.isPending} />
+              </Field>
+              <Field label="提前提醒天数" required hint="首页预产提醒的范围">
+                <Input type="number" min={0} max={60} value={reminder} onChange={(event) => setReminder(Number(event.target.value))} disabled={save.isPending} />
+              </Field>
+            </>
+          ) : (
+            <Field label="应用时区" required hint="决定“今天”的时区，如 Asia/Shanghai">
+              <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} list="timezone-options" disabled={save.isPending} />
+              <datalist id="timezone-options">
+                <option value="Asia/Shanghai" />
+                <option value="Asia/Hong_Kong" />
+                <option value="Asia/Tokyo" />
+                <option value="UTC" />
+              </datalist>
+            </Field>
+          )}
           <ErrorNotice message={error} />
           {message && <p role="status" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800"><CheckCircle2 className="h-4 w-4" /> {message}</p>}
           <Button type="submit" className="w-full" loading={save.isPending} disabled={!dirty}>保存设置</Button>
         </Card>
       </form>
 
-      <Card>
-        <CardTitle action={<Badge tone="slate">{sessions.data?.items.filter((session) => !session.revoked_at).length ?? 0} 个活跃设备</Badge>}>登录设备</CardTitle>
-        {sessions.isLoading ? (
-          <div className="space-y-3">{Array.from({ length: 2 }, (_, index) => <Skeleton key={index} className="h-16" />)}</div>
-        ) : sessions.isError ? (
-          <ErrorState title="设备列表加载失败" onRetry={() => void sessions.refetch()} />
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {sessions.data?.items.map((session) => {
-              const device = deviceLabel(session);
-              const Icon = device.mobile ? Smartphone : Laptop;
-              return (
-                <li key={session.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-50 text-stone-500 ring-1 ring-stone-100"><Icon className="h-[18px] w-[18px]" /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-stone-800">
-                      {device.label}
-                      {session.current && <Badge tone="brand">当前设备</Badge>}
-                      {session.revoked_at && <Badge tone="slate">已退出</Badge>}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-stone-500">最近使用 {formatDateTime(session.last_used_at)} · {session.ip_address || "未知 IP"}</p>
-                  </div>
-                  {!session.current && !session.revoked_at && (
-                    <Button size="sm" variant="ghost" onClick={() => { setRevokeError(null); setRevokeTarget(session); }} aria-label={`退出${device.label}`}><LogOut className="h-4 w-4" /></Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+      {!breedingSection && (
+        <>
+          <Card>
+            <CardTitle action={<Badge tone="slate">{sessions.data?.items.filter((session) => !session.revoked_at).length ?? 0} 个活跃设备</Badge>}>登录设备</CardTitle>
+            {sessions.isLoading ? (
+              <div className="space-y-3">{Array.from({ length: 2 }, (_, index) => <Skeleton key={index} className="h-16" />)}</div>
+            ) : sessions.isError ? (
+              <ErrorState title="设备列表加载失败" onRetry={() => void sessions.refetch()} />
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {sessions.data?.items.map((session) => {
+                  const device = deviceLabel(session);
+                  return (
+                    <li key={session.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-50 text-stone-500 ring-1 ring-stone-100">
+                        {device.mobile ? <Smartphone className="h-[18px] w-[18px]" /> : <Laptop className="h-[18px] w-[18px]" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-stone-800">
+                          {device.label}
+                          {session.current && <Badge tone="brand">当前设备</Badge>}
+                          {session.revoked_at && <Badge tone="slate">已退出</Badge>}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-stone-500">最近使用 {formatDateTime(session.last_used_at)} · {session.ip_address || "未知 IP"}</p>
+                      </div>
+                      {!session.current && !session.revoked_at && (
+                        <Button size="sm" variant="ghost" onClick={() => { setRevokeError(null); setRevokeTarget(session); }} aria-label={`退出${device.label}`}><LogOut className="h-4 w-4" /></Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-      <ConfirmDialog
-        open={revokeTarget !== null}
-        title="退出这台设备"
-        confirmText="确认退出"
-        destructive
-        loading={revoke.isPending}
-        error={revokeError ?? undefined}
-        onClose={() => { if (!revoke.isPending) setRevokeTarget(null); }}
-        onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
-      >
-        该设备需重新登录后才能访问数据。
-      </ConfirmDialog>
+          <ConfirmDialog
+            open={revokeTarget !== null}
+            title="退出这台设备"
+            confirmText="确认退出"
+            destructive
+            loading={revoke.isPending}
+            error={revokeError ?? undefined}
+            onClose={() => { if (!revoke.isPending) setRevokeTarget(null); }}
+            onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
+          >
+            该设备需重新登录后才能访问数据。
+          </ConfirmDialog>
+        </>
+      )}
     </div>
   );
 }

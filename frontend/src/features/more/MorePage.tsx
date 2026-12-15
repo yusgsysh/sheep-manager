@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Archive, Baby, BarChart3, ChevronRight, LogOut, Package, Settings, Tag, Users } from "lucide-react";
+import { Archive, Baby, BarChart3, CalendarClock, ChevronRight, LogOut, Package, Settings, Tag, Users } from "lucide-react";
 import type { AppMode } from "../../components/AppSwitcher";
 import { useAuth } from "../../lib/auth";
 import { Button, Card, PageHeader } from "../../components/ui";
@@ -9,14 +9,15 @@ const breedingLinks = [
   { to: "/breeding", label: "配种记录", description: "所有配种、确认与预产期调整", icon: Users },
   { to: "/births", label: "生产记录", description: "生产结果与羔羊明细", icon: Baby },
   { to: "/archive", label: "历史档案", description: "已出售、死亡、淘汰的羊只", icon: Archive },
-  { to: "/settings", label: "设置", description: "妊娠天数、提醒天数、时区与登录设备", icon: Settings },
+  { to: "/breeding/settings", label: "繁殖设置", description: "默认妊娠天数与提前提醒天数", icon: CalendarClock },
+  { to: "/settings", label: "系统设置", description: "应用时区与登录设备", icon: Settings },
 ];
 
 const economicsLinks = [
   { to: "/economics/statistics", label: "经济统计", description: "详细指标、月度趋势与成本构成分析", icon: BarChart3 },
   { to: "/economics/batches", label: "批次核算", description: "养殖批次投入产出与 ROI 对比", icon: Package },
   { to: "/economics/settings", label: "分类与核算期间", description: "自定义收支分类与月度关账", icon: Tag },
-  { to: "/settings", label: "设置", description: "妊娠天数、提醒天数、时区与登录设备", icon: Settings },
+  { to: "/settings", label: "系统设置", description: "应用时区与登录设备", icon: Settings },
 ];
 
 export function MorePage({ app = "breeding" }: { app?: AppMode }) {
