@@ -27,6 +27,7 @@ export function TransactionsPage() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importFileName, setImportFileName] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<CSVImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [reverseTarget, setReverseTarget] = useState<EconomicTransaction | null>(null);
@@ -99,8 +100,12 @@ export function TransactionsPage() {
     setImportError(null);
     setImportResult(null);
     try {
-      setImportText(await file.text());
+      const text = await file.text();
+      setImportText(text);
+      setImportFileName(file.name);
     } catch {
+      setImportText("");
+      setImportFileName(null);
       setImportError("读取文件失败");
     }
   }
@@ -124,7 +129,7 @@ export function TransactionsPage() {
         <LinkButton to={`/economics/transactions/new?type=expense${sheepId ? `&sheep_id=${sheepId}` : ""}`} variant="secondary" size="sm" className="w-full">记支出</LinkButton>
         <LinkButton to={`/economics/transactions/new?type=revenue${sheepId ? `&sheep_id=${sheepId}` : ""}`} variant="secondary" size="sm" className="w-full">记收入</LinkButton>
         <Button variant="secondary" size="sm" loading={exporting} onClick={() => void exportCSV()}><Download className="h-4 w-4" /> 导出 CSV</Button>
-        <Button variant="secondary" size="sm" onClick={() => { setImportOpen(true); setImportResult(null); setImportError(null); }}><Upload className="h-4 w-4" /> 导入 CSV</Button>
+        <Button variant="secondary" size="sm" onClick={() => { setImportOpen(true); setImportText(""); setImportFileName(null); setImportResult(null); setImportError(null); }}><Upload className="h-4 w-4" /> 导入 CSV</Button>
       </div>
       <ErrorNotice message={exportError} />
 
@@ -194,10 +199,10 @@ export function TransactionsPage() {
             支持从导出文件修改后导入。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>；可用列：数量、单位、单价、摘要、供应商、买方、单据号、核算/收付状态、羊只编号、批次编号等。
           </p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => { void pickCSV(event.target.files?.[0]); event.target.value = ""; }} />
-          <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()} disabled={importCSV.isPending}>选择 CSV 文件</Button>
-          <Field label="或粘贴 CSV 内容">
-            <Textarea value={importText} onChange={(event) => setImportText(event.target.value)} placeholder="type,transaction_date,category_code,amount,..." className="min-h-32 font-mono text-xs" disabled={importCSV.isPending} />
-          </Field>
+          <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()} disabled={importCSV.isPending}>
+            {importFileName ? "重新选择 CSV 文件" : "选择 CSV 文件"}
+          </Button>
+          {importFileName && <p className="truncate text-xs text-stone-500">已选择：{importFileName}</p>}
           <ErrorNotice message={importError} />
           {importResult && (
             <div className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
