@@ -60,16 +60,20 @@ export function SettingsPage() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [dirty]);
 
+  function showMessage(text: string) {
+    setMessage(text);
+    if (messageTimer.current) window.clearTimeout(messageTimer.current);
+    messageTimer.current = window.setTimeout(() => setMessage(null), 3000);
+  }
+
   const save = useMutation({
     mutationFn: () => api.updateSettings({ default_gestation_days: gestation, reminder_days_before: reminder, timezone }),
     onSuccess: () => {
       setError(null);
-      setMessage("设置已保存");
+      showMessage("设置已保存");
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      if (messageTimer.current) window.clearTimeout(messageTimer.current);
-      messageTimer.current = window.setTimeout(() => setMessage(null), 3000);
     },
     onError: (err) => {
       setMessage(null);
@@ -82,7 +86,8 @@ export function SettingsPage() {
     onSuccess: () => {
       setRevokeTarget(null);
       setRevokeError(null);
-      setMessage("该设备已退出登录");
+      setError(null);
+      showMessage("该设备已退出登录");
       void queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
     onError: (err) => setRevokeError(err instanceof ApiError ? err.message : "退出设备失败"),
@@ -183,7 +188,7 @@ export function SettingsPage() {
         destructive
         loading={revoke.isPending}
         error={revokeError ?? undefined}
-        onClose={() => setRevokeTarget(null)}
+        onClose={() => { if (!revoke.isPending) setRevokeTarget(null); }}
         onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
       >
         该设备需重新登录后才能访问数据。

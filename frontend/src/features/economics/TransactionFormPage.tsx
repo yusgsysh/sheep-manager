@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { TransactionInput } from "../../lib/api/client";
 import type { TransactionType } from "../../lib/api/types";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkButton, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { todayString } from "../../lib/format";
 
 interface AllocationRow {
@@ -183,7 +184,19 @@ export function TransactionFormPage() {
       }
       void queryClient.invalidateQueries({ queryKey: ["economics"] });
       void queryClient.invalidateQueries({ queryKey: ["sheep"] });
-      navigate("/economics/transactions", { replace: true });
+      const nextParams = new URLSearchParams();
+      if (editing) {
+        if (existing?.sheep) nextParams.set("sheep_id", existing.sheep.id);
+        else if (existing?.batch) nextParams.set("batch_id", existing.batch.id);
+      } else if (type === "expense" && allocationMode === "auto" && autoTargetId) {
+        nextParams.set("batch_id", autoTargetId);
+      } else if (targetType === "sheep" && sheepId) {
+        nextParams.set("sheep_id", sheepId);
+      } else if (targetType === "batch" && batchId) {
+        nextParams.set("batch_id", batchId);
+      }
+      const query = nextParams.toString();
+      navigate(`/economics/transactions${query ? `?${query}` : ""}`, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
@@ -206,7 +219,7 @@ export function TransactionFormPage() {
         eyebrow="ECONOMICS LEDGER"
         title={editing ? (readOnly ? "查看交易记录" : "编辑交易记录") : type === "expense" ? "记一笔支出" : "记一笔收入"}
         subtitle="金额请填写到分，例如 128.50"
-        back={<Link to="/economics/transactions" className="-ml-2 rounded-full p-2 text-stone-500 hover:bg-white hover:text-stone-900" aria-label="返回交易列表"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback="/economics/transactions" label="返回交易列表" />}
       />
       {readOnly && existing && (
         <Card className="border-amber-200 bg-amber-50/60">

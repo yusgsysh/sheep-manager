@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Camera, Pencil, RefreshCcw, Trash2, Wallet } from "lucide-react";
+import { Camera, Pencil, RefreshCcw, Trash2, Wallet } from "lucide-react";
 import { useRef, useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -9,6 +9,7 @@ import { useAuth } from "../../lib/auth";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge, SheepStatusBadge, SexDot } from "../../components/StatusBadge";
+import { BackButton } from "../../components/BackButton";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ageLabel, breedingStatusLabels, formatDate, formatDateTime, sexLabels, sheepStatusLabels, todayString } from "../../lib/format";
 
@@ -131,11 +132,7 @@ export function SheepDetailPage() {
       <PageHeader
         title={data.sheep_code}
         subtitle={data.name || "未命名"}
-        back={
-          <Link to="/sheep" className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="返回羊群">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-        }
+        back={<BackButton fallback="/sheep" label="返回羊群" />}
         action={<LinkButton to={`/sheep/${data.id}/edit`} size="sm" variant="secondary"><Pencil className="h-4 w-4" /> 编辑</LinkButton>}
       />
 
@@ -249,7 +246,7 @@ export function SheepDetailPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <LinkButton to={`/economics/transactions/new?type=expense&sheep_id=${data.id}`} size="sm" variant="secondary">记支出</LinkButton>
           <LinkButton to={`/economics/transactions/new?type=revenue&sheep_id=${data.id}`} size="sm" variant="secondary">记收入</LinkButton>
-          <LinkButton to="/economics/valuations" size="sm" variant="secondary">资产估值</LinkButton>
+          <LinkButton to={`/economics/valuations?sheep_id=${data.id}`} size="sm" variant="secondary">资产估值</LinkButton>
         </div>
       </Card>
 
@@ -394,11 +391,11 @@ export function SheepDetailPage() {
       <Modal
         open={statusOpen}
         title="变更羊只状态"
-        onClose={() => setStatusOpen(false)}
+        onClose={() => { if (!changeStatus.isPending) setStatusOpen(false); }}
         dismissible={!changeStatus.isPending}
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setStatusOpen(false)} disabled={changeStatus.isPending}>
+            <Button variant="secondary" size="sm" onClick={() => { if (!changeStatus.isPending) setStatusOpen(false); }} disabled={changeStatus.isPending}>
               取消
             </Button>
             <Button

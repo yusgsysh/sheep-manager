@@ -1,17 +1,22 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { ValuationEntryType } from "../../lib/api/types";
-import { Badge, Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { formatDate, todayString, valuationEntryLabels } from "../../lib/format";
 
 export function ValuationsPage() {
   const queryClient = useQueryClient();
-  const [sheepFilter, setSheepFilter] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sheepFilter = searchParams.get("sheep_id") ?? "";
   const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    setOffset(0);
+  }, [sheepFilter]);
   const [open, setOpen] = useState(false);
   const [sheepId, setSheepId] = useState("");
   const [date, setDate] = useState(todayString());
@@ -41,6 +46,7 @@ export function ValuationsPage() {
       }),
     onSuccess: () => {
       setOpen(false);
+      setSheepId("");
       setAmount("");
       setEstimate("");
       setBasis("");
@@ -67,6 +73,32 @@ export function ValuationsPage() {
     create.mutate();
   }
 
+  function openCreate() {
+    const activeFilter = sheepFilter && (sheepPage?.items ?? []).some((item) => item.id === sheepFilter && item.status === "active");
+    setSheepId(activeFilter ? sheepFilter : "");
+    setDate(todayString());
+    setEntryType("manual_adjustment");
+    setAmount("");
+    setEstimate("");
+    setBasis("");
+    setFormError(null);
+    setFieldErrors({});
+    setOpen(true);
+  }
+
+  function updateSheepFilter(value: string) {
+    setOffset(0);
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set("sheep_id", value);
+        else next.delete("sheep_id");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const sheepOptions = sheepPage?.items ?? [];
@@ -77,8 +109,8 @@ export function ValuationsPage() {
         eyebrow="BIOLOGICAL ASSETS"
         title="生物资产估值"
         subtitle="累计羊只成本价值、人工调整依据与处置核销台账"
-        back={<Link to="/economics" className="-ml-2 rounded-full p-2 text-stone-500 hover:bg-white hover:text-stone-900" aria-label="返回经济概览"><ArrowLeft className="h-5 w-5" /></Link>}
-        action={<Button size="sm" onClick={() => { setOpen(true); setFormError(null); setFieldErrors({}); }}><Plus className="h-4 w-4" /> 登记估值</Button>}
+        back={<BackButton fallback="/economics" label="返回经济概览" />}
+        action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 登记估值</Button>}
       />
 
       {assets && (
@@ -91,7 +123,7 @@ export function ValuationsPage() {
 
       <Card className="space-y-3">
         <Field label="按羊只筛选">
-          <Select value={sheepFilter} onChange={(event) => { setSheepFilter(event.target.value); setOffset(0); }}>
+          <Select value={sheepFilter} onChange={(event) => updateSheepFilter(event.target.value)}>
             <option value="">全部羊只</option>
             {sheepOptions.map((item) => <option key={item.id} value={item.id}>{item.sheep_code} {item.name || ""}（{item.status === "active" ? "在养" : "已离栏"}）</option>)}
           </Select>
@@ -144,7 +176,7 @@ export function ValuationsPage() {
         dismissible={!create.isPending}
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setOpen(false)} disabled={create.isPending}>取消</Button>
+            <Button variant="secondary" size="sm" onClick={() => { if (!create.isPending) setOpen(false); }} disabled={create.isPending}>取消</Button>
             <Button size="sm" type="submit" form="valuation-form" loading={create.isPending}>保存估值</Button>
           </>
         }

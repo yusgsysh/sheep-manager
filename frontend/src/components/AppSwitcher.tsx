@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { BarChart3, Check, ChevronDown, Sprout } from "lucide-react";
 import { cn } from "./ui";
 
@@ -26,7 +26,12 @@ export function AppSwitcher({ app, onSelect }: { app: AppMode; onSelect: (app: A
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const current = appOptions.find((option) => option.id === app) ?? appOptions[0];
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,8 +53,8 @@ export function AppSwitcher({ app, onSelect }: { app: AppMode; onSelect: (app: A
 
   function select(next: AppMode, to: string) {
     setOpen(false);
-    if (next === app) return;
     onSelect(next);
+    if (next === app && location.pathname === to) return;
     navigate(to);
   }
 

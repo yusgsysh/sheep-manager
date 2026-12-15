@@ -13,20 +13,38 @@ type NavItem = {
   label: string;
   icon: LucideIcon;
   end: boolean;
+  activeWhen?: (pathname: string) => boolean;
 };
+
+function matchesPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 const breedingItems: NavItem[] = [
   { to: "/", label: "今日", icon: Home, end: true },
   { to: "/sheep", label: "羊群", icon: List, end: false },
   { to: "/calendar", label: "日历", icon: CalendarDays, end: false },
-  { to: "/more", label: "更多", icon: Menu, end: false },
+  {
+    to: "/more",
+    label: "更多",
+    icon: Menu,
+    end: false,
+    activeWhen: (pathname) => matchesPrefix(pathname, ["/more", "/breeding", "/births", "/archive", "/settings"]),
+  },
 ];
 
 const economicsItems: NavItem[] = [
   { to: "/economics", label: "概览", icon: BarChart3, end: true },
   { to: "/economics/transactions", label: "台账", icon: Receipt, end: false },
   { to: "/economics/valuations", label: "估值", icon: Wallet, end: false },
-  { to: "/economics/more", label: "更多", icon: Menu, end: false },
+  {
+    to: "/economics/more",
+    label: "更多",
+    icon: Menu,
+    end: false,
+    activeWhen: (pathname) =>
+      matchesPrefix(pathname, ["/economics/more", "/economics/statistics", "/economics/batches", "/economics/settings", "/settings"]),
+  },
 ];
 
 const pageTitles: Record<string, string> = {
@@ -51,6 +69,16 @@ const pageTitles: Record<string, string> = {
   "/economics/more": "更多",
 };
 
+function pageTitle(pathname: string): string {
+  if (pageTitles[pathname]) return pageTitles[pathname];
+  if (/^\/sheep\/[^/]+\/edit$/.test(pathname)) return "编辑羊只档案";
+  if (/^\/sheep\/[^/]+$/.test(pathname)) return "羊只档案";
+  if (/^\/breeding\/[^/]+$/.test(pathname)) return "配种详情";
+  if (/^\/births\/[^/]+$/.test(pathname)) return "生产详情";
+  if (/^\/economics\/transactions\/[^/]+\/edit$/.test(pathname)) return "编辑交易";
+  return "牧记";
+}
+
 function appFromPath(pathname: string): AppMode | null {
   if (pathname === "/economics" || pathname.startsWith("/economics/")) return "economics";
   if (pathname === "/settings") return null;
@@ -71,8 +99,7 @@ export function Layout() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const title = pageTitles[pathname] ?? (pathname.includes("/edit") ? "编辑档案" : "档案详情");
-    document.title = `${title} · 牧记`;
+    document.title = `${pageTitle(pathname)} · 牧记`;
   }, [pathname]);
 
   function selectApp(next: AppMode) {
@@ -83,12 +110,12 @@ export function Layout() {
     <div className="min-h-full">
       <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6 lg:px-8">
-          <NavLink to={app === "economics" ? "/economics" : "/"} aria-label={app === "economics" ? "经济统计首页" : "牧记首页"} className="rounded-xl">
+          <NavLink to={app === "economics" ? "/economics" : "/"} aria-label={app === "economics" ? "经济概览首页" : "牧记首页"} className="rounded-xl">
             <Brand />
           </NavLink>
 
           <nav className="hidden items-center gap-1 rounded-2xl border border-stone-200/80 bg-white/70 p-1 shadow-sm md:flex" aria-label="主导航">
-            {items.map(({ to, label, icon: Icon, end }) => (
+            {items.map(({ to, label, icon: Icon, end, activeWhen }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -96,7 +123,7 @@ export function Layout() {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors",
-                    isActive ? "bg-brand-700 text-white shadow-sm" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900",
+                    isActive || activeWhen?.(pathname) ? "bg-brand-700 text-white shadow-sm" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900",
                   )
                 }
               >
@@ -134,26 +161,30 @@ export function Layout() {
         aria-label="底部导航"
       >
         <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-1.5">
-          {items.map(({ to, label, icon: Icon, end }) => (
+          {items.map(({ to, label, icon: Icon, end, activeWhen }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className={({ isActive }) =>
-                cn(
+              className={({ isActive }) => {
+                const active = isActive || Boolean(activeWhen?.(pathname));
+                return cn(
                   "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors",
-                  isActive ? "text-brand-700" : "text-stone-400 hover:text-stone-700",
-                )
-              }
+                  active ? "text-brand-700" : "text-stone-400 hover:text-stone-700",
+                );
+              }}
             >
-              {({ isActive }) => (
-                <>
-                  <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", isActive && "bg-brand-100")}>
-                    <Icon className="h-[19px] w-[19px]" strokeWidth={isActive ? 2.3 : 1.8} />
-                  </span>
-                  {label}
-                </>
-              )}
+              {({ isActive }) => {
+                const active = isActive || Boolean(activeWhen?.(pathname));
+                return (
+                  <>
+                    <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", active && "bg-brand-100")}>
+                      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.3 : 1.8} />
+                    </span>
+                    {label}
+                  </>
+                );
+              }}
             </NavLink>
           ))}
         </div>

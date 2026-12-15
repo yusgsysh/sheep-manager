@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Baby, Plus, Trash2 } from "lucide-react";
+import { Baby, Plus, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -8,6 +8,7 @@ import type { LambOutcome, Sex } from "../../lib/api/types";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { BreedingBadge } from "../../components/StatusBadge";
 import { formatDate, todayString } from "../../lib/format";
+import { BackButton } from "../../components/BackButton";
 
 interface LambRow {
   key: number;
@@ -115,7 +116,7 @@ export function BirthNewPage() {
         eyebrow="NEW BIRTH"
         title="登记生产"
         subtitle="保存后自动建立存活羔羊档案"
-        back={<Link to={breedingId ? `/breeding/${breedingId}` : "/births"} className="-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900" aria-label="返回"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback="/births" label="返回生产记录" />}
       />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">

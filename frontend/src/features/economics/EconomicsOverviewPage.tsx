@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, Package, Plus, Receipt, Tag, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, Package, Plus, Receipt, Tag } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { Card, CardTitle, EmptyState, ErrorState, LinkButton, PageHeader, PageLoading } from "../../components/ui";
 import { formatDate, todayString, transactionTypeLabels } from "../../lib/format";
@@ -31,11 +31,8 @@ export function EconomicsOverviewPage() {
   const profitNegative = summary.net_profit.startsWith("-");
   const activeBatches = batches.filter((batch) => batch.status === "active").length;
   const transactions = recent.data?.items ?? [];
-  const transactionTotal = recent.data?.total ?? 0;
 
   const shortcuts = [
-    { to: "/economics/transactions", label: "收支台账", hint: `${transactionTotal} 笔记录`, icon: Receipt },
-    { to: "/economics/valuations", label: "资产估值", hint: `在养 ${assets.active_sheep} 只`, icon: Wallet },
     { to: "/economics/batches", label: "批次核算", hint: activeBatches > 0 ? `${activeBatches} 个进行中` : "投入产出与 ROI", icon: Package },
     { to: "/economics/settings", label: "分类与期间", hint: "分类管理与月度关账", icon: Tag },
   ];

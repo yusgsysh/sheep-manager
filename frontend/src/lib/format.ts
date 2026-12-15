@@ -21,13 +21,6 @@ export const breedingStatusLabels: Record<BreedingStatus, string> = {
   cancelled: "已取消",
 };
 
-export const bucketLabels: Record<string, string> = {
-  overdue: "已逾期",
-  today: "今日预产",
-  upcoming: "即将生产",
-  later: "稍后",
-};
-
 export const outcomeLabels: Record<string, string> = {
   live: "存活",
   stillborn: "死胎",
@@ -93,12 +86,6 @@ export function dueLabel(daysUntil: number): string {
   return `还有 ${daysUntil} 天`;
 }
 
-export function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(0)} KB`;
-  return `${(size / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export function weekdayLabel(dateString: string): string {
   const date = new Date(`${dateString}T00:00:00Z`);
   return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getUTCDay()];
@@ -123,13 +110,6 @@ export const accountingStatusLabels: Record<string, string> = {
 export const paymentStatusLabels: Record<string, string> = {
   paid: "已收付",
   unpaid: "未收付",
-};
-
-export const recurrenceLabels: Record<string, string> = {
-  one_time: "一次性",
-  monthly: "每月",
-  quarterly: "每季度",
-  yearly: "每年",
 };
 
 export const valuationEntryLabels: Record<string, string> = {

@@ -7,6 +7,7 @@ import { ApiError } from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, Card, ErrorNotice, Field, Input, LinkButton, PageHeader, Select, Textarea } from "../../components/ui";
 import { jinToGrams, todayString } from "../../lib/format";
+import { BackButton } from "../../components/BackButton";
 
 export function SheepNewPage() {
   const navigate = useNavigate();
@@ -137,7 +138,12 @@ export function SheepNewPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="NEW SHEEP" title="新增羊只" subtitle="保存后自动分配唯一编号" />
+      <PageHeader
+        eyebrow="NEW SHEEP"
+        title="新增羊只"
+        subtitle="保存后自动分配唯一编号"
+        back={<BackButton fallback="/sheep" label="返回羊群" />}
+      />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-5">
           <div className="flex items-center gap-4 rounded-2xl bg-stone-50/80 p-3.5">

@@ -6,7 +6,6 @@ import {
   CalendarClock,
   CalendarDays,
   Check,
-  CircleAlert,
   ClipboardList,
   Clock3,
   Heart,
@@ -18,7 +17,7 @@ import {
 import { useState } from "react";
 import * as api from "../../lib/api/client";
 import type { Reminder } from "../../lib/api/types";
-import { Badge, Button, Card, CardTitle, EmptyState, PageLoading } from "../../components/ui";
+import { Badge, Button, Card, CardTitle, EmptyState, ErrorState, PageLoading } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SheepPhoto } from "../../components/SheepPhoto";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
@@ -52,11 +51,10 @@ export function DashboardPage() {
   if (isLoading) return <PageLoading label="正在整理今日牧场概览" />;
   if (error || !data) {
     return (
-      <EmptyState
-        icon={CircleAlert}
+      <ErrorState
         title="首页数据加载失败"
         description="请稍后重试。"
-        action={<Button variant="secondary" onClick={() => void refetch()}>重新加载</Button>}
+        onRetry={() => void refetch()}
       />
     );
   }
@@ -68,6 +66,8 @@ export function DashboardPage() {
     { title: "今日预计生产", items: reminders.today, tone: "amber" as const },
     { title: `未来 ${data.settings.reminder_days_before} 天`, items: reminders.upcoming, tone: "sky" as const },
   ].filter((group) => group.items.length > 0);
+  const remindedIds = new Set(reminderGroups.flatMap((group) => group.items.map((item) => item.breeding_id)));
+  const pending = data.pending.filter((item) => !remindedIds.has(item.breeding_id));
 
   return (
     <div className="space-y-5">
@@ -133,16 +133,18 @@ export function DashboardPage() {
         >
           待确认配种
         </CardTitle>
-        {data.pending.length === 0 ? (
+        {pending.length === 0 ? (
           <div className="flex items-center gap-3 rounded-xl bg-brand-50/70 px-3.5 py-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-brand-600 ring-1 ring-brand-100">
               <Check className="h-4 w-4" />
             </span>
-            <p className="text-sm text-stone-600">全部处理完毕。</p>
+            <p className="text-sm text-stone-600">
+              {data.pending.length === 0 ? "全部处理完毕。" : "待确认配种已显示在上方提醒中。"}
+            </p>
           </div>
         ) : (
           <ul className="divide-y divide-stone-100">
-            {data.pending.map((item) => (
+            {pending.map((item) => (
               <li key={item.breeding_id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-0">
                 <SheepPhoto photoId={item.photo_id} className="h-12 w-12 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CircleAlert } from "lucide-react";
+import { ArrowRight, CircleAlert } from "lucide-react";
+import { BackButton } from "../../components/BackButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
@@ -114,7 +115,7 @@ export function BreedingNewPage() {
         eyebrow="NEW BREEDING"
         title="登记配种"
         subtitle="保存后自动计算预产期，进入待确认状态"
-        back={<Link to="/breeding" className="-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900" aria-label="返回"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback="/breeding" label="返回配种记录" />}
       />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">

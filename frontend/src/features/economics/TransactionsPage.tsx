@@ -1,27 +1,29 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Download, Pencil, Plus, RotateCcw, Upload } from "lucide-react";
+import { ArrowRight, Download, Pencil, RotateCcw, Upload } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { CSVImportResult, EconomicTransaction, TransactionType } from "../../lib/api/types";
 import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { accountingStatusLabels, formatDate, paymentStatusLabels, quantityUnitLabels, todayString, transactionStatusLabels, transactionTypeLabels } from "../../lib/format";
 
 const PAGE_SIZE = 30;
 
 export function TransactionsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
-  const initialType = searchParams.get("type");
-  const [type, setType] = useState<TransactionType | "">(initialType === "expense" || initialType === "revenue" ? initialType : "");
-  const [from, setFrom] = useState(searchParams.get("from") ?? "");
-  const [to, setTo] = useState(searchParams.get("to") ?? "");
-  const [categoryId, setCategoryId] = useState("");
-  const [batchId, setBatchId] = useState(searchParams.get("batch_id") ?? "");
-  const [sheepId] = useState(searchParams.get("sheep_id") ?? "");
-  const [q, setQ] = useState("");
+  const typeParam = searchParams.get("type");
+  const type: TransactionType | "" = typeParam === "expense" || typeParam === "revenue" ? typeParam : "";
+  const from = searchParams.get("from") ?? "";
+  const to = searchParams.get("to") ?? "";
+  const categoryId = searchParams.get("category_id") ?? "";
+  const batchId = searchParams.get("batch_id") ?? "";
+  const sheepId = searchParams.get("sheep_id") ?? "";
+  const qParam = searchParams.get("q") ?? "";
+  const [q, setQ] = useState(qParam);
   const [offset, setOffset] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -61,17 +63,39 @@ export function TransactionsPage() {
     onSuccess: (result) => {
       setImportResult(result);
       setImportError(null);
+      setImportText("");
       void queryClient.invalidateQueries({ queryKey: ["economics"] });
       void queryClient.invalidateQueries({ queryKey: ["sheep"] });
     },
     onError: (err) => setImportError(err instanceof ApiError ? err.message : "导入失败，请检查 CSV 内容"),
   });
 
-  function resetPage<T>(setter: (value: T) => void) {
-    return (value: T) => {
-      setter(value);
-      setOffset(0);
-    };
+  useEffect(() => {
+    setQ(qParam);
+    setOffset(0);
+  }, [qParam, searchParams]);
+
+  function updateFilter(key: string, value: string) {
+    setOffset(0);
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function updateSheepFilter(value: string) {
+    updateFilter("sheep_id", value);
+  }
+
+  function clearFilters() {
+    setQ("");
+    setOffset(0);
+    setSearchParams({}, { replace: true });
   }
 
   async function exportCSV() {
@@ -121,8 +145,7 @@ export function TransactionsPage() {
         eyebrow="ECONOMICS LEDGER"
         title="收支台账"
         subtitle="所有成本与收入记录、分摊、冲销与凭证"
-        back={<Link to="/economics" className="-ml-2 rounded-full p-2 text-stone-500 hover:bg-white hover:text-stone-900" aria-label="返回经济概览"><ArrowLeft className="h-5 w-5" /></Link>}
-        action={<LinkButton to="/economics/transactions/new?type=expense" size="sm"><Plus className="h-4 w-4" /> 记账</LinkButton>}
+        back={<BackButton fallback="/economics" label="返回经济概览" />}
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -135,25 +158,40 @@ export function TransactionsPage() {
 
       <Card className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
-          <Select value={type} onChange={(event) => resetPage(setType)(event.target.value as TransactionType | "")} aria-label="收支类型">
+          <Select value={type} onChange={(event) => updateFilter("type", event.target.value)} aria-label="收支类型">
             <option value="">全部收支</option>
             <option value="expense">支出</option>
             <option value="revenue">收入</option>
           </Select>
-          <Select value={categoryId} onChange={(event) => resetPage(setCategoryId)(event.target.value)} aria-label="分类">
+          <Select value={categoryId} onChange={(event) => updateFilter("category_id", event.target.value)} aria-label="分类">
             <option value="">全部分类</option>
             {categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </Select>
-          <Input type="date" value={from} onChange={(event) => resetPage(setFrom)(event.target.value)} aria-label="开始日期" />
-          <Input type="date" value={to} onChange={(event) => resetPage(setTo)(event.target.value)} aria-label="结束日期" />
-          <Select value={batchId} onChange={(event) => resetPage(setBatchId)(event.target.value)} aria-label="养殖批次">
+          <Input type="date" value={from} onChange={(event) => updateFilter("from", event.target.value)} aria-label="开始日期" />
+          <Input type="date" value={to} onChange={(event) => updateFilter("to", event.target.value)} aria-label="结束日期" />
+          <Select value={batchId} onChange={(event) => updateFilter("batch_id", event.target.value)} aria-label="养殖批次">
             <option value="">全部批次</option>
             {(batchData?.items ?? []).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
           </Select>
         </div>
-        <Input value={q} onChange={(event) => resetPage(setQ)(event.target.value)} placeholder="搜索摘要、供应商、买方、单据号、备注" />
+        <Input
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
+            updateFilter("q", event.target.value);
+          }}
+          placeholder="搜索摘要、供应商、买方、单据号、备注"
+        />
+        {sheepId && (
+          <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800 ring-1 ring-inset ring-brand-100">
+            <span>仅显示指定羊只的收支记录</span>
+            <button type="button" className="font-medium hover:underline" onClick={() => updateSheepFilter("")}>
+              查看全部
+            </button>
+          </div>
+        )}
         {hasFilters && (
-          <button type="button" className="text-xs font-medium text-brand-700" onClick={() => { setType(""); setFrom(""); setTo(""); setCategoryId(""); setBatchId(""); setQ(""); setOffset(0); }}>
+          <button type="button" className="text-xs font-medium text-brand-700" onClick={clearFilters}>
             清空筛选
           </button>
         )}

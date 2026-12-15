@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarPlus } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import { Button, Card, CardTitle, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Textarea } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { BreedingBadge, DueBadge } from "../../components/StatusBadge";
 import { SheepPhoto } from "../../components/SheepPhoto";
@@ -108,11 +109,7 @@ export function BreedingDetailPage() {
       <PageHeader
         title="配种记录"
         subtitle={`记录创建于 ${formatDate(data.created_at)}`}
-        back={
-          <Link to="/breeding" className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="返回">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-        }
+        back={<BackButton fallback="/breeding" label="返回配种记录" />}
       />
 
       <Card>

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+
 import { useState } from "react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { BirthLamb } from "../../lib/api/types";
 import { Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, Modal, PageHeader, PageLoading } from "../../components/ui";
+import { BackButton } from "../../components/BackButton";
 import { formatDate, formatDateTime, outcomeLabels, sexLabels } from "../../lib/format";
 
 export function BirthDetailPage() {
@@ -45,11 +46,7 @@ export function BirthDetailPage() {
       <PageHeader
         title="生产记录"
         subtitle={formatDate(data.actual_birth_date)}
-        back={
-          <Link to="/births" className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="返回">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-        }
+        back={<BackButton fallback="/births" label="返回生产记录" />}
       />
 
       <Card>
@@ -124,11 +121,11 @@ export function BirthDetailPage() {
       <Modal
         open={profileLamb !== null}
         title="为羔羊建立档案"
-        onClose={() => setProfileLamb(null)}
+        onClose={() => { if (!createProfile.isPending) setProfileLamb(null); }}
         dismissible={!createProfile.isPending}
         footer={
           <>
-            <Button size="sm" variant="secondary" onClick={() => setProfileLamb(null)} disabled={createProfile.isPending}>
+            <Button size="sm" variant="secondary" onClick={() => { if (!createProfile.isPending) setProfileLamb(null); }} disabled={createProfile.isPending}>
               取消
             </Button>
             <Button size="sm" loading={createProfile.isPending} onClick={() => createProfile.mutate()}>

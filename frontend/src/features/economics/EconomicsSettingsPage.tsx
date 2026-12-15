@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarClock, Plus, Tag } from "lucide-react";
+import { CalendarClock, Plus, Tag } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Badge, Button, Card, CardTitle, ErrorNotice, Field, Input, PageHeader, PageLoading, Select } from "../../components/ui";
 import { costKindLabels, currentMonth, formatDate } from "../../lib/format";
+import { BackButton } from "../../components/BackButton";
 
 export function EconomicsSettingsPage() {
   const queryClient = useQueryClient();
@@ -82,7 +82,7 @@ export function EconomicsSettingsPage() {
         eyebrow="CATEGORIES & PERIODS"
         title="分类与核算期间"
         subtitle="自定义收支分类，按月关账锁定历史数据"
-        back={<Link to="/economics" className="-ml-2 rounded-full p-2 text-stone-500 hover:bg-white hover:text-stone-900" aria-label="返回经济概览"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback="/economics" label="返回经济概览" />}
       />
 
       <Card className="space-y-4">

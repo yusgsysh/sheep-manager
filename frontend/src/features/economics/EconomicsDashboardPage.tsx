@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, CalendarClock, Package, Plus, Receipt, Scale, Tag, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarClock, Package, Plus, Receipt, Scale, Wallet } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { Badge, Card, CardTitle, EmptyState, ErrorState, Input, LinkButton, PageHeader, PageLoading, Select } from "../../components/ui";
 import { costKindLabels, formatDate } from "../../lib/format";
@@ -38,13 +38,6 @@ export function EconomicsDashboardPage() {
         subtitle="自动汇总养殖成本、销售收入与生物资产价值"
         action={<LinkButton to="/economics/transactions/new?type=expense" size="sm"><Plus className="h-4 w-4" /> 记账</LinkButton>}
       />
-
-      <div className="flex flex-wrap gap-2">
-        <LinkButton to="/economics/transactions" size="sm" variant="secondary"><Receipt className="h-4 w-4" /> 收支台账</LinkButton>
-        <LinkButton to="/economics/valuations" size="sm" variant="secondary"><Wallet className="h-4 w-4" /> 资产估值</LinkButton>
-        <LinkButton to="/economics/batches" size="sm" variant="secondary"><Package className="h-4 w-4" /> 批次核算</LinkButton>
-        <LinkButton to="/economics/settings" size="sm" variant="secondary"><Tag className="h-4 w-4" /> 分类与期间</LinkButton>
-      </div>
 
       <Card className="space-y-3">
         <div className="flex items-center gap-2">

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, Card, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { gramsToJin, jinToGrams, todayString } from "../../lib/format";
+import { BackButton } from "../../components/BackButton";
 
 export function SheepEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -98,7 +98,7 @@ export function SheepEditPage() {
         eyebrow="EDIT SHEEP"
         title="编辑羊只档案"
         subtitle={`${data.sheep_code} · 编号创建后不可修改`}
-        back={<Link to={`/sheep/${id}`} className="-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900" aria-label="返回"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback={`/sheep/${id}`} label="返回羊只档案" />}
       />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">

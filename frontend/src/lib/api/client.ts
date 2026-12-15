@@ -27,7 +27,6 @@ import type {
   Settings,
   Sheep,
   SheepDetail,
-  User,
 } from "./types";
 
 const API_BASE = "/api/v1";
@@ -268,10 +267,6 @@ export async function logout(): Promise<void> {
   } finally {
     accessToken = null;
   }
-}
-
-export function me(): Promise<User> {
-  return request<User>("/auth/me");
 }
 
 export function listSessions(): Promise<{ items: Session[] }> {
@@ -607,10 +602,6 @@ export function updateTransaction(id: string, input: TransactionInput): Promise<
 
 export function reverseTransaction(id: string, input: { date?: string; reason?: string } = {}): Promise<EconomicTransaction> {
   return request<EconomicTransaction>(`/economics/transactions/${id}/reverse`, { method: "POST", ...jsonBody(input) });
-}
-
-export function cancelTransaction(id: string): Promise<EconomicTransaction> {
-  return request<EconomicTransaction>(`/economics/transactions/${id}/cancel`, { method: "POST" });
 }
 
 export function importTransactionsCSV(csv: string): Promise<CSVImportResult> {

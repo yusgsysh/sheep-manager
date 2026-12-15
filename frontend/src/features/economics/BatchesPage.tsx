@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Package, Pencil, Plus } from "lucide-react";
+import { Package, Pencil, Plus } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { ProductionBatch } from "../../lib/api/types";
 import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { batchStatusLabels, formatDate, todayString } from "../../lib/format";
+import { BackButton } from "../../components/BackButton";
 
 export function BatchesPage() {
   const queryClient = useQueryClient();
@@ -87,7 +87,7 @@ export function BatchesPage() {
         eyebrow="PRODUCTION BATCHES"
         title="养殖批次核算"
         subtitle="按批次分析投入产出、利润与投资回报率 ROI"
-        back={<Link to="/economics" className="-ml-2 rounded-full p-2 text-stone-500 hover:bg-white hover:text-stone-900" aria-label="返回经济概览"><ArrowLeft className="h-5 w-5" /></Link>}
+        back={<BackButton fallback="/economics" label="返回经济概览" />}
         action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 新建批次</Button>}
       />
       <Card className="bg-white/65">
@@ -140,7 +140,7 @@ export function BatchesPage() {
         dismissible={!save.isPending}
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setOpen(false)} disabled={save.isPending}>取消</Button>
+            <Button variant="secondary" size="sm" onClick={() => { if (!save.isPending) setOpen(false); }} disabled={save.isPending}>取消</Button>
             <Button size="sm" type="submit" form="batch-form" loading={save.isPending}>保存</Button>
           </>
         }
