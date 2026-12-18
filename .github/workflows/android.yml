@@ -41,14 +41,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK tools
         uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;${{ env.ANDROID_BUILD_TOOLS }}
-            ndk;${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-37.0" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "ndk;${ANDROID_NDK_VERSION}"
 
       - name: Expose Android platform alias and NDK
         run: |
