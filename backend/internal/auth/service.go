@@ -2,7 +2,9 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -107,6 +109,35 @@ func EnsureAdmin(ctx context.Context, client *ent.Client, username, password str
 		return fmt.Errorf("create bootstrap administrator: %w", err)
 	}
 	return nil
+}
+
+// EnsureOfflineAdmin returns the local administrator used by offline mobile
+// mode. It creates a random-password account when none exists so audit rows and
+// idempotency keys still have a valid owner.
+func EnsureOfflineAdmin(ctx context.Context, client *ent.Client) (string, error) {
+	user, err := client.AdminUser.Query().Order(ent.Asc(adminuser.FieldCreatedAt)).First(ctx)
+	if err == nil {
+		return user.ID.String(), nil
+	}
+	if !ent.IsNotFound(err) {
+		return "", fmt.Errorf("load offline administrator: %w", err)
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", fmt.Errorf("generate offline administrator: %w", err)
+	}
+	hash, err := HashPassword(base64.RawURLEncoding.EncodeToString(secret))
+	if err != nil {
+		return "", fmt.Errorf("hash offline administrator: %w", err)
+	}
+	row, err := client.AdminUser.Create().
+		SetUsername("local").
+		SetPasswordHash(hash).
+		Save(ctx)
+	if err != nil {
+		return "", fmt.Errorf("create offline administrator: %w", err)
+	}
+	return row.ID.String(), nil
 }
 
 // SetupStatus reports whether the first-run administrator still needs to be

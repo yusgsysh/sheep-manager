@@ -109,7 +109,7 @@ export function Layout() {
 
   return (
     <div className="min-h-full">
-      <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
+      <header className="safe-top sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6 lg:px-8">
           <NavLink to={app === "economics" ? "/economics" : "/"} aria-label={app === "economics" ? "经济概览首页" : "牧记首页"} className="rounded-xl">
             <Brand />

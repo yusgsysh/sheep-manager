@@ -240,6 +240,7 @@ export async function login(username: string, password: string): Promise<AuthRes
 
 export interface SetupStatus {
   required: boolean;
+  offline?: boolean;
 }
 
 /** Reports whether the first-run administrator still needs to be created. */

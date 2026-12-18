@@ -64,6 +64,16 @@ func Require(secret string, client *ent.Client) gin.HandlerFunc {
 	}
 }
 
+// RequireOffline authenticates every protected request as the local offline
+// administrator. It is only mounted when config.ValidateOffline accepted the
+// loopback-only mobile offline configuration.
+func RequireOffline(adminID string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(ContextAdminID, adminID)
+		c.Next()
+	}
+}
+
 // AdminID returns the authenticated administrator id.
 func AdminID(c *gin.Context) string {
 	value, _ := c.Get(ContextAdminID)

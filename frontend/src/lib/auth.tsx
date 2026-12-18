@@ -9,6 +9,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   setupRequired: boolean;
+  offline: boolean;
   signIn: (username: string, password: string) => Promise<void>;
   completeSetup: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -20,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [offline, setOffline] = useState(false);
   const queryClient = useQueryClient();
   const mounted = useRef(true);
 
@@ -29,6 +31,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .setupStatus()
       .then(async (status) => {
         if (!mounted.current) return;
+        if (status.offline) {
+          setOffline(true);
+          setSetupRequired(false);
+          setUser({ id: "offline", username: "本机", created_at: new Date(0).toISOString() });
+          return;
+        }
         setSetupRequired(status.required);
         if (status.required) return;
         const session = await api.refreshSession();
@@ -47,13 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function handleUnauthorized() {
+      if (offline) return;
       setUser(null);
       setSetupRequired(false);
       queryClient.clear();
     }
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
-  }, [queryClient]);
+  }, [offline, queryClient]);
 
   const signIn = useCallback(
     async (username: string, password: string) => {
@@ -84,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    if (offline) return;
     try {
       await api.logout();
     } finally {
@@ -91,11 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSetupRequired(false);
       queryClient.clear();
     }
-  }, [queryClient]);
+  }, [offline, queryClient]);
 
   const value = useMemo(
-    () => ({ user, loading, setupRequired, signIn, completeSetup, signOut }),
-    [user, loading, setupRequired, signIn, completeSetup, signOut],
+    () => ({ user, loading, setupRequired, offline, signIn, completeSetup, signOut }),
+    [user, loading, setupRequired, offline, signIn, completeSetup, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -21,7 +21,7 @@ const economicsLinks = [
 ];
 
 export function MorePage({ app = "breeding" }: { app?: AppMode }) {
-  const { signOut } = useAuth();
+  const { signOut, offline } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const links = app === "economics" ? economicsLinks : breedingLinks;
@@ -57,9 +57,11 @@ export function MorePage({ app = "breeding" }: { app?: AppMode }) {
         ))}
       </Card>
 
-      <Button variant="secondary" className="w-full" loading={loading} onClick={() => void logout()}>
-        {!loading && <LogOut className="h-4 w-4" />} 退出登录
-      </Button>
+      {!offline && (
+        <Button variant="secondary" className="w-full" loading={loading} onClick={() => void logout()}>
+          {!loading && <LogOut className="h-4 w-4" />} 退出登录
+        </Button>
+      )}
     </div>
   );
 }

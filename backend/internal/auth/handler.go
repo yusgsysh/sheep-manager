@@ -47,10 +47,21 @@ func (h *Handler) setupStatus(c *gin.Context) {
 		httpx.Error(c, http.StatusInternalServerError, "internal_error", "读取初始化状态失败")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"required": required})
+	c.JSON(http.StatusOK, gin.H{"required": required, "offline": h.cfg.OfflineMode})
+}
+
+func (h *Handler) offlineDisabled(c *gin.Context) bool {
+	if !h.cfg.OfflineMode {
+		return false
+	}
+	httpx.Error(c, http.StatusForbidden, "offline_mode", "离线模式无需登录")
+	return true
 }
 
 func (h *Handler) setup(c *gin.Context) {
+	if h.offlineDisabled(c) {
+		return
+	}
 	var req setupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
@@ -98,6 +109,9 @@ type tokensResponse struct {
 }
 
 func (h *Handler) login(c *gin.Context) {
+	if h.offlineDisabled(c) {
+		return
+	}
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Error(c, http.StatusBadRequest, "bad_request", "请求格式不正确")
@@ -120,6 +134,9 @@ func (h *Handler) login(c *gin.Context) {
 }
 
 func (h *Handler) refresh(c *gin.Context) {
+	if h.offlineDisabled(c) {
+		return
+	}
 	raw, err := c.Cookie(RefreshCookieName)
 	if err != nil || raw == "" {
 		httpx.Error(c, http.StatusUnauthorized, "unauthorized", "登录状态已失效，请重新登录")
@@ -136,6 +153,9 @@ func (h *Handler) refresh(c *gin.Context) {
 }
 
 func (h *Handler) logout(c *gin.Context) {
+	if h.offlineDisabled(c) {
+		return
+	}
 	raw, _ := c.Cookie(RefreshCookieName)
 	if raw != "" {
 		_ = h.service.Logout(c.Request.Context(), raw)

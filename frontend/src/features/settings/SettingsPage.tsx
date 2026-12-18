@@ -7,6 +7,7 @@ import type { Session } from "../../lib/api/types";
 import { Badge, Button, Card, CardTitle, ErrorNotice, ErrorState, Field, Input, PageHeader, PageLoading, Skeleton } from "../../components/ui";
 import { BackButton } from "../../components/BackButton";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useAuth } from "../../lib/auth";
 import { formatDateTime } from "../../lib/format";
 
 function deviceLabel(session: Session): { label: string; mobile: boolean } {
@@ -21,9 +22,10 @@ function deviceLabel(session: Session): { label: string; mobile: boolean } {
 
 export function SettingsPage({ section = "general" }: { section?: "general" | "breeding" }) {
   const breedingSection = section === "breeding";
+  const { offline } = useAuth();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
-  const sessions = useQuery({ queryKey: ["sessions"], queryFn: api.listSessions, enabled: !breedingSection });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: api.listSessions, enabled: !breedingSection && !offline });
 
   const [gestation, setGestation] = useState(147);
   const [reminder, setReminder] = useState(5);
@@ -161,7 +163,7 @@ export function SettingsPage({ section = "general" }: { section?: "general" | "b
         </Card>
       </form>
 
-      {!breedingSection && (
+      {!breedingSection && !offline && (
         <>
           <Card>
             <CardTitle action={<Badge tone="slate">{sessions.data?.items.filter((session) => !session.revoked_at).length ?? 0} 个活跃设备</Badge>}>登录设备</CardTitle>

@@ -46,6 +46,11 @@ type Config struct {
 	MaxUploadBytes int64
 
 	FrontendDir string
+
+	// OfflineMode is only set programmatically by the Android mobile wrapper.
+	// It serves the embedded frontend without login and therefore is validated
+	// to bind loopback only.
+	OfflineMode bool
 }
 
 // Load reads configuration from the environment and validates the values the
@@ -132,6 +137,34 @@ func Load() (Config, error) {
 		}
 	}
 	return cfg, nil
+}
+
+// ValidateOffline enforces the safety invariants of mobile offline mode.
+// Offline mode bypasses login, so it must serve only the embedded frontend and
+// API on loopback with no cross-origin or reverse-proxy trust.
+func (c Config) ValidateOffline() error {
+	if !c.OfflineMode {
+		return nil
+	}
+	if c.Mode != ModeAll {
+		return fmt.Errorf("offline mode requires SERVER_MODE=%q", ModeAll)
+	}
+	if c.Host != "127.0.0.1" {
+		return fmt.Errorf("offline mode requires SERVER_HOST=127.0.0.1, got %q", c.Host)
+	}
+	if c.SecureCookies {
+		return errors.New("offline mode requires AUTH_SECURE_COOKIES=false")
+	}
+	if len(c.CORSOrigins) > 0 {
+		return errors.New("offline mode does not allow CORS_ORIGINS")
+	}
+	if len(c.TrustedProxies) > 0 {
+		return errors.New("offline mode does not allow TRUSTED_PROXIES")
+	}
+	if len(c.TokenSecret) < 32 {
+		return errors.New("offline mode requires AUTH_TOKEN_SECRET with at least 32 characters")
+	}
+	return nil
 }
 
 func env(key, fallback string) string {

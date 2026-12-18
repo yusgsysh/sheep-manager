@@ -1,0 +1,117 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_BUILD_TOOLS: "37.0.0"
+      ANDROID_NDK_VERSION: "28.2.13676358"
+      GOMOBILE_VERSION: "v0.0.0-20261210021432-8278c22f72ca"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK packages
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-37.0
+            build-tools;${{ env.ANDROID_BUILD_TOOLS }}
+            ndk;${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Expose Android platform alias and NDK
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [[ ! -e "$sdk_root/platforms/android-37" ]]; then
+            ln -s android-37.0 "$sdk_root/platforms/android-37"
+          fi
+          echo "ANDROID_NDK_HOME=$sdk_root/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+
+      - name: Install gomobile
+        run: |
+          set -euo pipefail
+          go install "golang.org/x/mobile/cmd/gomobile@${GOMOBILE_VERSION}"
+          go install "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          "$(go env GOPATH)/bin/gomobile" version
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: bun install --frozen-lockfile
+
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          bun test
+          bun run build
+
+      - name: Embed frontend into Go binary
+        run: ./scripts/sync-frontend-embed.sh
+
+      - name: Test mobile wrapper with embedded frontend
+        working-directory: backend
+        run: go test -tags nodynamic ./internal/webui ./internal/app ./mobile
+
+      - name: Build gomobile AAR
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          mkdir -p ../android/app/libs
+          gomobile bind \
+            -target=android/arm64,android/amd64 \
+            -androidapi 26 \
+            -tags=nodynamic \
+            -javapkg=com.sheepmanager \
+            -trimpath \
+            -o ../android/app/libs/mobile.aar \
+            ./mobile
+
+      - name: Sync Capacitor Android project
+        working-directory: frontend
+        run: bunx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sheep-manager-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

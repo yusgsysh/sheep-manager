@@ -36,7 +36,11 @@ func (a *App) routes(
 	api := a.engine.Group("/api/v1")
 	public := api.Group("")
 	protected := api.Group("")
-	protected.Use(auth.Require(a.cfg.TokenSecret, a.client))
+	if a.cfg.OfflineMode {
+		protected.Use(auth.RequireOffline(a.offlineAdminID))
+	} else {
+		protected.Use(auth.Require(a.cfg.TokenSecret, a.client))
+	}
 	protected.Use(idempotency.New(a.db).Middleware())
 
 	authHandler.Register(public, protected)

@@ -2,13 +2,18 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"mime"
+	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -29,18 +34,23 @@ import (
 	settingsmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/settings"
 	sheepmodule "github.com/yusgsysh/sheep-manager/backend/internal/modules/sheep"
 	"github.com/yusgsysh/sheep-manager/backend/internal/storage"
+	"github.com/yusgsysh/sheep-manager/backend/internal/webui"
 )
 
 // App owns the long-lived server dependencies.
 type App struct {
-	cfg    config.Config
-	client *ent.Client
-	db     *sql.DB
-	engine *gin.Engine
+	cfg            config.Config
+	client         *ent.Client
+	db             *sql.DB
+	engine         *gin.Engine
+	offlineAdminID string
 }
 
 // New opens the database, bootstraps the administrator and builds the router.
 func New(ctx context.Context, cfg config.Config) (*App, error) {
+	if err := cfg.ValidateOffline(); err != nil {
+		return nil, err
+	}
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -53,8 +63,18 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 			_ = db.Close()
 			return nil, err
 		}
-	} else if count, err := client.AdminUser.Query().Count(ctx); err == nil && count == 0 {
-		slog.Warn("administrator account is not initialized; open the app to create it")
+	} else if !cfg.OfflineMode {
+		if count, err := client.AdminUser.Query().Count(ctx); err == nil && count == 0 {
+			slog.Warn("administrator account is not initialized; open the app to create it")
+		}
+	}
+	offlineAdminID := ""
+	if cfg.OfflineMode {
+		offlineAdminID, err = auth.EnsureOfflineAdmin(ctx, client)
+		if err != nil {
+			_ = db.Close()
+			return nil, err
+		}
 	}
 
 	settingsService, err := settingsmodule.New(ctx, client, cfg)
@@ -85,7 +105,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}
 
-	a := &App{cfg: cfg, client: client, db: db, engine: engine}
+	a := &App{cfg: cfg, client: client, db: db, engine: engine, offlineAdminID: offlineAdminID}
 	a.routes(
 		auth.NewHandler(authService, cfg),
 		sheepmodule.NewHandler(sheepService, photoService, cfg.MaxUploadBytes),
@@ -116,19 +136,36 @@ func (a *App) Close() error {
 }
 
 func (a *App) serveFrontend() {
-	if a.cfg.Mode != config.ModeAll || strings.TrimSpace(a.cfg.FrontendDir) == "" {
-		a.engine.NoRoute(func(c *gin.Context) {
-			if strings.HasPrefix(c.Request.URL.Path, "/api/") {
-				httpx.Error(c, http.StatusNotFound, "not_found", "接口不存在")
-				return
-			}
-			httpx.Error(c, http.StatusNotFound, "not_found", "页面不存在")
-		})
+	if a.cfg.Mode != config.ModeAll {
+		a.engine.NoRoute(noRouteHandler)
 		return
 	}
-	root, err := filepath.Abs(a.cfg.FrontendDir)
+	if strings.TrimSpace(a.cfg.FrontendDir) != "" {
+		a.serveFrontendDir(a.cfg.FrontendDir)
+		return
+	}
+	dist, err := webui.FS()
+	if err != nil {
+		slog.Error("open embedded frontend", "error", err)
+		a.engine.NoRoute(noRouteHandler)
+		return
+	}
+	a.serveFrontendFS(dist)
+}
+
+func noRouteHandler(c *gin.Context) {
+	if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+		httpx.Error(c, http.StatusNotFound, "not_found", "接口不存在")
+		return
+	}
+	httpx.Error(c, http.StatusNotFound, "not_found", "页面不存在")
+}
+
+func (a *App) serveFrontendDir(dir string) {
+	root, err := filepath.Abs(dir)
 	if err != nil {
 		slog.Error("invalid FRONTEND_DIR", "error", err)
+		a.engine.NoRoute(noRouteHandler)
 		return
 	}
 	index := filepath.Join(root, "index.html")
@@ -158,10 +195,59 @@ func (a *App) serveFrontend() {
 	})
 }
 
-// Run starts the HTTP server and shuts down gracefully on ctx cancellation.
-func (a *App) Run(ctx context.Context) error {
-	addr := a.cfg.Host + ":" + a.cfg.Port
-	server := &http.Server{
+func (a *App) serveFrontendFS(dist fs.FS) {
+	a.engine.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			httpx.Error(c, http.StatusNotFound, "not_found", "接口不存在")
+			return
+		}
+		clean := path.Clean("/" + c.Request.URL.Path)
+		name := strings.TrimPrefix(clean, "/")
+		if name == "" {
+			name = "index.html"
+		}
+		if name != "index.html" {
+			if data, err := fs.ReadFile(dist, name); err == nil {
+				if strings.HasPrefix(clean, "/assets/") {
+					c.Header("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				serveEmbeddedFile(c, name, data)
+				return
+			}
+		}
+		data, err := fs.ReadFile(dist, "index.html")
+		if err != nil {
+			httpx.Error(c, http.StatusNotFound, "not_found", "前端尚未构建")
+			return
+		}
+		serveEmbeddedFile(c, "index.html", data)
+	})
+}
+
+func serveEmbeddedFile(c *gin.Context, name string, data []byte) {
+	contentType := mime.TypeByExtension(path.Ext(name))
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+	c.Header("Content-Type", contentType)
+	http.ServeContent(c.Writer, c.Request, name, time.Time{}, bytes.NewReader(data))
+}
+
+// Server is a bound HTTP server with its actual listening address.
+type Server struct {
+	ln    net.Listener
+	srv   *http.Server
+	errCh chan error
+}
+
+// Start binds the configured address and begins serving in the background.
+func (a *App) Start() (*Server, error) {
+	addr := net.JoinHostPort(a.cfg.Host, a.cfg.Port)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("http server: %w", err)
+	}
+	srv := &http.Server{
 		Addr:    addr,
 		Handler: a.engine,
 		// A photo upload over a slow mobile connection can take far longer than
@@ -175,24 +261,48 @@ func (a *App) Run(ctx context.Context) error {
 		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
-	errCh := make(chan error, 1)
+	server := &Server{ln: ln, srv: srv, errCh: make(chan error, 1)}
+	slog.Info("sheep-manager listening", "addr", ln.Addr().String(), "mode", a.cfg.Mode, "env", a.cfg.Env)
 	go func() {
-		slog.Info("sheep-manager listening", "addr", addr, "mode", a.cfg.Mode, "env", a.cfg.Env)
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			server.errCh <- err
 		}
 	}()
+	return server, nil
+}
+
+// URL returns the base URL of the bound listener.
+func (s *Server) URL() string {
+	return "http://" + s.ln.Addr().String()
+}
+
+// Shutdown gracefully stops the server.
+func (s *Server) Shutdown(ctx context.Context) error {
+	return s.srv.Shutdown(ctx)
+}
+
+// Wait serves until ctx is canceled or the listener fails.
+func (s *Server) Wait(ctx context.Context) error {
 	select {
-	case err := <-errCh:
+	case err := <-s.errCh:
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
+		if err := s.srv.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("shutdown: %w", err)
 		}
 		return nil
 	}
+}
+
+// Run starts the HTTP server and shuts down gracefully on ctx cancellation.
+func (a *App) Run(ctx context.Context) error {
+	server, err := a.Start()
+	if err != nil {
+		return err
+	}
+	return server.Wait(ctx)
 }
 
 const maxJSONBodyBytes = 1 << 20
