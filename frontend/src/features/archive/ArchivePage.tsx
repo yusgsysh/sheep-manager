@@ -40,7 +40,7 @@ export function ArchivePage() {
             type="button"
             onClick={() => setParams(tab.value === "sold" ? {} : { status: tab.value }, { replace: true })}
             aria-pressed={status === tab.value}
-            className={cn("flex-1 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all sm:flex-none", status === tab.value ? "bg-brand-700 text-white shadow-sm" : "bg-white text-stone-500 ring-1 ring-stone-200 hover:text-stone-900")}
+            className={cn("flex-1 min-h-11 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors sm:flex-none", status === tab.value ? "bg-primary text-on-primary shadow-sm" : "bg-surface text-muted ring-1 ring-line hover:text-ink")}
           >
             {tab.label}
           </button>
@@ -57,11 +57,11 @@ export function ArchivePage() {
         <EmptyState icon={ArchiveIcon} title="暂无此类历史档案" description="变更羊只状态后会归档到这里。" action={<LinkButton to="/sheep" variant="secondary" size="sm">返回羊群</LinkButton>} />
       ) : (
         <>
-          <p className="px-1 text-xs text-stone-400">共 {total} 只羊</p>
+          <p className="px-1 text-xs text-faint">共 {total} 只羊</p>
           <div className="space-y-2.5">{items.map((sheep) => <SheepCard key={sheep.id} sheep={sheep} />)}</div>
           {isFetchNextPageError && <ErrorNotice message="更多档案加载失败，请重试。" />}
           <div className="flex justify-center pt-2">
-            {hasNextPage ? <Button variant="secondary" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>加载更多</Button> : <p className="text-xs text-stone-400">已显示全部档案</p>}
+            {hasNextPage ? <Button variant="secondary" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>加载更多</Button> : <p className="text-xs text-faint">已显示全部档案</p>}
           </div>
         </>
       )}

@@ -222,8 +222,8 @@ export function TransactionFormPage() {
         back={<BackButton fallback="/economics/transactions" label="返回交易列表" />}
       />
       {readOnly && existing && (
-        <Card className="border-amber-200 bg-amber-50/60">
-          <p className="text-sm text-amber-800">该记录已{existing.status === "reversed" ? "冲销" : "作废"}，仅可查看。</p>
+        <Card className="border-warn-line bg-warn-soft/60">
+          <p className="text-sm text-warn-ink">该记录已{existing.status === "reversed" ? "冲销" : "作废"}，仅可查看。</p>
           {existing.reversal_of_id && (
             <LinkButton to={`/economics/transactions/${existing.reversal_of_id}/edit`} size="sm" variant="secondary" className="mt-3">查看原记录</LinkButton>
           )}
@@ -231,20 +231,22 @@ export function TransactionFormPage() {
       )}
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-100 p-1">
+          <div role="group" aria-label="交易类型" className="grid grid-cols-2 gap-2 rounded-2xl bg-sunken p-1">
             <button
               type="button"
               disabled={readOnly || saving}
+              aria-pressed={type === "expense"}
               onClick={() => setType("expense")}
-              className={`h-10 rounded-xl text-sm font-medium transition ${type === "expense" ? "bg-white text-rose-700 shadow-sm" : "text-stone-500"}`}
+              className={`h-10 rounded-xl text-sm font-medium transition-colors ${type === "expense" ? "bg-surface text-danger-ink shadow-sm" : "text-muted hover:text-ink"}`}
             >
               支出 / 成本
             </button>
             <button
               type="button"
               disabled={readOnly || saving}
+              aria-pressed={type === "revenue"}
               onClick={() => setType("revenue")}
-              className={`h-10 rounded-xl text-sm font-medium transition ${type === "revenue" ? "bg-white text-brand-700 shadow-sm" : "text-stone-500"}`}
+              className={`h-10 rounded-xl text-sm font-medium transition-colors ${type === "revenue" ? "bg-surface text-brand-700 shadow-sm" : "text-muted hover:text-ink"}`}
             >
               收入 / 销售
             </button>
@@ -275,7 +277,7 @@ export function TransactionFormPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="数量" error={fieldErrors.quantity}>
               <Input value={quantity} onChange={(event) => setQuantity(event.target.value)} inputMode="decimal" placeholder="可留空" disabled={readOnly || saving} />
             </Field>
@@ -286,9 +288,11 @@ export function TransactionFormPage() {
                 <option value="other">其他</option>
               </Select>
             </Field>
-            <Field label="单价（元）" error={fieldErrors.unit_price}>
-              <Input value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} inputMode="decimal" placeholder="可留空" disabled={readOnly || saving} />
-            </Field>
+            <div className="col-span-2 sm:col-span-1">
+              <Field label="单价（元）" error={fieldErrors.unit_price}>
+                <Input value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} inputMode="decimal" placeholder="可留空" disabled={readOnly || saving} />
+              </Field>
+            </div>
           </div>
 
           <Field label="摘要">
@@ -312,14 +316,15 @@ export function TransactionFormPage() {
         <Card className="space-y-4">
           <CardTitle>业务归属与成本分摊</CardTitle>
           {type === "expense" && (
-            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-stone-100 p-1">
+            <div role="group" aria-label="成本分摊方式" className="grid grid-cols-3 gap-2 rounded-2xl bg-sunken p-1">
               {(["direct", "auto", "manual"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   disabled={readOnly || saving}
+                  aria-pressed={allocationMode === mode}
                   onClick={() => setAllocationMode(mode)}
-                  className={`h-9 rounded-xl text-xs font-medium transition ${allocationMode === mode ? "bg-white text-brand-700 shadow-sm" : "text-stone-500"}`}
+                  className={`h-10 rounded-xl text-xs font-medium transition-colors ${allocationMode === mode ? "bg-surface text-brand-700 shadow-sm" : "text-muted hover:text-ink"}`}
                 >
                   {mode === "direct" ? "直接归属" : mode === "auto" ? "按成员均摊" : "手动分摊"}
                 </button>
@@ -365,7 +370,7 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "auto" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">按批次在养羊只平均分摊，合计等于支出金额。</p>
+              <p className="text-xs leading-5 text-muted">按批次在养羊只平均分摊，合计等于支出金额。</p>
               <Field label="目标批次" required error={fieldErrors["auto_allocate.target_id"]}>
                 <Select value={autoTargetId} onChange={(event) => setAutoTargetId(event.target.value)} disabled={readOnly || saving}>
                   <option value="">请选择</option>
@@ -377,12 +382,12 @@ export function TransactionFormPage() {
 
           {type === "expense" && allocationMode === "manual" && (
             <div className="space-y-3">
-              <p className="text-xs leading-5 text-stone-500">分摊合计须等于支出总额。</p>
+              <p className="text-xs leading-5 text-muted">分摊合计须等于支出总额。</p>
               {allocations.map((row, index) => (
-                <div key={index} className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+                <div key={index} className="space-y-2 rounded-xl border border-line bg-subtle/70 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-stone-500">分摊 {index + 1}</span>
-                    <button type="button" className="rounded-lg p-1 text-rose-600 hover:bg-rose-50" onClick={() => setAllocations((rows) => rows.filter((_, i) => i !== index))} disabled={readOnly || saving} aria-label="删除分摊">
+                    <span className="text-xs font-medium text-muted">分摊 {index + 1}</span>
+                    <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-danger-ink transition-colors hover:bg-danger-soft" onClick={() => setAllocations((rows) => rows.filter((_, i) => i !== index))} disabled={readOnly || saving} aria-label={`删除分摊 ${index + 1}`}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -409,11 +414,11 @@ export function TransactionFormPage() {
               {Object.entries(fieldErrors)
                 .filter(([key]) => key.startsWith("allocations"))
                 .map(([key, message]) => (
-                  <p key={key} className="text-xs font-medium text-rose-600" role="alert">{message}</p>
+                  <p key={key} className="text-xs font-medium text-danger-ink" role="alert">{message}</p>
                 ))}
             </div>
           )}
-          {fieldErrors.target && <p className="text-xs font-medium text-rose-600" role="alert">{fieldErrors.target}</p>}
+          {fieldErrors.target && <p className="text-xs font-medium text-danger-ink" role="alert">{fieldErrors.target}</p>}
         </Card>
 
         <Card className="space-y-4">
@@ -453,7 +458,7 @@ export function TransactionFormPage() {
             </div>
           )}
           {editing && existing?.recurrence !== "one_time" && (
-            <p className="text-xs leading-5 text-stone-500">周期记录仅修改本期。</p>
+            <p className="text-xs leading-5 text-muted">周期记录仅修改本期。</p>
           )}
           <Field label="备注">
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} disabled={readOnly || saving} />

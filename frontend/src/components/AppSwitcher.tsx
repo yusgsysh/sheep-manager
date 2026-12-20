@@ -26,9 +26,9 @@ export function AppSwitcher({ app, onSelect }: { app: AppMode; onSelect: (app: A
       onClick={toggle}
       aria-label={`当前：${current.label}，点击切换到${next.label}`}
       title={`切换到${next.label}`}
-      className="flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1.5 text-[11px] font-medium text-stone-500 ring-1 ring-stone-200/80 transition hover:bg-white hover:text-stone-900 sm:text-xs"
+      className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-ink-soft transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink"
     >
-      <ArrowLeftRight className="h-3.5 w-3.5" />
+      <ArrowLeftRight className="h-3.5 w-3.5 text-muted" />
       <span>{current.label}</span>
     </button>
   );

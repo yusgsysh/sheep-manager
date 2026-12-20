@@ -42,48 +42,44 @@ export function LoginPage() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="用户名" required>
-          <div className="relative">
-            <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <Input
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                if (error) setError(null);
-              }}
-              className="pl-10"
-              autoComplete="username"
-              aria-label="用户名"
-              placeholder="请输入用户名"
-              required
-              autoFocus
-            />
-          </div>
+          <Input
+            leadingIcon={UserRound}
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              if (error) setError(null);
+            }}
+            autoComplete="username"
+            placeholder="请输入用户名"
+            required
+            autoFocus
+            disabled={loading}
+          />
         </Field>
         <Field label="密码" required>
-          <div className="relative">
-            <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <Input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                if (error) setError(null);
-              }}
-              className="px-10"
-              autoComplete="current-password"
-              aria-label="密码"
-              placeholder="请输入密码"
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
-              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
-              aria-label={showPassword ? "隐藏密码" : "显示密码"}
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+          <Input
+            type={showPassword ? "text" : "password"}
+            leadingIcon={LockKeyhole}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              if (error) setError(null);
+            }}
+            autoComplete="current-password"
+            placeholder="请输入密码"
+            required
+            disabled={loading}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-ink"
+                aria-label={showPassword ? "隐藏密码" : "显示密码"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
+          />
         </Field>
         <ErrorNotice message={error ?? notice} />
         <Button type="submit" className="mt-1 w-full" loading={loading}>

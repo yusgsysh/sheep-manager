@@ -28,6 +28,6 @@ export function DueBadge({ bucket, daysUntil }: { bucket: Bucket; daysUntil: num
 }
 
 export function SexDot({ sex }: { sex: string }) {
-  const color = sex === "female" ? "bg-rose-400" : sex === "male" ? "bg-sky-400" : "bg-stone-300";
+  const color = sex === "female" ? "bg-danger-solid" : sex === "male" ? "bg-info-solid" : "bg-line-strong";
   return <span className={`inline-block h-1.5 w-1.5 rounded-full ${color}`} aria-hidden="true" />;
 }

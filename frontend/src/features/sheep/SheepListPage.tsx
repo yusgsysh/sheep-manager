@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import * as api from "../../lib/api/client";
 import type { Sex } from "../../lib/api/types";
 import { Button, EmptyState, ErrorNotice, ErrorState, Input, LinkButton, PageHeader, Select, Skeleton } from "../../components/ui";
@@ -82,7 +82,7 @@ export function SheepListPage() {
       />
 
       <div className="flex gap-2">
-        <div className="w-28 shrink-0">
+        <div className="w-28 shrink-0 sm:w-32">
           <Select value={sex} onChange={(event) => update("sex", event.target.value)} aria-label="按性别筛选">
             {sexOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
@@ -95,14 +95,25 @@ export function SheepListPage() {
           }}
           role="search"
         >
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input
             type="search"
-            className="pl-10"
+            leadingIcon={Search}
             placeholder="搜索编号或名称"
             aria-label="搜索羊只"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            trailing={
+              search ? (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => { setSearch(""); update("q", ""); }}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
           />
         </form>
       </div>
@@ -130,7 +141,7 @@ export function SheepListPage() {
                 {isFetchingNextPage ? "正在加载…" : "加载更多"}
               </Button>
             ) : (
-              <p className="text-xs text-stone-400">已显示全部 {total} 只羊</p>
+              <p className="text-xs text-faint">已显示全部 {total} 只羊</p>
             )}
           </div>
         </>

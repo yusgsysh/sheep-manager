@@ -87,12 +87,12 @@ export function BreedingNewPage() {
     return (
       <div className="space-y-4">
         <PageHeader eyebrow="BREEDING RECORDS" title="配种记录已创建" />
-        <Card className="border-amber-200 bg-amber-50/70">
+        <Card className="border-warn-line bg-warn-soft/70">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><CircleAlert className="h-5 w-5" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warn-soft-strong text-warn-ink"><CircleAlert className="h-5 w-5" /></span>
             <div>
-              <h2 className="font-semibold text-amber-950">记录已保存，但需要留意</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-amber-800">
+              <h2 className="font-semibold text-warn-ink">记录已保存，但需要留意</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-warn-ink">
                 {created.warnings.map((warning) => <li key={warning}>{warning}</li>)}
               </ul>
             </div>
@@ -126,7 +126,7 @@ export function BreedingNewPage() {
             </Select>
           </Field>
           {sheep.data?.items.length === 0 && !preset.data && (
-            <div className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+            <div className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm text-warn-ink">
               还没有在养母羊。<Link to="/sheep/new" className="font-medium underline">先添加一只母羊</Link>
             </div>
           )}
@@ -136,7 +136,7 @@ export function BreedingNewPage() {
           <Field label="妊娠天数" required error={fields.gestation_days} hint="默认来自繁殖设置">
             <Input type="number" min={1} max={365} value={gestation} onChange={(event) => setGestation(Number(event.target.value))} required disabled={saving} />
           </Field>
-          <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3.5 py-3 text-sm ring-1 ring-inset ring-brand-100">
+          <div aria-live="polite" className="flex items-center justify-between rounded-xl bg-brand-50 px-3.5 py-3 text-sm ring-1 ring-inset ring-brand-100">
             <span className="text-brand-700">预计预产期</span>
             <span className="font-semibold text-brand-900">{dueDate ? formatDate(dueDate) : "—"}</span>
           </div>

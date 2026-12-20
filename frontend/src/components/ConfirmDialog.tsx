@@ -39,7 +39,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="space-y-3 text-sm leading-6 text-stone-600">
+      <div className="space-y-3 text-sm leading-6 text-ink-soft">
         {children}
         <ErrorNotice message={error} />
       </div>

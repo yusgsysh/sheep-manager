@@ -31,8 +31,12 @@ export function BackButton({
     <button
       type="button"
       onClick={goBack}
-      className={cn("-ml-2 rounded-full p-2 text-stone-500 transition hover:bg-white hover:text-stone-900", className)}
+      className={cn(
+        "-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-subtle hover:text-ink",
+        className,
+      )}
       aria-label={label}
+      title={label}
     >
       <ArrowLeft className="h-5 w-5" />
     </button>

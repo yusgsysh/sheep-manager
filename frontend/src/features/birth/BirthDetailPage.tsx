@@ -52,8 +52,8 @@ export function BirthDetailPage() {
       <Card>
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs text-stone-500">生产母羊</p>
-            <Link to={`/sheep/${data.sheep_id}`} className="text-base font-semibold text-stone-900">
+            <p className="text-xs text-muted">生产母羊</p>
+            <Link to={`/sheep/${data.sheep_id}`} className="text-base font-semibold text-ink">
               {data.sheep?.sheep_code} {data.sheep?.name}
             </Link>
           </div>
@@ -62,33 +62,33 @@ export function BirthDetailPage() {
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-stone-50 py-2">
-            <p className="text-xs text-stone-500">总产羔</p>
-            <p className="text-xl font-bold text-stone-900">{data.total_lambs}</p>
+          <div className="rounded-xl bg-subtle py-2">
+            <p className="text-xs text-muted">总产羔</p>
+            <p className="text-xl font-bold text-ink">{data.total_lambs}</p>
           </div>
           <div className="rounded-xl bg-brand-50 py-2">
             <p className="text-xs text-brand-700">存活</p>
             <p className="text-xl font-bold text-brand-800">{data.live_lambs}</p>
           </div>
-          <div className="rounded-xl bg-rose-50 py-2">
-            <p className="text-xs text-rose-700">死胎</p>
-            <p className="text-xl font-bold text-rose-800">{data.dead_lambs}</p>
+          <div className="rounded-xl bg-danger-soft py-2">
+            <p className="text-xs text-danger-ink">死胎</p>
+            <p className="text-xl font-bold text-danger-ink">{data.dead_lambs}</p>
           </div>
         </div>
-        {data.notes && <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">{data.notes}</p>}
-        <p className="mt-3 text-xs text-stone-500">登记时间 {formatDateTime(data.created_at)}</p>
+        {data.notes && <p className="mt-3 rounded-xl bg-subtle px-3 py-2 text-sm text-ink-soft">{data.notes}</p>}
+        <p className="mt-3 text-xs text-muted">登记时间 {formatDateTime(data.created_at)}</p>
       </Card>
 
       <Card>
         <CardTitle>羔羊明细</CardTitle>
         {data.lambs.length === 0 ? (
-          <p className="text-sm text-stone-500">没有羔羊明细。</p>
+          <p className="text-sm text-muted">没有羔羊明细。</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line-subtle">
             {data.lambs.map((lamb, index) => (
               <li key={lamb.id} className="flex items-center justify-between gap-2 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-stone-800">
+                  <p className="text-sm font-medium text-ink">
                     羔羊 {index + 1} · {sexLabels[lamb.sex]} · {outcomeLabels[lamb.outcome]}
                   </p>
                   {lamb.lamb_sheep ? (
@@ -96,7 +96,7 @@ export function BirthDetailPage() {
                       {lamb.lamb_sheep.sheep_code} {lamb.lamb_sheep.name}
                     </Link>
                   ) : (
-                    <p className="text-xs text-stone-500">尚未建立羊只档案</p>
+                    <p className="text-xs text-muted">尚未建立羊只档案</p>
                   )}
                 </div>
                 {!lamb.lamb_sheep && lamb.outcome === "live" && (
@@ -135,7 +135,7 @@ export function BirthDetailPage() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-stone-600">编号自动生成。</p>
+          <p className="text-sm text-ink-soft">编号自动生成。</p>
           <Field label="小羊名称" hint="可留空">
             <Input value={name} onChange={(event) => setName(event.target.value)} />
           </Field>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Camera, CheckCircle2, ImagePlus, Trash2 } from "lucide-react";
@@ -12,6 +12,7 @@ import { BackButton } from "../../components/BackButton";
 export function SheepNewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const photoInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [sex, setSex] = useState<Sex>("female");
   const [birthDate, setBirthDate] = useState("");
@@ -122,11 +123,11 @@ export function SheepNewPage() {
       <div className="space-y-4">
         <PageHeader eyebrow="FLOCK ARCHIVE" title="羊只已建档" subtitle={`${created.code} 已加入羊群`} />
         <Card className="text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100">
             <CheckCircle2 className="h-7 w-7" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-stone-900">档案创建成功</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">{warning ?? "可继续补充照片与档案。"}</p>
+          <h2 className="mt-4 text-lg font-semibold text-ink">档案创建成功</h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">{warning ?? "可继续补充照片与档案。"}</p>
           <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
             {file && warning && <Button variant="secondary" loading={uploading} onClick={() => void retryUpload()}>重试上传照片</Button>}
             <LinkButton to={`/sheep/${created.id}`}>前往羊只档案 <ArrowRight className="h-4 w-4" /></LinkButton>
@@ -146,19 +147,27 @@ export function SheepNewPage() {
       />
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-5">
-          <div className="flex items-center gap-4 rounded-2xl bg-stone-50/80 p-3.5">
+          <div className="flex items-center gap-4 rounded-2xl bg-subtle/80 p-3.5">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-100 text-3xl text-brand-700 ring-1 ring-inset ring-brand-200/60">
               {preview ? <img src={preview} alt="照片预览" className="h-full w-full object-cover" /> : <ImagePlus className="h-8 w-8" />}
             </div>
             <div className="min-w-0 flex-1">
-              <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700 shadow-sm transition hover:border-brand-200 hover:text-brand-700">
+              <input
+                ref={photoInput}
+                type="file"
+                accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/heic,image/heif,image/png,image/webp,image/gif,image/bmp,image/tiff"
+                className="sr-only"
+                onChange={pickFile}
+                disabled={saving}
+                tabIndex={-1}
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={() => photoInput.current?.click()} disabled={saving}>
                 <Camera className="h-4 w-4" />
                 拍照或选择照片
-                <input type="file" accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.bmp,.tif,.tiff,image/jpeg,image/heic,image/heif,image/png,image/webp,image/gif,image/bmp,image/tiff" className="hidden" onChange={pickFile} disabled={saving} />
-              </label>
-              <p className="mt-2 text-[11px] leading-5 text-stone-500">可选，JPG/HEIC/PNG/WebP，最大 8 MB。</p>
+              </Button>
+              <p className="mt-2 text-[11px] leading-5 text-muted">可选，JPG/HEIC/PNG/WebP，最大 8 MB。</p>
               {file && (
-                <button type="button" className="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-600 hover:underline" onClick={removeFile} disabled={saving}>
+                <button type="button" className="mt-1.5 flex items-center gap-1 text-xs font-medium text-danger-ink hover:underline" onClick={removeFile} disabled={saving}>
                   <Trash2 className="h-3 w-3" /> 移除照片
                 </button>
               )}

@@ -1,28 +1,201 @@
 @import "tailwindcss";
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens live on the root element so the whole UI can switch between
+ * the warm paper (light) and deep pine (dark) themes without per-page
+ * overrides. Tailwind utilities below reference these runtime variables.
+ */
+:root {
+  color-scheme: light;
+  --tk-canvas: #f4f1e8;
+  --tk-surface: #fffdf8;
+  --tk-subtle: #f1ede2;
+  --tk-sunken: #e9e4d7;
+  --tk-line: #e1dbcc;
+  --tk-line-subtle: #ebe6da;
+  --tk-line-strong: #cdc5b2;
+  --tk-ink: #1b221b;
+  --tk-ink-soft: #374137;
+  --tk-muted: #586155;
+  --tk-faint: #6f776b;
+  --tk-primary: #285742;
+  --tk-primary-hover: #214a38;
+  --tk-primary-active: #1b3e2f;
+  --tk-on-primary: #ffffff;
+  --tk-hero: #163126;
+  --tk-overlay: rgb(15 22 17 / 0.52);
+  --tk-focus: #2b5341;
+
+  --tk-brand-50: #f1f7f3;
+  --tk-brand-100: #dfece4;
+  --tk-brand-200: #c3dacb;
+  --tk-brand-300: #9bbfab;
+  --tk-brand-400: #6d9d84;
+  --tk-brand-500: #4b8068;
+  --tk-brand-600: #356650;
+  --tk-brand-700: #2b5341;
+  --tk-brand-800: #244436;
+  --tk-brand-900: #1e392f;
+  --tk-brand-950: #11261f;
+
+  --tk-warn-soft: #fbf4e3;
+  --tk-warn-soft-strong: #f4e6c5;
+  --tk-warn-line: #ead8b0;
+  --tk-warn-ink: #7c530e;
+  --tk-warn-solid: #c28a2e;
+
+  --tk-danger-soft: #fbeeed;
+  --tk-danger-soft-strong: #f6dbd9;
+  --tk-danger-line: #efc8c5;
+  --tk-danger-ink: #9a2b2b;
+  --tk-danger-solid: #a33232;
+  --tk-danger-solid-hover: #8c2929;
+
+  --tk-info-soft: #ebf4fa;
+  --tk-info-soft-strong: #d8ebf7;
+  --tk-info-line: #c4ddec;
+  --tk-info-ink: #1c5b88;
+  --tk-info-solid: #3b82b8;
+
+  --tk-violet-soft: #f1eef9;
+  --tk-violet-line: #dcd3f1;
+  --tk-violet-ink: #593b96;
+
+  --tk-shimmer: rgb(255 255 255 / 62%);
+  --tk-shadow-card: 0 1px 2px rgb(27 34 27 / 0.04), 0 10px 28px -24px rgb(27 34 27 / 0.28);
+  --tk-shadow-float: 0 14px 36px -20px rgb(22 49 38 / 0.32);
+  --tk-glow: rgb(223 236 228 / 40%);
+}
+
+.dark {
+  color-scheme: dark;
+  --tk-canvas: #0f1511;
+  --tk-surface: #17201a;
+  --tk-subtle: #1c2720;
+  --tk-sunken: #222f26;
+  --tk-line: #2b392f;
+  --tk-line-subtle: #233027;
+  --tk-line-strong: #3e5344;
+  --tk-ink: #eef3e9;
+  --tk-ink-soft: #d0dac9;
+  --tk-muted: #9aa898;
+  --tk-faint: #7e8c7d;
+  --tk-primary: #3c7a5b;
+  --tk-primary-hover: #438566;
+  --tk-primary-active: #33684e;
+  --tk-on-primary: #ffffff;
+  --tk-hero: #0c1f17;
+  --tk-overlay: rgb(3 8 5 / 0.66);
+  --tk-focus: #7bb596;
+
+  --tk-brand-50: #182720;
+  --tk-brand-100: #1f3429;
+  --tk-brand-200: #2c4b3a;
+  --tk-brand-300: #3f6a54;
+  --tk-brand-400: #5b9174;
+  --tk-brand-500: #7bb596;
+  --tk-brand-600: #9dc9b0;
+  --tk-brand-700: #bfe0cb;
+  --tk-brand-800: #d7eedf;
+  --tk-brand-900: #e9f7ee;
+  --tk-brand-950: #f4fcf7;
+
+  --tk-warn-soft: #2a2317;
+  --tk-warn-soft-strong: #352c1b;
+  --tk-warn-line: #4a3c22;
+  --tk-warn-ink: #f0ca85;
+  --tk-warn-solid: #d6a24a;
+
+  --tk-danger-soft: #2e1b1b;
+  --tk-danger-soft-strong: #3d2323;
+  --tk-danger-line: #573232;
+  --tk-danger-ink: #f0a8a4;
+  --tk-danger-solid: #b04545;
+  --tk-danger-solid-hover: #bc5353;
+
+  --tk-info-soft: #162634;
+  --tk-info-soft-strong: #1c3042;
+  --tk-info-line: #294155;
+  --tk-info-ink: #9fc8e6;
+  --tk-info-solid: #5aa1d4;
+
+  --tk-violet-soft: #241f34;
+  --tk-violet-line: #3b3258;
+  --tk-violet-ink: #c7b5ef;
+
+  --tk-shimmer: rgb(255 255 255 / 7%);
+  --tk-shadow-card: 0 1px 2px rgb(0 0 0 / 0.24), 0 12px 28px -22px rgb(0 0 0 / 0.7);
+  --tk-shadow-float: 0 16px 38px -18px rgb(0 0 0 / 0.7);
+  --tk-glow: rgb(43 73 56 / 28%);
+}
+
+@theme inline {
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --color-brand-50: #f1f7f3;
-  --color-brand-100: #dfece4;
-  --color-brand-200: #c3dacb;
-  --color-brand-300: #9bbfab;
-  --color-brand-400: #6d9d84;
-  --color-brand-500: #4b8068;
-  --color-brand-600: #356650;
-  --color-brand-700: #2b5341;
-  --color-brand-800: #244436;
-  --color-brand-900: #1e392f;
-  --color-brand-950: #11261f;
-  --color-canvas: #f6f5f0;
-  --color-ink: #20251f;
-  --shadow-card: 0 1px 2px rgb(41 47 38 / 0.04), 0 8px 24px -20px rgb(41 47 38 / 0.18);
-  --shadow-float: 0 12px 40px -16px rgb(30 57 47 / 0.28);
+  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --color-canvas: var(--tk-canvas);
+  --color-surface: var(--tk-surface);
+  --color-subtle: var(--tk-subtle);
+  --color-sunken: var(--tk-sunken);
+  --color-line: var(--tk-line);
+  --color-line-subtle: var(--tk-line-subtle);
+  --color-line-strong: var(--tk-line-strong);
+  --color-ink: var(--tk-ink);
+  --color-ink-soft: var(--tk-ink-soft);
+  --color-muted: var(--tk-muted);
+  --color-faint: var(--tk-faint);
+  --color-primary: var(--tk-primary);
+  --color-primary-hover: var(--tk-primary-hover);
+  --color-primary-active: var(--tk-primary-active);
+  --color-on-primary: var(--tk-on-primary);
+  --color-hero: var(--tk-hero);
+  --color-overlay: var(--tk-overlay);
+
+  --color-brand-50: var(--tk-brand-50);
+  --color-brand-100: var(--tk-brand-100);
+  --color-brand-200: var(--tk-brand-200);
+  --color-brand-300: var(--tk-brand-300);
+  --color-brand-400: var(--tk-brand-400);
+  --color-brand-500: var(--tk-brand-500);
+  --color-brand-600: var(--tk-brand-600);
+  --color-brand-700: var(--tk-brand-700);
+  --color-brand-800: var(--tk-brand-800);
+  --color-brand-900: var(--tk-brand-900);
+  --color-brand-950: var(--tk-brand-950);
+
+  --color-warn-soft: var(--tk-warn-soft);
+  --color-warn-soft-strong: var(--tk-warn-soft-strong);
+  --color-warn-line: var(--tk-warn-line);
+  --color-warn-ink: var(--tk-warn-ink);
+  --color-warn-solid: var(--tk-warn-solid);
+
+  --color-danger-soft: var(--tk-danger-soft);
+  --color-danger-soft-strong: var(--tk-danger-soft-strong);
+  --color-danger-line: var(--tk-danger-line);
+  --color-danger-ink: var(--tk-danger-ink);
+  --color-danger-solid: var(--tk-danger-solid);
+  --color-danger-solid-hover: var(--tk-danger-solid-hover);
+
+  --color-info-soft: var(--tk-info-soft);
+  --color-info-soft-strong: var(--tk-info-soft-strong);
+  --color-info-line: var(--tk-info-line);
+  --color-info-ink: var(--tk-info-ink);
+  --color-info-solid: var(--tk-info-solid);
+
+  --color-violet-soft: var(--tk-violet-soft);
+  --color-violet-line: var(--tk-violet-line);
+  --color-violet-ink: var(--tk-violet-ink);
+
+  --shadow-card: var(--tk-shadow-card);
+  --shadow-float: var(--tk-shadow-float);
 }
 
 html {
   min-height: 100%;
   scroll-behavior: smooth;
-  background: var(--color-canvas);
+  background: var(--tk-canvas);
 }
 
 body,
@@ -32,11 +205,10 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(circle at 8% -10%, rgb(223 236 228 / 62), transparent 31rem),
-    radial-gradient(circle at 100% 0%, rgb(242 226 202 / 44), transparent 27rem),
-    var(--color-canvas);
-  color: var(--color-ink);
+  background-color: var(--tk-canvas);
+  background-image: radial-gradient(56rem 32rem at 100% -8%, var(--tk-glow), transparent 62%);
+  color: var(--tk-ink);
+  font-feature-settings: "kern" 1;
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
 }
@@ -56,8 +228,8 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 3px;
+  outline: 2px solid var(--tk-focus);
+  outline-offset: 2px;
 }
 
 /* Date fields are framed by the wrapper in <Input>, which draws the focus
@@ -72,8 +244,8 @@ input[type="week"]:focus-visible {
 }
 
 ::selection {
-  background: var(--color-brand-200);
-  color: var(--color-brand-950);
+  background: var(--tk-brand-200);
+  color: var(--tk-ink);
 }
 
 /* Keep content clear of the bottom navigation and iOS safe area. */
@@ -89,7 +261,7 @@ input[type="week"]:focus-visible {
 input[type="date"],
 input[type="number"] {
   font-variant-numeric: tabular-nums;
-  color-scheme: light;
+  color-scheme: inherit;
 }
 
 input[type="date"]::-webkit-calendar-picker-indicator {
@@ -108,7 +280,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: #eae9e2;
+  background: var(--tk-sunken);
 }
 
 .skeleton::after {
@@ -116,12 +288,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   inset: 0;
   content: "";
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 62%), transparent);
+  background: linear-gradient(90deg, transparent, var(--tk-shimmer), transparent);
   animation: shimmer 1.6s infinite;
 }
 
 .page-enter {
-  animation: page-enter 280ms ease-out;
+  animation: page-enter 220ms ease-out;
 }
 
 .soft-grid {
@@ -129,6 +301,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
     linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px);
   background-size: 28px 28px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes shimmer {
@@ -140,7 +316,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;

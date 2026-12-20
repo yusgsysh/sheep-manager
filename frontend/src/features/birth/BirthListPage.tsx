@@ -47,22 +47,22 @@ export function BirthListPage() {
         action={<LinkButton to="/birth/new" size="sm"><Plus className="h-4 w-4" /> 登记</LinkButton>}
       />
 
-      <div className="rounded-2xl border border-stone-200/85 bg-white p-3.5 shadow-card">
+      <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-card">
         <div className="mb-2.5 flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-stone-600"><CalendarRange className="h-3.5 w-3.5" /> 按生产日期筛选</p>
+          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-soft"><CalendarRange className="h-3.5 w-3.5" /> 按生产日期筛选</p>
           {hasFilters && (
-            <button type="button" onClick={() => setParams({}, { replace: true })} className="flex items-center gap-1 text-[11px] text-stone-400 hover:text-brand-700">
+            <button type="button" onClick={() => setParams({}, { replace: true })} className="flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs text-muted transition-colors hover:bg-subtle hover:text-ink">
               清除 <X className="h-3 w-3" />
             </button>
           )}
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block min-w-0">
-            <span className="mb-1 block text-[11px] text-stone-400">开始日期</span>
+            <span className="mb-1 block text-xs text-muted">开始日期</span>
             <Input type="date" className="min-w-0" value={from} max={to || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("from", event.target.value) : next.delete("from"))} />
           </label>
           <label className="block min-w-0">
-            <span className="mb-1 block text-[11px] text-stone-400">结束日期</span>
+            <span className="mb-1 block text-xs text-muted">结束日期</span>
             <Input type="date" className="min-w-0" value={to} min={from || undefined} onChange={(event) => updateParams((next) => event.target.value ? next.set("to", event.target.value) : next.delete("to"))} />
           </label>
         </div>
@@ -94,21 +94,21 @@ export function BirthListPage() {
               <Link
                 key={record.id}
                 to={`/births/${record.id}`}
-                className="group flex items-center gap-3.5 rounded-2xl border border-stone-200/85 bg-white p-3.5 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float sm:p-4"
+                className="group flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-3.5 shadow-card transition-colors hover:border-line-strong hover:shadow-float sm:p-4"
               >
                 <SheepPhoto photoId={record.sheep?.photo_id} className="h-16 w-16 shrink-0 rounded-2xl" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-semibold text-brand-700">{record.sheep?.sheep_code}</span>
-                    <span className="truncate text-sm font-semibold text-stone-900">{record.sheep?.name || "未命名"}</span>
+                    <span className="truncate text-sm font-semibold text-ink">{record.sheep?.name || "未命名"}</span>
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">生产 {formatDate(record.actual_birth_date)} · 共 {record.total_lambs} 只</p>
+                  <p className="mt-1 text-xs text-muted">生产 {formatDate(record.actual_birth_date)} · 共 {record.total_lambs} 只</p>
                   <div className="mt-2 flex gap-1.5">
                     <Badge tone="brand">存活 {record.live_lambs}</Badge>
                     {record.dead_lambs > 0 && <Badge tone="rose">死胎 {record.dead_lambs}</Badge>}
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-stone-300 transition group-hover:text-brand-500" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-faint transition group-hover:text-brand-500" />
               </Link>
             ))}
           </div>
@@ -119,7 +119,7 @@ export function BirthListPage() {
                 {isFetchingNextPage ? "正在加载…" : "加载更多"}
               </Button>
             ) : (
-              <p className="text-xs text-stone-400">已显示全部 {total} 条记录</p>
+              <p className="text-xs text-faint">已显示全部 {total} 条记录</p>
             )}
           </div>
         </>

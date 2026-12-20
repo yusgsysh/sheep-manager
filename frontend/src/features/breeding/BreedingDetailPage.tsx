@@ -119,7 +119,7 @@ export function BreedingDetailPage() {
             <Link to={`/sheep/${data.sheep_id}`} className="font-mono text-sm font-semibold text-brand-800">
               {data.sheep?.sheep_code}
             </Link>
-            <p className="truncate text-base font-semibold text-stone-900">{data.sheep?.name || "未命名"}</p>
+            <p className="truncate text-base font-semibold text-ink">{data.sheep?.name || "未命名"}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <BreedingBadge status={data.status} />
               {active && <DueBadge bucket={data.bucket} daysUntil={data.days_until} />}
@@ -129,39 +129,39 @@ export function BreedingDetailPage() {
 
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs text-stone-500">配种日期</dt>
-            <dd className="font-medium text-stone-900">{formatDate(data.mating_date)}</dd>
+            <dt className="text-xs text-muted">配种日期</dt>
+            <dd className="font-medium text-ink">{formatDate(data.mating_date)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-stone-500">妊娠天数</dt>
-            <dd className="font-medium text-stone-900">{data.gestation_days} 天</dd>
+            <dt className="text-xs text-muted">妊娠天数</dt>
+            <dd className="font-medium text-ink">{data.gestation_days} 天</dd>
           </div>
           <div>
-            <dt className="text-xs text-stone-500">系统计算预产期</dt>
-            <dd className="text-stone-700">{formatDate(data.calculated_due_date)}</dd>
+            <dt className="text-xs text-muted">系统计算预产期</dt>
+            <dd className="text-ink-soft">{formatDate(data.calculated_due_date)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-stone-500">当前有效预产期</dt>
-            <dd className="font-semibold text-stone-900">
+            <dt className="text-xs text-muted">当前有效预产期</dt>
+            <dd className="font-semibold text-ink">
               {formatDate(data.due_date)}
-              {data.due_date_adjusted && <span className="ml-1 text-xs text-amber-700">已调整</span>}
+              {data.due_date_adjusted && <span className="ml-1 text-xs text-warn-ink">已调整</span>}
             </dd>
           </div>
           {data.confirmed_at && (
             <div className="col-span-2">
-              <dt className="text-xs text-stone-500">确认怀孕时间</dt>
-              <dd className="text-stone-700">{formatDateTime(data.confirmed_at)}</dd>
+              <dt className="text-xs text-muted">确认怀孕时间</dt>
+              <dd className="text-ink-soft">{formatDateTime(data.confirmed_at)}</dd>
             </div>
           )}
           {active && (
             <div className="col-span-2">
-              <dt className="text-xs text-stone-500">距离预产</dt>
-              <dd className="font-medium text-stone-900">{dueLabel(data.days_until)}</dd>
+              <dt className="text-xs text-muted">距离预产</dt>
+              <dd className="font-medium text-ink">{dueLabel(data.days_until)}</dd>
             </div>
           )}
         </dl>
 
-        {data.notes && <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">{data.notes}</p>}
+        {data.notes && <p className="mt-3 rounded-xl bg-subtle px-3 py-2 text-sm text-ink-soft">{data.notes}</p>}
 
         <div className="mt-3 flex flex-wrap gap-2">
           {pending && (
@@ -196,7 +196,7 @@ export function BreedingDetailPage() {
       {data.birth && (
         <Card className="border-brand-200">
           <CardTitle>生产结果</CardTitle>
-          <Link to={`/births/${data.birth.id}`} className="text-sm font-medium text-stone-800">
+          <Link to={`/births/${data.birth.id}`} className="text-sm font-medium text-ink">
             {formatDate(data.birth.actual_birth_date)} · 产羔 {data.birth.total_lambs} 只（存活 {data.birth.live_lambs}，死胎{" "}
             {data.birth.dead_lambs}）
           </Link>
@@ -206,13 +206,13 @@ export function BreedingDetailPage() {
       <Card>
         <CardTitle>预产期调整历史</CardTitle>
         {data.due_date_history.length === 0 ? (
-          <p className="text-sm text-stone-500">没有手动调整记录。</p>
+          <p className="text-sm text-muted">没有手动调整记录。</p>
         ) : (
           <ul className="space-y-2">
             {data.due_date_history.map((change, index) => (
-              <li key={`${change.changed_at}-${index}`} className="text-sm text-stone-700">
+              <li key={`${change.changed_at}-${index}`} className="text-sm text-ink-soft">
                 {formatDateTime(change.changed_at)}：{change.old_due_date} → {change.new_due_date}
-                {change.reason && <span className="text-stone-500">（{change.reason}）</span>}
+                {change.reason && <span className="text-muted">（{change.reason}）</span>}
               </li>
             ))}
           </ul>
@@ -277,7 +277,7 @@ export function BreedingDetailPage() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-stone-600">当前预产期：{formatDate(data.due_date)}</p>
+          <p className="text-sm text-ink-soft">当前预产期：{formatDate(data.due_date)}</p>
           <Field label="新预产期" required error={adjustError ?? undefined}>
             <Input type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} required disabled={adjust.isPending} />
           </Field>

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Download, Pencil, RotateCcw, Upload } from "lucide-react";
+import { ArrowRight, Download, Pencil, RotateCcw, Search, Upload, X } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { CSVImportResult, EconomicTransaction, TransactionType } from "../../lib/api/types";
 import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { BackButton } from "../../components/BackButton";
 import { accountingStatusLabels, formatDate, paymentStatusLabels, quantityUnitLabels, todayString, transactionStatusLabels, transactionTypeLabels } from "../../lib/format";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 const PAGE_SIZE = 30;
 
@@ -24,6 +25,8 @@ export function TransactionsPage() {
   const sheepId = searchParams.get("sheep_id") ?? "";
   const qParam = searchParams.get("q") ?? "";
   const [q, setQ] = useState(qParam);
+  const debouncedQ = useDebouncedValue(q.trim(), 300);
+  const skipNextSearchSync = useRef(false);
   const [offset, setOffset] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -71,9 +74,27 @@ export function TransactionsPage() {
   });
 
   useEffect(() => {
+    if (skipNextSearchSync.current) {
+      skipNextSearchSync.current = false;
+      return;
+    }
     setQ(qParam);
+  }, [qParam]);
+
+  useEffect(() => {
+    if (debouncedQ === qParam) return;
+    skipNextSearchSync.current = true;
     setOffset(0);
-  }, [qParam, searchParams]);
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (debouncedQ) next.set("q", debouncedQ);
+        else next.delete("q");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [debouncedQ, qParam, setSearchParams]);
 
   function updateFilter(key: string, value: string) {
     setOffset(0);
@@ -175,11 +196,22 @@ export function TransactionsPage() {
         </div>
         <Input
           value={q}
-          onChange={(event) => {
-            setQ(event.target.value);
-            updateFilter("q", event.target.value);
-          }}
+          onChange={(event) => setQ(event.target.value)}
+          leadingIcon={Search}
+          aria-label="搜索收支记录"
           placeholder="搜索摘要、供应商、买方、单据号、备注"
+          trailing={
+            q ? (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                onClick={() => { setQ(""); updateFilter("q", ""); }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : undefined
+          }
         />
         {sheepId && (
           <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800 ring-1 ring-inset ring-brand-100">
@@ -190,9 +222,9 @@ export function TransactionsPage() {
           </div>
         )}
         {hasFilters && (
-          <button type="button" className="text-xs font-medium text-brand-700" onClick={clearFilters}>
+          <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>
             清空筛选
-          </button>
+          </Button>
         )}
       </Card>
 
@@ -202,18 +234,18 @@ export function TransactionsPage() {
         <ErrorState title="收支台账加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
       ) : items.length === 0 ? (
         <Card className="text-center">
-          <p className="text-sm text-stone-500">还没有符合条件的收支记录。</p>
+          <p className="text-sm text-muted">还没有符合条件的收支记录。</p>
           <LinkButton to="/economics/transactions/new?type=expense" size="sm" className="mt-4">记第一笔支出</LinkButton>
         </Card>
       ) : (
         <div className="space-y-3">
-          <p className="px-1 text-xs text-stone-500">共 {total} 条记录</p>
+          <p className="px-1 text-xs text-muted">共 {total} 条记录</p>
           {items.map((item) => (
             <TransactionCard key={item.id} item={item} onReverse={() => { setReverseTarget(item); setReverseDate(item.transaction_date); setReverseReason(""); setReverseError(null); }} />
           ))}
           <div className="flex items-center justify-between gap-2 pt-1">
             <Button variant="secondary" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</Button>
-            <span className="text-xs text-stone-500">{offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}</span>
+            <span className="text-xs text-muted">{offset + 1}–{Math.min(offset + PAGE_SIZE, total)} / {total}</span>
             <Button variant="secondary" size="sm" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页 <ArrowRight className="h-3.5 w-3.5" /></Button>
           </div>
         </div>
@@ -232,22 +264,22 @@ export function TransactionsPage() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm leading-6 text-stone-600">
-            可导入导出文件。必填列：<code className="rounded bg-stone-100 px-1">type, transaction_date, category_code, amount</code>。
+          <p className="text-sm leading-6 text-ink-soft">
+            可导入导出文件。必填列：<code className="rounded bg-sunken px-1">type, transaction_date, category_code, amount</code>。
           </p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => { void pickCSV(event.target.files?.[0]); event.target.value = ""; }} />
           <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()} disabled={importCSV.isPending}>
             {importFileName ? "重新选择 CSV 文件" : "选择 CSV 文件"}
           </Button>
-          {importFileName && <p className="truncate text-xs text-stone-500">已选择：{importFileName}</p>}
+          {importFileName && <p className="truncate text-xs text-muted">已选择：{importFileName}</p>}
           <ErrorNotice message={importError} />
           {importResult && (
             <div className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
               <p className="font-medium">成功导入 {importResult.imported} 条</p>
               {importResult.errors.length > 0 && (
                 <div className="mt-2">
-                  <p className="text-xs font-medium text-rose-700">有 {importResult.errors.length} 行未导入：</p>
-                  <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-rose-700">
+                  <p className="text-xs font-medium text-danger-ink">有 {importResult.errors.length} 行未导入：</p>
+                  <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-danger-ink">
                     {importResult.errors.map((message, index) => <li key={index}>{message}</li>)}
                   </ul>
                 </div>
@@ -270,11 +302,11 @@ export function TransactionsPage() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm leading-6 text-stone-600">
+          <p className="text-sm leading-6 text-ink-soft">
             生成等额负数冲销记录，原记录保留并标记为已冲销。
           </p>
           {reverseTarget && (
-            <div className="rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">
+            <div className="rounded-xl bg-subtle px-3 py-2 text-sm text-ink-soft">
               {formatDate(reverseTarget.transaction_date)} · {reverseTarget.cost_category?.name ?? reverseTarget.revenue_category?.name} · {reverseTarget.amount} 元
             </div>
           )}
@@ -301,19 +333,19 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
   const negative = item.amount.startsWith("-");
   const editable = item.status === "active" && !item.reversal_of_id;
   return (
-    <Card className={item.status === "active" ? "" : "bg-stone-50/70"}>
+    <Card className={item.status === "active" ? "" : "bg-subtle/70"}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={item.type === "revenue" ? "emerald" : "amber"}>{transactionTypeLabels[item.type]}</Badge>
-            <span className="text-xs text-stone-500">{formatDate(item.transaction_date)}</span>
+            <span className="text-xs text-muted">{formatDate(item.transaction_date)}</span>
             {item.status !== "active" && <Badge tone={item.status === "reversed" ? "violet" : "slate"}>{transactionStatusLabels[item.status]}</Badge>}
             {item.reversal_of_id && <Badge tone="violet">冲销记录</Badge>}
             {item.accounting_status === "pending" && <Badge tone="amber">{accountingStatusLabels.pending}</Badge>}
             {item.payment_status === "unpaid" && <Badge tone="sky">{paymentStatusLabels.unpaid}</Badge>}
           </div>
-          <p className="mt-2 text-sm font-semibold text-stone-900">{item.description || category?.name || "未填写摘要"}</p>
-          <p className="mt-0.5 text-xs text-stone-500">
+          <p className="mt-2 text-sm font-semibold text-ink">{item.description || category?.name || "未填写摘要"}</p>
+          <p className="mt-0.5 text-xs text-muted">
             {category?.name} · {target}
             {item.quantity && item.quantity !== "0" ? ` · ${item.quantity} ${quantityUnitLabels[item.quantity_unit ?? ""] ?? item.quantity_unit ?? ""}` : ""}
             {item.supplier ? ` · 供应商：${item.supplier}` : ""}
@@ -321,8 +353,8 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
             {item.document_ref ? ` · 单据：${item.document_ref}` : ""}
           </p>
           {item.allocations.length > 0 && (
-            <div className="mt-2 rounded-xl bg-stone-50 px-3 py-2 text-xs leading-5 text-stone-600">
-              <span className="font-medium text-stone-700">成本分摊：</span>
+            <div className="mt-2 rounded-xl bg-subtle px-3 py-2 text-xs leading-5 text-ink-soft">
+              <span className="font-medium text-ink-soft">成本分摊：</span>
               {item.allocations.map((alloc) => (
                 <span key={alloc.id} className="mr-2 inline-block">
                   {alloc.sheep_code || alloc.batch_code || "对象"} {alloc.amount}
@@ -330,26 +362,26 @@ function TransactionCard({ item, onReverse }: { item: EconomicTransaction; onRev
               ))}
             </div>
           )}
-          {item.notes && <p className="mt-1.5 text-xs leading-5 text-stone-500">{item.notes}</p>}
+          {item.notes && <p className="mt-1.5 text-xs leading-5 text-muted">{item.notes}</p>}
         </div>
         <div className="shrink-0 text-right">
-          <p className={`text-lg font-bold tabular-nums ${item.type === "revenue" ? "text-brand-700" : "text-stone-900"} ${negative ? "line-through decoration-stone-400" : ""}`}>
+          <p className={`text-lg font-bold tabular-nums ${item.type === "revenue" ? "text-brand-700" : "text-ink"} ${negative ? "line-through decoration-faint" : ""}`}>
             {item.amount}
           </p>
-          <p className="text-[10px] text-stone-400">元</p>
+          <p className="text-[10px] text-faint">元</p>
           <div className="mt-2 flex flex-col items-end gap-1">
             {editable && (
-              <Link to={`/economics/transactions/${item.id}/edit`} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline">
+              <Link to={`/economics/transactions/${item.id}/edit`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs font-medium text-brand-700 hover:bg-brand-50">
                 <Pencil className="h-3.5 w-3.5" /> 编辑
               </Link>
             )}
             {!editable && item.status !== "active" && (
-              <Link to={`/economics/transactions/${item.id}/edit`} className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:underline">
+              <Link to={`/economics/transactions/${item.id}/edit`} className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:underline">
                 查看
               </Link>
             )}
             {item.status === "active" && !item.reversal_of_id && (
-              <button type="button" onClick={onReverse} className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:underline">
+              <button type="button" onClick={onReverse} className="inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs font-medium text-danger-ink hover:bg-danger-soft">
                 <RotateCcw className="h-3.5 w-3.5" /> 冲销
               </button>
             )}

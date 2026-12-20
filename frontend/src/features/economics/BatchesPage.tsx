@@ -4,7 +4,7 @@ import { Package, Pencil, Plus } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { ProductionBatch } from "../../lib/api/types";
-import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorNotice, ErrorState, Field, Input, LinkButton, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { batchStatusLabels, formatDate, todayString } from "../../lib/format";
 import { BackButton } from "../../components/BackButton";
 
@@ -90,8 +90,8 @@ export function BatchesPage() {
         back={<BackButton fallback="/economics" label="返回经济概览" />}
         action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 新建批次</Button>}
       />
-      <Card className="bg-white/65">
-        <p className="text-xs leading-5 text-stone-500">在羊只档案中分配批次；ROI = 净利润 ÷ 总成本。</p>
+      <Card>
+        <p className="text-xs leading-5 text-muted">在羊只档案中分配批次；ROI = 净利润 ÷ 总成本。</p>
       </Card>
 
       {isLoading ? (
@@ -99,11 +99,7 @@ export function BatchesPage() {
       ) : isError ? (
         <ErrorState title="批次加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
       ) : items.length === 0 ? (
-        <Card className="text-center py-8">
-          <Package className="mx-auto h-8 w-8 text-brand-500" />
-          <p className="mt-2 text-sm text-stone-500">还没有养殖批次。</p>
-          <Button size="sm" className="mt-4" onClick={openCreate}><Plus className="h-4 w-4" /> 新建批次</Button>
-        </Card>
+        <EmptyState icon={Package} title="还没有养殖批次" action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 新建批次</Button>} />
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
@@ -111,15 +107,15 @@ export function BatchesPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-base font-semibold text-stone-900">{item.code} · {item.name}</p>
+                    <p className="text-base font-semibold text-ink">{item.code} · {item.name}</p>
                     <Badge tone={item.status === "active" ? "emerald" : "slate"}>{batchStatusLabels[item.status]}</Badge>
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">
+                  <p className="mt-1 text-xs text-muted">
                     开始 {formatDate(item.start_date)}{item.end_date ? ` · 结束 ${formatDate(item.end_date)}` : ""} · {item.sheep_count} 只
                   </p>
-                  {item.notes && <p className="mt-1.5 text-xs leading-5 text-stone-500">{item.notes}</p>}
+                  {item.notes && <p className="mt-1.5 text-xs leading-5 text-muted">{item.notes}</p>}
                 </div>
-                <button type="button" className="rounded-lg p-2 text-stone-500 hover:bg-stone-100" onClick={() => openEdit(item)} aria-label="编辑批次">
+                <button type="button" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-ink" onClick={() => openEdit(item)} aria-label="编辑批次" title="编辑批次">
                   <Pencil className="h-4 w-4" />
                 </button>
               </div>
@@ -152,7 +148,7 @@ export function BatchesPage() {
           <Field label="批次名称" required error={fieldErrors.name}>
             <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} placeholder="例如：春季育肥一批" disabled={save.isPending} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="开始日期" required error={fieldErrors.start_date}>
               <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} disabled={save.isPending} />
             </Field>

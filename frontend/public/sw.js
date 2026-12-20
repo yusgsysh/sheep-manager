@@ -2,8 +2,8 @@
  * Caches the app shell and static assets only. API responses and photos are
  * deliberately never cached: they are private farm data. */
 
-const CACHE = "sheep-manager-shell-v2";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE = "sheep-manager-shell-v3";
+const SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/theme-init.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

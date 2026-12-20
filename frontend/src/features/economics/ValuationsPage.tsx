@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 import * as api from "../../lib/api/client";
 import { ApiError } from "../../lib/api/client";
 import type { ValuationEntryType } from "../../lib/api/types";
-import { Badge, Button, Card, ErrorNotice, ErrorState, Field, Input, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorNotice, ErrorState, Field, Input, Modal, PageHeader, PageLoading, Select, Textarea } from "../../components/ui";
 import { BackButton } from "../../components/BackButton";
 import { formatDate, todayString, valuationEntryLabels } from "../../lib/format";
 
@@ -114,10 +114,10 @@ export function ValuationsPage() {
       />
 
       {assets && (
-        <div className="grid grid-cols-3 gap-2">
-          <Card className="p-3"><p className="text-[11px] text-stone-500">在养存栏</p><p className="mt-1 text-lg font-bold tabular-nums text-stone-900">{assets.current_assets.active_sheep} 只</p></Card>
-          <Card className="p-3"><p className="text-[11px] text-stone-500">账面价值</p><p className="mt-1 text-lg font-bold tabular-nums text-stone-900">{assets.current_assets.book_value}</p></Card>
-          <Card className="p-3"><p className="text-[11px] text-stone-500">预计销售价值</p><p className="mt-1 text-lg font-bold tabular-nums text-stone-900">{assets.current_assets.estimated_sale_value}</p></Card>
+        <div className="grid grid-cols-3 gap-2.5">
+          <Card><p className="text-[11px] text-muted">在养存栏</p><p className="mt-1 text-base font-bold tabular-nums text-ink sm:text-lg">{assets.current_assets.active_sheep} 只</p></Card>
+          <Card><p className="text-[11px] text-muted">账面价值</p><p className="mt-1 text-base font-bold tabular-nums text-ink sm:text-lg">{assets.current_assets.book_value}</p></Card>
+          <Card><p className="text-[11px] text-muted">预计销售价值</p><p className="mt-1 text-base font-bold tabular-nums text-ink sm:text-lg">{assets.current_assets.estimated_sale_value}</p></Card>
         </div>
       )}
 
@@ -128,7 +128,7 @@ export function ValuationsPage() {
             {sheepOptions.map((item) => <option key={item.id} value={item.id}>{item.sheep_code} {item.name || ""}（{item.status === "active" ? "在养" : "已离栏"}）</option>)}
           </Select>
         </Field>
-        <p className="text-xs leading-5 text-stone-500">成本自动累计账面价值，离栏时自动核销。</p>
+        <p className="text-xs leading-5 text-muted">成本自动累计账面价值，离栏时自动核销。</p>
       </Card>
 
       {isLoading ? (
@@ -136,10 +136,10 @@ export function ValuationsPage() {
       ) : isError ? (
         <ErrorState title="估值台账加载失败" description={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
       ) : items.length === 0 ? (
-        <Card><p className="text-center text-sm text-stone-500">还没有估值记录。</p></Card>
+        <EmptyState icon={Wallet} title="还没有估值记录" description="成本自动累计账面价值，离栏时自动核销。" action={<Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> 登记估值</Button>} />
       ) : (
         <div className="space-y-3">
-          <p className="px-1 text-xs text-stone-500">共 {total} 条估值记录</p>
+          <p className="px-1 text-xs text-muted">共 {total} 条估值记录</p>
           {items.map((item) => {
             const negative = item.amount.startsWith("-");
             return (
@@ -148,15 +148,15 @@ export function ValuationsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={item.entry_type === "write_off" || item.entry_type === "reversal" ? "rose" : "brand"}>{valuationEntryLabels[item.entry_type]}</Badge>
-                      <span className="text-xs text-stone-500">{formatDate(item.valuation_date)}</span>
-                      {item.sheep && <span className="text-xs font-medium text-stone-700">{item.sheep.sheep_code} {item.sheep.name || ""}</span>}
+                      <span className="text-xs text-muted">{formatDate(item.valuation_date)}</span>
+                      {item.sheep && <span className="text-xs font-medium text-ink-soft">{item.sheep.sheep_code} {item.sheep.name || ""}</span>}
                     </div>
-                    {item.basis && <p className="mt-2 text-sm leading-6 text-stone-600">{item.basis}</p>}
-                    {item.estimated_sale_value && <p className="mt-1 text-xs text-stone-500">预计销售价值：{item.estimated_sale_value} 元</p>}
+                    {item.basis && <p className="mt-2 text-sm leading-6 text-ink-soft">{item.basis}</p>}
+                    {item.estimated_sale_value && <p className="mt-1 text-xs text-muted">预计销售价值：{item.estimated_sale_value} 元</p>}
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className={`text-base font-bold tabular-nums ${negative ? "text-rose-700" : "text-brand-700"}`}>{item.amount}</p>
-                    <p className="text-[10px] text-stone-400">元</p>
+                    <p className={`text-base font-bold tabular-nums ${negative ? "text-danger-ink" : "text-brand-700"}`}>{item.amount}</p>
+                    <p className="text-[10px] text-faint">元</p>
                   </div>
                 </div>
               </Card>

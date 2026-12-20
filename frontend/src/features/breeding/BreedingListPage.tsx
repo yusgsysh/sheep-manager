@@ -64,8 +64,8 @@ export function BreedingListPage() {
             onClick={() => updateParams((next) => tab.value ? next.set("status", tab.value) : next.delete("status"))}
             aria-pressed={status === tab.value}
             className={cn(
-              "shrink-0 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all",
-              status === tab.value ? "bg-brand-700 text-white shadow-sm" : "bg-white text-stone-500 ring-1 ring-stone-200 hover:text-stone-900",
+              "shrink-0 rounded-full px-3.5 py-2 min-h-11 text-[13px] font-medium transition-colors",
+              status === tab.value ? "bg-primary text-on-primary shadow-sm" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
             )}
           >
             {tab.label}
@@ -101,21 +101,21 @@ export function BreedingListPage() {
               <Link
                 key={record.id}
                 to={`/breeding/${record.id}`}
-                className="group flex items-center gap-3.5 rounded-2xl border border-stone-200/85 bg-white p-3.5 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-float sm:p-4"
+                className="group flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-3.5 shadow-card transition-colors hover:border-line-strong hover:shadow-float sm:p-4"
               >
                 <SheepPhoto photoId={record.sheep?.photo_id} className="h-16 w-16 shrink-0 rounded-2xl" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-semibold text-brand-700">{record.sheep?.sheep_code}</span>
-                    <span className="truncate text-sm font-semibold text-stone-900">{record.sheep?.name || "未命名"}</span>
+                    <span className="truncate text-sm font-semibold text-ink">{record.sheep?.name || "未命名"}</span>
                     <BreedingBadge status={record.status} />
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">配种 {formatDate(record.mating_date)} · 预产 {formatDate(record.due_date)}</p>
+                  <p className="mt-1 text-xs text-muted">配种 {formatDate(record.mating_date)} · 预产 {formatDate(record.due_date)}</p>
                   {(record.status === "pending_confirmation" || record.status === "confirmed") && (
                     <div className="mt-2"><DueBadge bucket={record.bucket} daysUntil={record.days_until} /></div>
                   )}
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-stone-300 transition group-hover:text-brand-500" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-faint transition group-hover:text-brand-500" />
               </Link>
             ))}
           </div>
@@ -126,7 +126,7 @@ export function BreedingListPage() {
                 {isFetchingNextPage ? "正在加载…" : "加载更多"}
               </Button>
             ) : (
-              <p className="text-xs text-stone-400">已显示全部 {total} 条记录</p>
+              <p className="text-xs text-faint">已显示全部 {total} 条记录</p>
             )}
           </div>
         </>

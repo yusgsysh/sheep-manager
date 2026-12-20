@@ -136,7 +136,7 @@ export function SheepEditPage() {
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} disabled={saving} />
           </Field>
         </Card>
-        {dirty && <p className="text-center text-xs text-stone-400">有未保存的修改</p>}
+        {dirty && <p className="text-center text-xs text-faint">有未保存的修改</p>}
         <ErrorNotice message={saveError} />
         <Button type="submit" className="w-full" loading={saving} disabled={!dirty}>保存修改</Button>
       </form>

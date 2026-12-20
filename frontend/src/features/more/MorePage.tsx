@@ -46,13 +46,13 @@ export function MorePage({ app = "breeding" }: { app?: AppMode }) {
 
       <Card className="space-y-1 p-2">
         {links.map(({ to, label, description, icon: Icon }) => (
-          <Link key={to} to={to} className="group flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-stone-50">
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-subtle">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 transition group-hover:bg-brand-100"><Icon className="h-[18px] w-[18px]" /></span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-stone-900">{label}</p>
-              <p className="mt-0.5 text-xs text-stone-500">{description}</p>
+              <p className="text-sm font-medium text-ink">{label}</p>
+              <p className="mt-0.5 text-xs text-muted">{description}</p>
             </div>
-            <ChevronRight className="h-4 w-4 text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
+            <ChevronRight className="h-4 w-4 text-faint transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
           </Link>
         ))}
       </Card>

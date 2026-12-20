@@ -191,10 +191,15 @@ func TestFrontendTransportStaysInOnePlace(t *testing.T) {
 		if fetchCall.MatchString(text) && filepath.ToSlash(rel) != "lib/api/client.ts" {
 			t.Errorf("%s: call the API client instead of fetch()", filepath.ToSlash(rel))
 		}
-		for _, forbidden := range []string{"localStorage", "sessionStorage", "dangerouslySetInnerHTML", "document.cookie"} {
+		for _, forbidden := range []string{"sessionStorage", "dangerouslySetInnerHTML", "document.cookie"} {
 			if strings.Contains(text, forbidden) {
 				t.Errorf("%s: %q is not allowed in the frontend", filepath.ToSlash(rel), forbidden)
 			}
+		}
+		// Theme preference is non-sensitive UI-only data; no other frontend
+		// module may persist to localStorage.
+		if strings.Contains(text, "localStorage") && filepath.ToSlash(rel) != "lib/theme.ts" {
+			t.Errorf("%s: %q is not allowed in the frontend", filepath.ToSlash(rel), "localStorage")
 		}
 		return nil
 	})

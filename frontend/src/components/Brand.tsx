@@ -20,19 +20,26 @@ export function Brand({ compact = false, light = false }: { compact?: boolean; l
     <div className="flex items-center gap-2.5">
       <span
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl",
-          light ? "bg-white/12 text-white ring-1 ring-white/15" : "bg-brand-700 text-white shadow-sm shadow-brand-900/15",
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          light
+            ? "bg-white/12 text-white ring-1 ring-white/15"
+            : "bg-primary text-on-primary shadow-sm shadow-black/10",
         )}
       >
         <SheepMark className="h-7 w-7" />
       </span>
       {!compact && (
-        <div className="leading-none">
-          <p className={cn("text-[17px] font-bold tracking-tight", light ? "text-white" : "text-stone-900")}>牧记</p>
-          <p className={cn("mt-1 text-[9px] font-semibold tracking-[0.2em]", light ? "text-white/55" : "text-stone-400")}>
+        <span className="block leading-none">
+          <span className={cn("block text-[17px] font-bold tracking-tight", light ? "text-white" : "text-ink")}>牧记</span>
+          <span
+            className={cn(
+              "mt-1 block text-[9px] font-semibold tracking-[0.2em]",
+              light ? "text-white/55" : "text-faint",
+            )}
+          >
             SHEEP MANAGER
-          </p>
-        </div>
+          </span>
+        </span>
       )}
     </div>
   );

@@ -14,11 +14,13 @@ import (
 const (
 	maxAgentsBytes = 4096
 	maxReadmeBytes = 12000
-	maxTotalBytes  = 16384
+	maxDesignBytes = 20000
+	maxReportBytes = 20000
+	maxTotalBytes  = 60000
 )
 
 var (
-	allowedDocs      = map[string]bool{"AGENTS.md": true, "README.md": true}
+	allowedDocs      = map[string]bool{"AGENTS.md": true, "README.md": true, "DESIGN.md": true, "UI_UX_UPGRADE_REPORT.md": true}
 	unresolvedMarker = regexp.MustCompile(`(?i)\b(TODO|TBD|FIXME)\b`)
 	markdownLink     = regexp.MustCompile(`\]\(([^)]+)\)`)
 )
@@ -129,6 +131,20 @@ func check(root string) error {
 	}
 	if readme > maxReadmeBytes {
 		problems = append(problems, fmt.Sprintf("README.md is %d bytes, budget is %d", readme, maxReadmeBytes))
+	}
+	design, err := fileBytes(filepath.Join(root, "DESIGN.md"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if design > maxDesignBytes {
+		problems = append(problems, fmt.Sprintf("DESIGN.md is %d bytes, budget is %d", design, maxDesignBytes))
+	}
+	report, err := fileBytes(filepath.Join(root, "UI_UX_UPGRADE_REPORT.md"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if report > maxReportBytes {
+		problems = append(problems, fmt.Sprintf("UI_UX_UPGRADE_REPORT.md is %d bytes, budget is %d", report, maxReportBytes))
 	}
 	if total > maxTotalBytes {
 		problems = append(problems, fmt.Sprintf("agent-facing docs total %d bytes, budget is %d", total, maxTotalBytes))

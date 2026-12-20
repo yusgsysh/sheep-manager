@@ -84,3 +84,21 @@ func TestCheckAcceptsAgentsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCheckAcceptsRootDesignDocs(t *testing.T) {
+	root := newRoot(t)
+	writeFile(t, root, "DESIGN.md", "# Design\n")
+	writeFile(t, root, "UI_UX_UPGRADE_REPORT.md", "# Report\n")
+	if err := check(root); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckRejectsOversizedDesignDoc(t *testing.T) {
+	root := newRoot(t)
+	writeFile(t, root, "DESIGN.md", strings.Repeat("x", maxDesignBytes+1))
+	err := check(root)
+	if err == nil || !strings.Contains(err.Error(), "DESIGN.md is") {
+		t.Fatalf("check = %v", err)
+	}
+}

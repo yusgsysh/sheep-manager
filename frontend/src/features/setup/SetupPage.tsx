@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { ApiError } from "../../lib/api/client";
 import { Button, ErrorNotice, Field, Input } from "../../components/ui";
@@ -11,6 +11,8 @@ interface FieldErrors {
   password?: string;
   confirm?: string;
 }
+
+const strengthLabels = ["很弱", "较弱", "一般", "良好"];
 
 export function SetupPage() {
   const { completeSetup } = useAuth();
@@ -67,85 +69,81 @@ export function SetupPage() {
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="用户名" required error={fieldErrors.username} hint="创建后不可更改">
-          <div className="relative">
-            <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <Input
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                setFieldErrors((current) => ({ ...current, username: undefined }));
-              }}
-              className="pl-10"
-              autoComplete="username"
-              aria-label="用户名"
-              maxLength={100}
-              placeholder="请输入用户名"
-              required
-              autoFocus
-              aria-invalid={Boolean(fieldErrors.username)}
-            />
-          </div>
+          <Input
+            leadingIcon={UserRound}
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              setFieldErrors((current) => ({ ...current, username: undefined }));
+            }}
+            autoComplete="username"
+            maxLength={100}
+            placeholder="请输入用户名"
+            required
+            autoFocus
+            disabled={loading}
+          />
         </Field>
         <Field label="密码" required error={fieldErrors.password} hint="至少 8 位，建议字母+数字">
-          <div className="relative">
-            <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <Input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setFieldErrors((current) => ({ ...current, password: undefined }));
-              }}
-              className="px-10"
-              autoComplete="new-password"
-              aria-label="密码"
-              placeholder="设置登录密码"
-              required
-              aria-invalid={Boolean(fieldErrors.password)}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
-              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
-              aria-label={showPassword ? "隐藏密码" : "显示密码"}
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-          {password && (
-            <div className="flex items-center gap-2 pt-1">
-              <div className="flex flex-1 gap-1" aria-label={`密码强度：${["很弱", "较弱", "一般", "良好"][strength]}`}>
-                {[0, 1, 2].map((index) => (
-                  <span
-                    key={index}
-                    className={`h-1 flex-1 rounded-full transition-colors ${
-                      index < strength ? (strength < 2 ? "bg-rose-400" : strength === 2 ? "bg-amber-400" : "bg-brand-500") : "bg-stone-200"
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="text-[11px] text-stone-500">{["很弱", "较弱", "一般", "良好"][strength]}</span>
-            </div>
-          )}
+          <Input
+            type={showPassword ? "text" : "password"}
+            leadingIcon={LockKeyhole}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setFieldErrors((current) => ({ ...current, password: undefined }));
+            }}
+            autoComplete="new-password"
+            placeholder="设置登录密码"
+            required
+            disabled={loading}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-ink"
+                aria-label={showPassword ? "隐藏密码" : "显示密码"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
+          />
         </Field>
-        <Field label="确认密码" required error={fieldErrors.confirm}>
-          <div className="relative">
-            <Check className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <Input
-              type={showPassword ? "text" : "password"}
-              value={confirm}
-              onChange={(event) => {
-                setConfirm(event.target.value);
-                setFieldErrors((current) => ({ ...current, confirm: undefined }));
-              }}
-              className="pl-10"
-              autoComplete="new-password"
-              aria-label="确认密码"
-              placeholder="再次输入密码"
-              required
-              aria-invalid={Boolean(fieldErrors.confirm)}
-            />
+        {password && (
+          <div className="-mt-2 flex items-center gap-2">
+            <div className="flex flex-1 gap-1" aria-label={`密码强度：${strengthLabels[strength]}`}>
+              {[0, 1, 2].map((index) => (
+                <span
+                  key={index}
+                  className={`h-1 flex-1 rounded-full transition-colors ${
+                    index < strength
+                      ? strength < 2
+                        ? "bg-danger-solid"
+                        : strength === 2
+                          ? "bg-warn-solid"
+                          : "bg-brand-500"
+                      : "bg-sunken"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] text-muted">{strengthLabels[strength]}</span>
           </div>
+        )}
+        <Field label="确认密码" required error={fieldErrors.confirm}>
+          <Input
+            type={showPassword ? "text" : "password"}
+            leadingIcon={LockKeyhole}
+            value={confirm}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+              setFieldErrors((current) => ({ ...current, confirm: undefined }));
+            }}
+            autoComplete="new-password"
+            placeholder="再次输入密码"
+            required
+            disabled={loading}
+          />
         </Field>
         <ErrorNotice message={error} />
         <Button type="submit" className="mt-1 w-full" loading={loading}>

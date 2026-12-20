@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { AppSwitcher } from "./AppSwitcher";
 import type { AppMode } from "./AppSwitcher";
 import { Brand } from "./Brand";
+import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "./ui";
 import { useAuth } from "../lib/auth";
 
@@ -109,13 +110,24 @@ export function Layout() {
 
   return (
     <div className="min-h-full">
-      <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-canvas/85 backdrop-blur-xl">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-primary"
+      >
+        跳到主要内容
+      </a>
+
+      <header className="sticky top-0 z-40 border-b border-line-subtle bg-canvas/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6 lg:px-8">
-          <NavLink to={app === "economics" ? "/economics" : "/"} aria-label={app === "economics" ? "经济概览首页" : "牧记首页"} className="rounded-xl">
+          <NavLink
+            to={app === "economics" ? "/economics" : "/"}
+            aria-label={app === "economics" ? "经济概览首页" : "牧记首页"}
+            className="rounded-xl"
+          >
             <Brand />
           </NavLink>
 
-          <nav className="hidden items-center gap-1 rounded-2xl border border-stone-200/80 bg-white/70 p-1 shadow-sm md:flex" aria-label="主导航">
+          <nav className="hidden items-center gap-1 rounded-2xl border border-line bg-surface/80 p-1 shadow-sm md:flex" aria-label="主导航">
             {items.map(({ to, label, icon: Icon, end, activeWhen }) => (
               <NavLink
                 key={to}
@@ -124,7 +136,9 @@ export function Layout() {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors",
-                    isActive || activeWhen?.(pathname) ? "bg-brand-700 text-white shadow-sm" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900",
+                    isActive || activeWhen?.(pathname)
+                      ? "bg-primary text-on-primary shadow-sm"
+                      : "text-muted hover:bg-subtle hover:text-ink",
                   )
                 }
               >
@@ -136,14 +150,15 @@ export function Layout() {
 
           <div className="flex items-center gap-2">
             <AppSwitcher app={app} onSelect={selectApp} />
+            <ThemeToggle />
             <NavLink
               to="/settings"
-              className="hidden items-center gap-2 rounded-xl py-1.5 pl-2 pr-1 text-sm text-stone-500 transition hover:bg-white hover:text-stone-900 md:flex"
+              className="hidden items-center gap-2 rounded-xl py-1.5 pl-2 pr-1 text-sm text-muted transition-colors hover:bg-subtle hover:text-ink md:flex"
               aria-label="打开设置"
             >
               <Settings2 className="h-4 w-4" />
               <span className="max-w-20 truncate">{user?.username ?? "管理员"}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
                 {(user?.username ?? "管").slice(0, 1)}
               </span>
             </NavLink>
@@ -151,14 +166,18 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pt-5 page-bottom-space sm:px-6 sm:pt-7 lg:px-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="page-bottom-space mx-auto w-full max-w-6xl px-4 pt-5 outline-none sm:px-6 sm:pt-7 lg:px-8"
+      >
         <div key={pathname} className="page-enter">
           <Outlet />
         </div>
       </main>
 
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 bg-white/92 shadow-[0_-8px_30px_-24px_rgba(30,57,47,0.4)] backdrop-blur-xl md:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 shadow-[0_-8px_30px_-24px_rgba(0,0,0,0.35)] backdrop-blur-md md:hidden"
         aria-label="底部导航"
       >
         <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-1.5">
@@ -171,7 +190,7 @@ export function Layout() {
                 const active = isActive || Boolean(activeWhen?.(pathname));
                 return cn(
                   "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors",
-                  active ? "text-brand-700" : "text-stone-400 hover:text-stone-700",
+                  active ? "text-brand-700" : "text-muted hover:text-ink",
                 );
               }}
             >
@@ -179,7 +198,7 @@ export function Layout() {
                 const active = isActive || Boolean(activeWhen?.(pathname));
                 return (
                   <>
-                    <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", active && "bg-brand-100")}>
+                    <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", active && "bg-brand-50")}>
                       <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.3 : 1.8} />
                     </span>
                     {label}

@@ -44,12 +44,12 @@ export function SheepPhoto({
   if (!photoId || isError || !objectUrl) {
     return (
       <div
-        className={cn("flex items-center justify-center bg-brand-50 text-2xl text-brand-700/70", className)}
+        className={cn("flex items-center justify-center bg-brand-50 text-2xl text-brand-700/80", className)}
         aria-hidden={!photoId}
       >
         {fallback ?? "🐑"}
       </div>
     );
   }
-  return <img src={objectUrl} alt={alt ?? "羊只照片"} className={cn("object-cover bg-stone-100", className)} loading="lazy" />;
+  return <img src={objectUrl} alt={alt ?? "羊只照片"} className={cn("object-cover bg-subtle", className)} loading="lazy" />;
 }

@@ -14,8 +14,8 @@ const typeLabels: Record<CalendarEvent["type"], string> = {
 };
 
 const typeTones: Record<CalendarEvent["type"], string> = {
-  due_pending: "bg-amber-500",
-  due_confirmed: "bg-sky-500",
+  due_pending: "bg-warn-solid",
+  due_confirmed: "bg-info-solid",
   birth: "bg-brand-500",
 };
 
@@ -69,15 +69,15 @@ export function CalendarPage() {
 
       <Card>
         <div className="mb-4 flex items-center justify-between">
-          <Button size="sm" variant="secondary" onClick={() => goToMonth(shiftMonth(month, -1))} aria-label="上个月" className="h-10 w-10 px-0"><ChevronLeft className="h-5 w-5" /></Button>
+          <Button size="sm" variant="secondary" onClick={() => goToMonth(shiftMonth(month, -1))} aria-label="上个月" className="h-11 w-11 px-0"><ChevronLeft className="h-5 w-5" /></Button>
           <div className="text-center">
-            <p className="text-base font-semibold text-stone-900">{monthLabel(month)}</p>
+            <p className="text-base font-semibold text-ink">{monthLabel(month)}</p>
             <button type="button" className="mt-0.5 text-xs font-medium text-brand-700 hover:underline" onClick={() => goToMonth(thisMonth)}>回到今天</button>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => goToMonth(shiftMonth(month, 1))} aria-label="下个月" className="h-10 w-10 px-0"><ChevronRight className="h-5 w-5" /></Button>
+          <Button size="sm" variant="secondary" onClick={() => goToMonth(shiftMonth(month, 1))} aria-label="下个月" className="h-11 w-11 px-0"><ChevronRight className="h-5 w-5" /></Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-stone-400">
+        <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted">
           {["一", "二", "三", "四", "五", "六", "日"].map((day) => <div key={day} className="py-1">{day}</div>)}
         </div>
 
@@ -104,10 +104,10 @@ export function CalendarPage() {
                   aria-current={isToday ? "date" : undefined}
                   className={cn(
                     "relative flex h-12 flex-col items-center justify-start rounded-xl pt-1.5 text-sm transition-all sm:h-14",
-                    isSelected ? "bg-brand-700 text-white shadow-sm" : isToday ? "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-200" : "text-stone-600 hover:bg-stone-100",
+                    isSelected ? "bg-primary text-on-primary shadow-sm" : isToday ? "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-200" : "text-ink-soft hover:bg-sunken",
                   )}
                 >
-                  <span className={cn("flex h-6 w-6 items-center justify-center rounded-full font-medium tabular-nums", isToday && !isSelected && "bg-brand-700 text-white")}>{Number(date.slice(8))}</span>
+                  <span className={cn("flex h-6 w-6 items-center justify-center rounded-full font-medium tabular-nums", isToday && !isSelected && "bg-primary text-on-primary")}>{Number(date.slice(8))}</span>
                   <span className="mt-1 flex h-1.5 gap-0.5">
                     {dayEvents.slice(0, 3).map((event, eventIndex) => (
                       <span key={`${event.type}-${eventIndex}`} className={cn("h-1.5 w-1.5 rounded-full", isSelected ? "bg-white/85" : typeTones[event.type])} />
@@ -119,37 +119,37 @@ export function CalendarPage() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-          <div className="flex flex-wrap gap-3 text-[11px] text-stone-500">
-            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> 待确认预产</span>
-            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" /> 已确认预产</span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
+          <div className="flex flex-wrap gap-3 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-warn-solid" /> 待确认预产</span>
+            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-info-solid" /> 已确认预产</span>
             <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" /> 实际生产</span>
           </div>
-          {data && <span className="text-[11px] text-stone-400">本月 {monthEvents} 条</span>}
+          {data && <span className="text-[11px] text-faint">本月 {monthEvents} 条</span>}
         </div>
       </Card>
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-stone-900">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
             <CalendarDays className="h-4 w-4 text-brand-600" />
             {selected} · {weekdayLabel(selected)}
           </h2>
           <Badge tone="slate">{events.length} 条</Badge>
         </div>
         {isError ? (
-          <p className="text-sm text-stone-500">请稍后重试。</p>
+          <p className="text-sm text-muted">请稍后重试。</p>
         ) : events.length === 0 ? (
           <EmptyState compact icon={CalendarDays} title="这一天没有安排" />
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line-subtle">
             {events.map((event) => (
               <li key={`${event.type}-${event.id}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={cn("h-8 w-1 shrink-0 rounded-full", typeTones[event.type])} />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-stone-800">{event.sheep_code} {event.name || "未命名"}</p>
-                    <p className="mt-0.5 text-xs text-stone-500">{typeLabels[event.type]}</p>
+                    <p className="truncate text-sm font-semibold text-ink">{event.sheep_code} {event.name || "未命名"}</p>
+                    <p className="mt-0.5 text-xs text-muted">{typeLabels[event.type]}</p>
                   </div>
                 </div>
                 <LinkButton to={event.type === "birth" ? `/births/${event.id}` : `/breeding/${event.id}`} variant="ghost" size="sm">查看</LinkButton>
